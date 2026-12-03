@@ -8,7 +8,7 @@ Updated at the end of every phase. A phase is **done** only after its "Done when
 
 | # | Phase | Status |
 | --- | --- | --- |
-| 0 | Repo + workflow | In progress: local setup done; waiting on GitHub repo + first green CI run |
+| 0 | Repo + workflow | Built; CI green on GitHub (2026-12-03). Awaiting Cole's confirmation |
 | 1 | Skeleton | Not started |
 | 2 | Trading calendar + weeks | Not started |
 | 3 | Database | Not started |

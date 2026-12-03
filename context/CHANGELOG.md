@@ -15,4 +15,6 @@ Every change gets an entry: date, phase or branch, what changed, and the parts i
 
 **Parts touched:** context/, CLAUDE.md, AGENTS.md, backend/pyproject.toml, backend/uv.lock, backend/.python-version, backend/app/, backend/tests/, .github/workflows/ci.yml, .env.example, .gitignore.
 
+**Result:** private repo ColeDiGregorio/jongstocken created; first CI run green.
+
 **Notes:** DATABASE_URL in .env.example uses the `postgresql+psycopg://` scheme (psycopg 3, SQLAlchemy 2.0's default modern driver). The driver itself is added in phase 1.
