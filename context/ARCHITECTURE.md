@@ -54,6 +54,17 @@ Schema details worth knowing (`backend/app/db/models.py`, migration `0002`):
 - `week_open_for_picks(at)` = first week whose lock is after `at`; `running_week(at)` = the one before it. At exactly `lock_at` the week is locked.
 - The calendar covers 2020-01-01..2040-12-31 (fixed, so results never depend on today's date).
 
+## Prices and tickers (phase 4)
+
+- `providers/base.py`: the `PriceProvider` interface (`daily_bars`, `ticker_meta`, `supported_tickers`, `live_quotes`) and its errors (`TickerNotFoundError`, `RateLimitedError`, `ProviderError`). `providers/tiingo.py` and `providers/fake.py` implement it; `get_provider()` picks one from `PRICE_PROVIDER` (one per process, so one rate limiter).
+- Tiingo JSON is parsed with `parse_float=Decimal`: prices never pass through float.
+- `providers/rate_limit.py`: rolling last-hour / last-24h caps (`TIINGO_HOURLY_CAP`, `TIINGO_DAILY_CAP`), in memory per process. Hitting a cap raises `RateLimitedError` with `retry_after`; nothing is sent.
+- `domain/tickers.py` (pure): `normalize_ticker` (BRK.B → BRK-B) and `rejection_reason` (the allowed-ticker rule).
+- `services/tickers.py`: `sync_supported_tickers` loads allowed listings into securities (never deactivates rows); `check_ticker` = is there an active securities row.
+- `services/prices.py`: `ensure_daily_prices` — daily_prices is the cache; only trading days not yet stored are fetched, in one request.
+- Fake provider: exact bars for tests; deterministic synthetic prices for any listed ticker in dev.
+- Tests: recorded Tiingo responses in `tests/fixtures/tiingo/` (re-record with `scripts/record_tiingo_fixtures.py`), served through respx. `tests/conftest.py` blocks any non-loopback connection and strips app settings from the environment.
+
 ## Extension points
 
 - **Price provider:** implement the provider interface in `providers/`; select it with `PRICE_PROVIDER`.

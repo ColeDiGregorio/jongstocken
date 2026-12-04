@@ -52,3 +52,11 @@ Then from `backend/`:
 ```bash
 TEST_DATABASE_URL="postgresql+psycopg://$POSTGRES_USER:$POSTGRES_PASSWORD@localhost:5432/jongstocken_test" uv run pytest
 ```
+
+## Tiingo fixtures
+
+Tests use recorded Tiingo responses in `backend/tests/fixtures/tiingo/`. To re-record them (about 7 requests on your key; responses contain no key):
+
+```bash
+cd backend && PYTHONPATH=. uv run python scripts/record_tiingo_fixtures.py
+```
