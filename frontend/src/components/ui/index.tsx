@@ -223,4 +223,5 @@ export const Icons = {
   portfolio: icon(<><path d="M4 18l5-5 4 4 7-8" /><path d="M15 9h5v5" /></>),
   history: icon(<><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></>),
   rules: icon(<><path d="M6 4h9l3 3v13H6z" /><path d="M9 11h6M9 15h6" /></>),
+  research: icon(<><circle cx="10.5" cy="10.5" r="6" /><path d="M15 15l5 5" /></>),
 };

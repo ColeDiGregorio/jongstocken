@@ -301,3 +301,14 @@ Cole asked for a quick, simple frontend built in one go from this spec ("take li
 | /dev/ui page, Playwright in CI | Not built; screens were checked by hand at 375 and 1280 px | Quick v1 |
 
 Percent of a gain (gain ÷ dollars put in) is computed in the browser for display; every return, winner and standing still comes from the API.
+
+## Research section (R2, Dec 4, 2026)
+
+Screens for context/RESEARCH_PLAN.md, built from the same tokens and components. No new colors, sizes or shadows.
+
+- **Nav:** a "Research" group in the desktop nav (Stocks), "Research" in the tablet top bar, and a fifth tab on the phone tab bar (the spec had four).
+- **/research:** a "Find a stock" card (search, 250 ms after typing stops; Enter opens the top hit or the typed ticker) and the shared "Recently viewed" list (who looked last, and when).
+- **/research/:ticker:** the header (logo, name, price, today's change, Allowed / Not allowed badge, market cap, site), then Key stats (52-week range bar, period returns, ratios, quarterly EPS columns), Analysts & earnings (next report date, flagged when it falls in the running week or the week being picked for; buy/hold/sell bars by month; last 4 reports as rows), News this week, Similar companies, Insider trades and SEC filings. Long lists show 5–6 rows with "Show all". The sections load only after the header finds the stock, so a typo costs one Finnhub call.
+- **States:** every card has skeleton, error (with Retry) and empty states. A `stale` answer shows an "Out of date" badge with its time in the card header. Research error codes have plain messages in `lib/format.ts`.
+- **Charts** (`components/charts/ResearchCharts.tsx`): RangeBar, RecBars (buy in --gain, hold in --border, sell in --loss, each with a text label and legend), EpsBars (--accent columns around a zero line, values printed under each column).
+- **Liberties:** past earnings are rows (actual vs expected, surprise %) instead of the dot chart in the plan, because rows read better at 375 px. Outside links (news, filings, company site) open in a new tab, and only http(s) links are shown.

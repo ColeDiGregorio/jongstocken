@@ -4,6 +4,8 @@ import { useEffect } from "react";
 import { useMe } from "./api/hooks";
 import { Avatar, Icons } from "./components/ui";
 import History from "./screens/History";
+import ResearchHome from "./screens/research/ResearchHome";
+import Stock from "./screens/research/Stock";
 import Portfolios from "./screens/Portfolios";
 import Rules from "./screens/Rules";
 import Standings from "./screens/Standings";
@@ -16,6 +18,9 @@ const NAV = [
   { to: "/portfolios", label: "Portfolios", icon: Icons.portfolio },
   { to: "/history", label: "History", icon: Icons.history },
 ];
+
+// The Research section sits apart from the game (context/RESEARCH_PLAN.md).
+const RESEARCH = [{ to: "/research", label: "Stocks", icon: Icons.research }];
 
 const Brand = () => (
   <span className="brand">
@@ -45,6 +50,15 @@ function Layout() {
           ))}
         </div>
         <div className="navgroup">
+          <span className="micro">Research</span>
+          {RESEARCH.map((n) => (
+            <NavLink key={n.to} to={n.to} className={cls}>
+              {n.icon}
+              {n.label}
+            </NavLink>
+          ))}
+        </div>
+        <div className="navgroup">
           <span className="micro">About</span>
           <NavLink to="/rules" className={cls}>
             {Icons.rules}
@@ -67,6 +81,7 @@ function Layout() {
           {NAV.map((n) => (
             <NavLink key={n.to} to={n.to} end={n.end} className={cls}>{n.label}</NavLink>
           ))}
+          <NavLink to="/research" className={cls}>Research</NavLink>
           <NavLink to="/rules" className={cls}>Rules</NavLink>
         </nav>
         <NavLink to="/rules" className="meta tabbar-rules">Rules</NavLink>
@@ -81,6 +96,10 @@ function Layout() {
             {n.label}
           </NavLink>
         ))}
+        <NavLink to="/research" className={cls}>
+          {Icons.research}
+          Research
+        </NavLink>
       </nav>
     </div>
   );
@@ -104,6 +123,8 @@ export const router = createBrowserRouter([
       { path: "/portfolios", element: <Portfolios /> },
       { path: "/history", element: <History /> },
       { path: "/history/:weekId", element: <WeekDetail /> },
+      { path: "/research", element: <ResearchHome /> },
+      { path: "/research/:ticker", element: <Stock /> },
       { path: "/rules", element: <Rules /> },
       { path: "*", element: <NotFound /> },
     ],

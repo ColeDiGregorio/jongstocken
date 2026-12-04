@@ -111,7 +111,59 @@ export const ERROR_MESSAGES: Record<string, string> = {
   participant_not_found: "There's no such player.",
   week_not_final: "Results come after the week's last close.",
   prices_pending: "Waiting for the latest prices. Check back after 6 PM ET.",
+  research_not_configured: "Research isn't set up yet: the server needs a Finnhub key.",
+  research_busy: "Research is busy right now. Try again in a minute.",
+  research_unavailable: "Finnhub didn't answer. Try again in a few minutes.",
+  unknown_ticker: "We couldn't find that stock.",
+  invalid_range: "That date range is too long.",
 };
 
 export const errorMessage = (code: string | undefined) =>
   (code && ERROR_MESSAGES[code]) || "Something went wrong. Try again in a minute.";
+
+// ---- Research section (display only) ----
+
+/** Big dollar amounts: "$5.04T", "$812.30B", "$45.20M", "$950.00". */
+export function bigMoney(v: string | number | null | undefined): string {
+  const n = num(v);
+  if (n === null) return "—";
+  const abs = Math.abs(n);
+  const [div, unit] = abs >= 1e12 ? [1e12, "T"] : abs >= 1e9 ? [1e9, "B"] : abs >= 1e6 ? [1e6, "M"] : [1, ""];
+  return `${n < 0 ? MINUS : ""}$${(abs / div).toFixed(2)}${unit}`;
+}
+
+/** Share counts: "46.4M", "1.2K", "950". */
+export function compact(v: string | number | null | undefined): string {
+  const n = num(v);
+  if (n === null) return "—";
+  const abs = Math.abs(n);
+  const [div, unit] = abs >= 1e9 ? [1e9, "B"] : abs >= 1e6 ? [1e6, "M"] : abs >= 1e3 ? [1e3, "K"] : [1, ""];
+  const s = unit ? (abs / div).toFixed(1) : String(Math.round(abs));
+  return `${n < 0 ? MINUS : ""}${s}${unit}`;
+}
+
+/** A fraction as an unsigned percent ("0.003131" → "0.31%"), for yields and margins. */
+export function plainPct(v: string | number | null | undefined): string {
+  const n = num(v);
+  if (n === null) return "—";
+  const p = round(n * 100, 2);
+  return `${p < 0 ? MINUS : ""}${Math.abs(p).toFixed(2)}%`;
+}
+
+/** A plain number with fixed decimals and a real minus: P/E, beta, EPS. */
+export function fixed(v: string | number | null | undefined, places = 2): string {
+  const n = num(v);
+  if (n === null) return "—";
+  const r = round(n, places);
+  return `${r < 0 ? MINUS : ""}${Math.abs(r).toFixed(places)}`;
+}
+
+/** A signed whole number with thousands separators: "+1,200", "−55,000". */
+export function signedInt(v: number | null | undefined): string {
+  if (v === null || v === undefined) return "—";
+  const s = Math.abs(v).toLocaleString("en-US");
+  return v > 0 ? `+${s}` : v < 0 ? `${MINUS}${s}` : "0";
+}
+
+/** "2026-12-08" → "Dec 8, 2026". */
+export const dateLong = (d: string) => fmt({ month: "short", day: "numeric", year: "numeric" }).format(ymd(d));

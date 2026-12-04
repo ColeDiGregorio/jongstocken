@@ -1,0 +1,125 @@
+// /research: find a stock, plus what the three of you looked at lately (shared).
+import { useEffect, useState, type FormEvent } from "react";
+import { useNavigate } from "react-router";
+
+import { useMe, useParticipants } from "../../api/hooks";
+import { useRecent, useSearch } from "../../api/research";
+import { Card, Empty, ErrorNote, Monogram, Row, SkeletonRows } from "../../components/ui";
+import { when } from "../../lib/format";
+import { ResearchFooter } from "./parts";
+
+export default function ResearchHome() {
+  return (
+    <>
+      <div className="page-head">
+        <h1 className="page-title">Research</h1>
+      </div>
+      <div className="grid">
+        <div className="grid split">
+          <SearchCard />
+          <RecentCard />
+        </div>
+      </div>
+      <ResearchFooter />
+    </>
+  );
+}
+
+function useDebounced(value: string, ms: number) {
+  const [v, setV] = useState(value);
+  useEffect(() => {
+    const t = setTimeout(() => setV(value), ms);
+    return () => clearTimeout(t);
+  }, [value, ms]);
+  return v;
+}
+
+function SearchCard() {
+  const [text, setText] = useState("");
+  const q = useDebounced(text.trim(), 250);
+  const hits = useSearch(q);
+  const navigate = useNavigate();
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const typed = text.trim();
+    if (!typed) return;
+    const first = hits.data?.[0];
+    // Enter opens the top hit, or the typed ticker itself (it may not be an allowed stock).
+    navigate(`/research/${encodeURIComponent(first && q === typed ? first.ticker : typed.toUpperCase())}`);
+  };
+
+  return (
+    <Card label="Find a stock">
+      <form onSubmit={submit} role="search">
+        <label className="sr-only" htmlFor="research-q">Ticker or company name</label>
+        <input
+          id="research-q"
+          className="input plain"
+          placeholder="Ticker or company name"
+          autoComplete="off"
+          autoCapitalize="characters"
+          spellCheck={false}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+        />
+      </form>
+      <div style={{ marginTop: 8 }}>
+        {!q ? (
+          <p className="meta" style={{ margin: "8px 0 0" }}>
+            Search lists allowed stocks only. Type any ticker and press Enter to look up one that isn't.
+          </p>
+        ) : hits.isPending ? (
+          <SkeletonRows n={3} />
+        ) : hits.isError ? (
+          <ErrorNote error={hits.error} retry={() => hits.refetch()} />
+        ) : hits.data.length === 0 ? (
+          <Empty>No allowed stock matches “{q}”. Press Enter to look up {q.toUpperCase()} anyway.</Empty>
+        ) : (
+          <div className="list">
+            {hits.data.map((h) => (
+              <Row
+                key={h.ticker}
+                href={`/research/${encodeURIComponent(h.ticker)}`}
+                lead={<Monogram ticker={h.ticker} />}
+                title={h.ticker}
+                meta={[h.name, h.exchange].filter(Boolean).join(" · ")}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+function RecentCard() {
+  const recent = useRecent();
+  const me = useMe();
+  const people = useParticipants();
+  const nameOf = (id: number) =>
+    id === me.data?.id ? "You" : (people.data?.find((p) => p.id === id)?.display_name ?? "Someone");
+  return (
+    <Card label="Recently viewed">
+      {recent.isPending ? (
+        <SkeletonRows n={3} />
+      ) : recent.isError ? (
+        <ErrorNote error={recent.error} retry={() => recent.refetch()} />
+      ) : recent.data.length === 0 ? (
+        <Empty>Stocks any of you open show up here.</Empty>
+      ) : (
+        <div className="list">
+          {recent.data.map((r) => (
+            <Row
+              key={r.ticker}
+              href={`/research/${encodeURIComponent(r.ticker)}`}
+              lead={<Monogram ticker={r.ticker} />}
+              title={r.ticker}
+              meta={`${r.name ? `${r.name} · ` : ""}${nameOf(r.viewed_by)}, ${when(r.viewed_at)}`}
+            />
+          ))}
+        </div>
+      )}
+    </Card>
+  );
+}

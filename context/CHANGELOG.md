@@ -2,6 +2,19 @@
 
 Every change gets an entry: date, phase or branch, what changed, and the parts it touched. Newest first.
 
+## 2026-12-04 — Research R2: Stocks tab (branch research-stocks)
+
+**What:** The Research section's first screens (context/RESEARCH_PLAN.md R2, context/DESIGN.md "Research section").
+
+- Nav: Research group on desktop, Research in the tablet top bar, a fifth phone tab.
+- `/research`: search (allowed stocks, with Finnhub name matches) and the shared recently viewed list.
+- `/research/:ticker`: header with the Allowed badge, key stats with the 52-week range and quarterly EPS, analysts and earnings (with a flag when the next report falls in the running week or the week being picked for), news, similar companies, insider trades, SEC filings. Each card loads, fails and retries on its own; out-of-date answers are badged; opening a page records it in the shared recent list.
+- An unknown ticker shows "We couldn't find that stock." and makes no other Finnhub calls.
+- New: `src/api/research.ts` (types + hooks), `src/lib/research.ts`, research formatters in `src/lib/format.ts`, `components/charts/ResearchCharts.tsx`, `screens/research/`, a research block in `app.css`, the search icon. Tests: `tests/research.test.ts` (11).
+- Checked in headless Chrome at 375 px and 1280 px against the local stack with live Finnhub data (AAPL, NVDA, MSFT, an unknown ticker); This week and Standings unchanged.
+
+**Parts touched:** frontend/src (App, api/research new, components/ui icons, components/charts/ResearchCharts new, screens/research new, lib/format, lib/research new, styles/app.css), frontend/tests, context/ (DESIGN, RESEARCH_PLAN, CHANGELOG). No backend changes.
+
 ## 2026-12-04 — Research R1: Finnhub client + research API (branch research)
 
 **What:** The backend of a Research section apart from the game (context/RESEARCH_PLAN.md, approved by Cole with allowed-only earnings and a shared recently viewed list).
