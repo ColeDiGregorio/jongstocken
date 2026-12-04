@@ -2,7 +2,7 @@ import { NavLink, Outlet, createBrowserRouter, useLocation } from "react-router"
 import { useEffect } from "react";
 
 import { useMe } from "./api/hooks";
-import { Avatar, Icons } from "./components/ui";
+import { Avatar, Icons, ThemeSwitch } from "./components/ui";
 import History from "./screens/History";
 import { researchTab } from "./lib/research";
 import Calendar from "./screens/research/Calendar";
@@ -73,6 +73,7 @@ function Layout() {
             Rules
           </NavLink>
         </div>
+        <ThemeSwitch />
         {me.data && (
           <div className="you row-wrap">
             <Avatar p={me.data} />
@@ -92,7 +93,10 @@ function Layout() {
           <NavLink to="/research" className={cls}>Research</NavLink>
           <NavLink to="/rules" className={cls}>Rules</NavLink>
         </nav>
-        <NavLink to="/rules" className="meta tabbar-rules">Rules</NavLink>
+        <div className="topbar-end">
+          <NavLink to="/rules" className="meta tabbar-rules">Rules</NavLink>
+          <ThemeSwitch />
+        </div>
       </header>
       <main className="main">
         <Outlet />

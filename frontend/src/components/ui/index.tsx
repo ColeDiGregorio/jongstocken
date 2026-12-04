@@ -1,21 +1,35 @@
 // The design system (context/DESIGN.md, "Components"). Screens are built only from these.
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { createPortal } from "react-dom";
 
 import { Link } from "react-router";
 
 import { ApiError } from "../../api/client";
 import type { Participant } from "../../api/types";
 import { ERROR_MESSAGES, countdown, errorMessage, pct, sign } from "../../lib/format";
+import { useCountUp } from "../../lib/motion";
+import { THEME_LABEL, nextTheme, useTheme } from "../../lib/theme";
 import { playerColor } from "../../lib/players";
 
-export function Card({ label, right, children, className = "" }: {
+/** `hero` marks the page's one hero card (a soft accent glow; context/DESIGN.md "Polish pass"). */
+export function Card({ label, right, children, className = "", hero = false }: {
   label?: ReactNode;
   right?: ReactNode;
   children: ReactNode;
   className?: string;
+  hero?: boolean;
 }) {
   return (
-    <section className={`card ${className}`}>
+    <section className={`card${hero ? " hero" : ""} ${className}`}>
       {(label || right) && (
         <div className="card-head">
           {label ? <h2 className="micro" style={{ margin: 0 }}>{label}</h2> : <span />}
@@ -29,9 +43,31 @@ export function Card({ label, right, children, className = "" }: {
 
 export type BadgeKind = "info" | "warn" | "good" | "neutral";
 
-export const Badge = ({ kind, children }: { kind: BadgeKind; children: ReactNode }) => (
-  <span className={`badge ${kind}`}>{children}</span>
+/** `pulse` adds a slow pulsing dot, for things that are live right now. */
+export const Badge = ({ kind, children, pulse = false }: { kind: BadgeKind; children: ReactNode; pulse?: boolean }) => (
+  <span className={`badge ${kind}${pulse ? " pulse" : ""}`}>{children}</span>
 );
+
+/**
+ * A number that counts up when it first shows and glides when it changes. `format` gets the
+ * tweened number mid-flight and the exact API value (string) at rest, so the resting text is
+ * always the API's own number. Screen readers get only the resting text.
+ */
+export function CountUp({ value, format }: {
+  value: string | number | null | undefined;
+  format: (v: string | number | null | undefined) => string;
+}) {
+  const n = value === null || value === undefined || value === "" ? null : Number(value);
+  const frame = useCountUp(n !== null && Number.isFinite(n) ? n : null);
+  const final = format(value);
+  if (frame === null) return <>{final}</>;
+  return (
+    <>
+      <span aria-hidden>{format(frame)}</span>
+      <span className="sr-only">{final}</span>
+    </>
+  );
+}
 
 export const Avatar = ({ p }: { p: Participant }) => (
   <span className="avatar" style={{ background: playerColor(p.id) }} aria-hidden>
@@ -46,7 +82,11 @@ export const Monogram = ({ ticker }: { ticker: string }) => (
 );
 
 /** Signed % in gain/loss color with an arrow, so the sign is never color-only. */
-export function Return({ v, strong = false }: { v: string | number | null | undefined; strong?: boolean }) {
+export function Return({ v, strong = false, animate = false }: {
+  v: string | number | null | undefined;
+  strong?: boolean;
+  animate?: boolean; // count up to the value (hero numbers only)
+}) {
   const s = sign(v);
   const cls = s > 0 ? "gain" : s < 0 ? "loss" : "";
   const arrow = s > 0 ? "▲ " : s < 0 ? "▼ " : "";
@@ -55,7 +95,7 @@ export function Return({ v, strong = false }: { v: string | number | null | unde
       {v === null || v === undefined ? "—" : (
         <>
           <span aria-hidden style={{ fontSize: "0.75em" }}>{arrow}</span>
-          {pct(v)}
+          {animate ? <CountUp value={v} format={pct} /> : pct(v)}
         </>
       )}
     </span>
@@ -95,8 +135,36 @@ export function Tabs<T extends string>({ value, options, onChange, segmented = f
   segmented?: boolean;
   label: string;
 }) {
+  // A pill that slides to the selected tab. It's measured after layout; until then (and if it
+  // can't be), the selected button keeps its own background from the CSS.
+  const ref = useRef<HTMLDivElement>(null);
+  const [pill, setPill] = useState<{ x: number; w: number; moving: boolean } | null>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const place = () => {
+      const b = el.querySelector<HTMLElement>('[aria-selected="true"]');
+      setPill((prev) => (b ? { x: b.offsetLeft, w: b.offsetWidth, moving: prev !== null } : null));
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    el.querySelectorAll("button").forEach((b) => ro.observe(b));
+    return () => ro.disconnect();
+  }, [value, options.length]);
   return (
-    <div className={segmented ? "segmented" : "tabs"} role="tablist" aria-label={label}>
+    <div
+      ref={ref}
+      className={`${segmented ? "segmented" : "tabs"}${pill ? " has-pill" : ""}`}
+      role="tablist"
+      aria-label={label}
+    >
+      {pill && (
+        <span
+          className={`tab-pill${pill.moving ? " moving" : ""}`}
+          style={{ width: pill.w, transform: `translateX(${pill.x}px)` }}
+          aria-hidden
+        />
+      )}
       {options.map((o) => (
         <button
           key={o.value}
@@ -149,7 +217,13 @@ export function ErrorNote({ error, retry }: { error: unknown; retry?: () => void
   );
 }
 
-export const Empty = ({ children }: { children: ReactNode }) => <p className="empty">{children}</p>;
+/** Nothing to show yet: a small dashed mark, then the message. */
+export const Empty = ({ children }: { children: ReactNode }) => (
+  <div className="empty">
+    <span className="empty-mark" aria-hidden>{Icons.spark}</span>
+    <p>{children}</p>
+  </div>
+);
 
 /** "Locks in 2d 4h"; reads the lock time from the API, refreshes every 30 s. */
 export function Countdown({ at, prefix = "Locks in" }: { at: string; prefix?: string }) {
@@ -159,7 +233,7 @@ export function Countdown({ at, prefix = "Locks in" }: { at: string; prefix?: st
     return () => clearInterval(t);
   }, []);
   const left = countdown(at, now);
-  return <span className="meta">{left ? `${prefix} ${left}` : "Locked"}</span>;
+  return <span className="meta">{left ? <>{prefix} <span className="mono">{left}</span></> : "Locked"}</span>;
 }
 
 export function Modal({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
@@ -170,7 +244,9 @@ export function Modal({ title, children, onClose }: { title: string; children: R
     ref.current?.querySelector<HTMLElement>("input, button")?.focus();
     return () => window.removeEventListener("keydown", key);
   }, [onClose]);
-  return (
+  // Portaled to <body>: a hovered card lifts with a transform, which would otherwise become the
+  // containing block of this fixed overlay.
+  return createPortal(
     <div className="modal-back" onClick={onClose}>
       <div
         className="modal"
@@ -183,7 +259,25 @@ export function Modal({ title, children, onClose }: { title: string; children: R
         <h2 className="page-title" style={{ fontSize: 18 }}>{title}</h2>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
+  );
+}
+
+/** System / Light / Dark: one tap moves to the next. Icon-only on phones. */
+export function ThemeSwitch() {
+  const [theme, cycle] = useTheme();
+  return (
+    <button
+      type="button"
+      className="theme-switch"
+      onClick={cycle}
+      aria-label={`Theme: ${THEME_LABEL[theme]}. Switch to ${THEME_LABEL[nextTheme(theme)]}`}
+      title={`Theme: ${THEME_LABEL[theme]}`}
+    >
+      {theme === "light" ? Icons.sun : theme === "dark" ? Icons.moon : Icons.auto}
+      <span>{THEME_LABEL[theme]}</span>
+    </button>
   );
 }
 
@@ -193,16 +287,18 @@ const ToastContext = createContext<(msg: string) => void>(() => {});
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [msg, setMsg] = useState<string | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const [leaving, setLeaving] = useState(false);
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const show = useCallback((m: string) => {
     setMsg(m);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => setMsg(null), 3000);
+    setLeaving(false);
+    timers.current.forEach(clearTimeout);
+    timers.current = [setTimeout(() => setLeaving(true), 2800), setTimeout(() => setMsg(null), 3000)];
   }, []);
   return (
     <ToastContext.Provider value={show}>
       {children}
-      <div aria-live="polite">{msg && <div className="toast">{msg}</div>}</div>
+      <div aria-live="polite">{msg && <div className={`toast${leaving ? " leaving" : ""}`}>{msg}</div>}</div>
     </ToastContext.Provider>
   );
 }
@@ -226,4 +322,8 @@ export const Icons = {
   research: icon(<><circle cx="10.5" cy="10.5" r="6" /><path d="M15 15l5 5" /></>),
   market: icon(<path d="M3 12h4l2.5-6 5 12 2.5-6h4" />),
   calendar: icon(<><rect x="3.5" y="5" width="17" height="15" rx="3" /><path d="M3.5 10h17M8 3v4M16 3v4" /><circle cx="12" cy="15" r="1.5" /></>),
+  sun: icon(<><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4" /></>),
+  moon: icon(<path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z" />),
+  auto: icon(<><circle cx="12" cy="12" r="8.5" /><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor" stroke="none" /></>),
+  spark: icon(<path d="M12 4v4M12 16v4M4 12h4M16 12h4M7 7l2 2M15 15l2 2M17 7l-2 2M9 15l-2 2" />),
 };

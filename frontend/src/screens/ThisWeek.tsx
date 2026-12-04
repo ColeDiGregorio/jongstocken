@@ -61,19 +61,20 @@ function YourPick() {
   const earnings = useWeekEarnings(week.data);
   if (week.isPending || me.isPending)
     return (
-      <Card label="Your pick">
+      <Card hero label="Your pick">
         <Skeleton h={28} w="40%" />
         <div style={{ height: 12 }} />
         <Skeleton h={44} />
       </Card>
     );
-  if (week.isError || me.isError) return <Card label="Your pick"><ErrorNote error={week.error ?? me.error} retry={() => { week.refetch(); me.refetch(); }} /></Card>;
-  if (!week.data) return <Card label="Your pick"><p className="hero-num" style={{ margin: 0 }}>The first week opens soon</p></Card>;
+  if (week.isError || me.isError) return <Card hero label="Your pick"><ErrorNote error={week.error ?? me.error} retry={() => { week.refetch(); me.refetch(); }} /></Card>;
+  if (!week.data) return <Card hero label="Your pick"><p className="hero-num" style={{ margin: 0 }}>The first week opens soon</p></Card>;
 
   const w = week.data;
   const mine = w.picks.find((p) => p.participant.id === me.data.id) ?? null;
   return (
     <Card
+      hero
       label={`Your pick · week of ${range(w.start_date, w.end_date)}`}
       right={w.accepting_picks ? <Badge kind="info">Open</Badge> : <Badge kind="neutral">Locked</Badge>}
     >
