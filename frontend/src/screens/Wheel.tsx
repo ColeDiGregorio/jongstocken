@@ -9,8 +9,9 @@ import { ApiError, api } from "../api/client";
 import { useCurrentWeek, useRunningWeek, useWeeks, useWheelPortfolio, useWheelReel } from "../api/hooks";
 import { useOverview, type Overview } from "../api/research";
 import type { RunningWheel, WeekSummary, WheelHolding, WheelPull } from "../api/types";
+import { RouletteWheel } from "../components/RouletteWheel";
 import { SlotMachine } from "../components/SlotMachine";
-import { Badge, Card, Empty, ErrorNote, Monogram, Return, Row, Skeleton, SkeletonRows } from "../components/ui";
+import { Badge, Card, Empty, ErrorNote, Monogram, Return, Row, Skeleton, SkeletonRows, Tabs } from "../components/ui";
 import { bigMoney, day, errorMessage, money, price, range, when, whenLong } from "../lib/format";
 import { safeUrl, stockHref } from "../lib/research";
 import { WHEEL_NAME, WHEEL_REF, poolText } from "../lib/wheel";
@@ -21,6 +22,17 @@ const FALLBACK_REEL = ["AAPL", "KO", "F", "NVDA", "DIS", "PLTR", "XOM", "MSFT", 
 
 type Showing = { kind: "week" } | { kind: "pull"; pull: WheelPull };
 
+// Slots or roulette: each player's choice, kept on this device.
+type Machine = "slots" | "roulette";
+const MACHINE_KEY = "jongstocken-wheel-machine";
+const savedMachine = (): Machine => {
+  try {
+    return localStorage.getItem(MACHINE_KEY) === "roulette" ? "roulette" : "slots";
+  } catch {
+    return "slots";
+  }
+};
+
 export default function Wheel() {
   const running = useRunningWeek();
   const current = useCurrentWeek();
@@ -29,6 +41,7 @@ export default function Wheel() {
   const [spinId, setSpinId] = useState(0);
   const [landed, setLanded] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [machine, setMachine] = useState<Machine>(savedMachine);
 
   const r = running.data;
   const weekWheel = r && r.wheel.status === "spun" ? r.wheel : null;
@@ -57,10 +70,24 @@ export default function Wheel() {
     setSpinId((n) => n + 1);
   };
   const onLanded = useCallback(() => setLanded(true), []);
+  // Switching machines replays the stock on the payline on the new one.
+  const switchMachine = (m: Machine) => {
+    setMachine(m);
+    try {
+      localStorage.setItem(MACHINE_KEY, m);
+    } catch {
+      /* private mode: just don't remember */
+    }
+    if (spinId > 0) {
+      setLanded(false);
+      setSpinId((n) => n + 1);
+    }
+  };
   const spinning = spinId > 0 && !landed;
   const busy = pull.isPending || spinning || !ready;
 
   const next = current.data?.accepting_picks ? current.data : null;
+  const machineLabel = target ? `${showing.kind === "pull" ? "Pulled" : "This week's stock is"} ${target}` : "Not spun yet";
   const caption =
     showing.kind === "pull"
       ? `Just for fun: ${poolText(showing.pull.pool_size)}. It doesn't count for anything.`
@@ -74,8 +101,18 @@ export default function Wheel() {
 
   return (
     <>
-      <div className="page-head">
+      <div className="page-head" style={{ flexWrap: "wrap" }}>
         <h1 className="page-title">{WHEEL_NAME}</h1>
+        <Tabs
+          segmented
+          label="Machine"
+          value={machine}
+          onChange={switchMachine}
+          options={[
+            { value: "slots", label: "Slots" },
+            { value: "roulette", label: "Roulette" },
+          ]}
+        />
       </div>
       <div className="grid">
         <div className="grid split">
@@ -84,19 +121,23 @@ export default function Wheel() {
             label={showing.kind === "pull" ? "Just for fun" : "This week's spin"}
             right={showing.kind === "pull" ? <Badge kind="neutral">Doesn't count</Badge> : weekWheel ? <Badge kind="info">This week</Badge> : null}
           >
-            <SlotMachine
-              target={target}
-              spinId={spinId}
-              filler={reel.data?.tickers.length ? reel.data.tickers : FALLBACK_REEL}
-              onLanded={onLanded}
-              onPull={() => pull.mutate()}
-              busy={busy}
-              label={target ? `${showing.kind === "pull" ? "Pulled" : "This week's stock is"} ${target}` : "Not spun yet"}
-            />
+            {machine === "roulette" ? (
+              <RouletteWheel target={target} spinId={spinId} onLanded={onLanded} label={machineLabel} />
+            ) : (
+              <SlotMachine
+                target={target}
+                spinId={spinId}
+                filler={reel.data?.tickers.length ? reel.data.tickers : FALLBACK_REEL}
+                onLanded={onLanded}
+                onPull={() => pull.mutate()}
+                busy={busy}
+                label={machineLabel}
+              />
+            )}
             <p className="meta" style={{ margin: "12px 0" }}>{caption}</p>
             <div className="row-wrap">
               <button type="button" className="btn primary" onClick={() => pull.mutate()} disabled={busy}>
-                {pull.isPending ? "Pulling…" : spinning ? "Spinning…" : "Pull the lever"}
+                {pull.isPending ? "Pulling…" : spinning ? "Spinning…" : machine === "roulette" ? "Spin the wheel" : "Pull the lever"}
               </button>
               {showing.kind === "pull" && weekWheel && (
                 <button type="button" className="btn" onClick={showWeek} disabled={spinning}>
@@ -130,7 +171,7 @@ function Details({ showing, weekWheel, landed, spinning }: {
   if (!ticker || !landed)
     return (
       <Card label="The stock">
-        <Empty>Pull the lever for a random stock, any one you could pick. It doesn't count for anything.</Empty>
+        <Empty>Pull the lever or spin the wheel for a random stock, any one you could pick. It doesn't count for anything.</Empty>
       </Card>
     );
   return <StockDetails ticker={ticker} showing={showing} weekWheel={weekWheel} />;

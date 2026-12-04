@@ -830,6 +830,92 @@ a.lrow:hover .monogram {
   display: none;
 }
 
+/* The roulette wheel on the Wheel page (W4): a static rim and track, a rotor with 37 pockets
+   that turns, a ball on its own orbit, and a hub that shows the stock once the ball stops. */
+.roulette {
+  position: relative;
+  width: min(100%, 320px);
+  aspect-ratio: 1;
+  margin: 4px auto 0;
+  container-type: inline-size;
+  border-radius: 50%;
+  filter: drop-shadow(0 10px 18px rgba(15, 23, 42, 0.28));
+}
+
+.roulette svg,
+.roulette-rotor,
+.roulette-orbit,
+.roulette-base {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.roulette-rotor,
+.roulette-orbit {
+  will-change: transform;
+}
+
+.roulette-ball {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 5%;
+  height: 5%;
+  margin: -2.5% 0 0 -2.5%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff, #d9dde3 60%, #9aa1ab);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+
+.roulette-hub {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 30%;
+  height: 30%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, var(--surface), var(--pill-active));
+  border: 2px solid var(--jackpot);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+.roulette-ticker {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 6.5cqw;
+  letter-spacing: -0.03em;
+  color: var(--text);
+  white-space: nowrap;
+  animation: hub-pop 420ms var(--ease-out);
+}
+
+.roulette.spinning .roulette-ticker {
+  animation: hub-wait 0.9s ease-in-out infinite;
+  color: var(--text-muted);
+}
+
+.roulette.won .roulette-hub {
+  animation: payline-win 1.4s var(--ease-out);
+}
+
+@keyframes hub-pop {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+}
+
+@keyframes hub-wait {
+  50% {
+    opacity: 0.35;
+  }
+}
+
 /* Two columns at every width (the Wheel page's narrow side card). */
 .kv-grid.two {
   grid-template-columns: repeat(2, minmax(0, 1fr));

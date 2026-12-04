@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { reelStrip } from "../src/lib/slot";
+import { POCKETS, landingPocket, reelStrip, rouletteTurn } from "../src/lib/slot";
 
 const FILLER = ["AAPL", "KO", "F", "NVDA", "DIS", "PLTR"];
 
@@ -30,5 +30,29 @@ describe("slot machine reels", () => {
     const s = reelStrip([], "XOM", 1, 0);
     expect(s.at(-2)).toBe("XOM");
     expect(new Set(s.filter((t) => t !== "XOM"))).toEqual(new Set(["?"]));
+  });
+});
+
+describe("roulette wheel", () => {
+  it("the ball stops over the chosen pocket, after the wheel turns forward and the ball back", () => {
+    let at = { wheel: 0, ball: 0 };
+    for (let spin = 1; spin <= 20; spin++) {
+      const pocket = landingPocket("NVDA", spin);
+      expect(pocket).toBeGreaterThanOrEqual(0);
+      expect(pocket).toBeLessThan(POCKETS);
+      const next = rouletteTurn(at, pocket, spin);
+      expect(next.wheel - at.wheel).toBeGreaterThanOrEqual(3 * 360);
+      expect(at.ball - next.ball).toBeGreaterThanOrEqual(4 * 360);
+      expect(at.ball - next.ball).toBeLessThan(5 * 360);
+      const offset = (((next.ball - next.wheel) % 360) + 360) % 360;
+      expect(offset).toBeCloseTo((pocket * 360) / POCKETS, 6);
+      at = next;
+    }
+  });
+
+  it("the pocket is fixed by the stock and the spin", () => {
+    expect(landingPocket("KO", 3)).toBe(landingPocket("KO", 3));
+    const pockets = new Set(Array.from({ length: 30 }, (_, i) => landingPocket("KO", i + 1)));
+    expect(pockets.size).toBeGreaterThan(10);
   });
 });

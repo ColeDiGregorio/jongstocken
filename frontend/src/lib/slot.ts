@@ -29,3 +29,27 @@ export function reelStrip(filler: string[], target: string, spin: number, reel: 
   const fill = Array.from({ length: n + 1 }, (_, i) => order[i % order.length]!);
   return [...fill.slice(0, n), target, fill[n]!];
 }
+
+// ---- the roulette wheel (components/RouletteWheel.tsx) ----
+
+export const POCKETS = 37;
+const STEP = 360 / POCKETS;
+
+/** Which pocket the ball stops in: decoration, fixed by the stock and the spin. */
+export function landingPocket(target: string, spin: number): number {
+  let h = spin * 31 + 7;
+  for (const ch of target) h = (Math.imul(h, 33) + ch.charCodeAt(0)) >>> 0;
+  return h % POCKETS;
+}
+
+/**
+ * Where the wheel and the ball end up, in degrees clockwise from the top, from where they rest
+ * now: the wheel turns forward 3 turns and a bit; the ball runs the other way 4 to 5 turns and
+ * stops over `pocket` (so its angle is the wheel's plus the pocket's).
+ */
+export function rouletteTurn(from: { wheel: number; ball: number }, pocket: number, spin: number) {
+  const wheel = from.wheel + 3 * 360 + ((spin * 97) % 360);
+  const over = wheel + pocket * STEP;
+  const gap = (((from.ball - over) % 360) + 360) % 360;
+  return { wheel, ball: from.ball - gap - 4 * 360 };
+}

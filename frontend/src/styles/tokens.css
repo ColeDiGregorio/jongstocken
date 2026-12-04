@@ -47,6 +47,11 @@
      data, so it can't be read as a gain. */
   --jackpot: light-dark(#d97706, #fbbf24);
   --jackpot-soft: light-dark(rgba(217, 119, 6, 0.14), rgba(251, 191, 36, 0.16));
+  /* The roulette wheel's pockets and rim (W4): casino red and black, decoration only. The zero
+     pocket is --wheel. */
+  --roulette-red: #b91c1c;
+  --roulette-black: #1f2937;
+  --roulette-rim: light-dark(#3f2a1d, #2a1c13);
 
   --radius-card: 14px;
   --radius-inner: 8px;
