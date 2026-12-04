@@ -2,6 +2,13 @@
 
 Every change gets an entry: date, phase or branch, what changed, and the parts it touched. Newest first.
 
+## 2026-12-03 — Phase 3 decisions (branch phase-3-database)
+
+- Cole approved seeding player emails from `.env`.
+- Cole decided not to track who submitted a pick (no `submitted_by` column).
+
+**Parts touched:** context/PLAN.md (decisions table), context/CHANGELOG.md.
+
 ## 2026-12-03 — Phase 3: database (branch phase-3-database)
 
 **What:** All eight fact tables, their migration, repositories, and player seeding.
@@ -16,7 +23,7 @@ Every change gets an entry: date, phase or branch, what changed, and the parts i
 **Parts touched:** backend/app/db/ (models, repositories, seed; core), backend/app/config.py (core), backend/migrations/ (env.py, versions/0002; core), backend/Dockerfile, backend/tests/integration/, .env.example, context/ARCHITECTURE.md, context/PLAN.md.
 
 **Notes:**
-- Seeding reads emails from `.env` instead of hard-coding them in a migration, so real addresses stay out of Git and can change with a restart. Awaiting Cole's OK on this approach.
+- Seeding reads emails from `.env` instead of hard-coding them in a migration, so real addresses stay out of Git and can change with a restart. Approved by Cole.
 - `pick_history.old_security_id` is NULL for a first submission so the audit log shows every submission, not only changes.
 
 ## 2026-12-03 — Phase 2: trading calendar + weeks (branch phase-2-calendar)
