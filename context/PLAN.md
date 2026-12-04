@@ -11,7 +11,7 @@ Updated at the end of every phase. A phase is **done** only after its "Done when
 | 0 | Repo + workflow | Done (confirmed by Cole 2026-12-03) |
 | 1 | Skeleton | Done (merged in PR #1, confirmed by Cole 2026-12-03) |
 | 2 | Trading calendar + weeks | Done (confirmed by Cole 2026-12-03) |
-| 3 | Database | Not started |
+| 3 | Database | Built on branch phase-3-database; done-when tests pass (2026-12-03). Awaiting Cole's confirmation and the three Access emails |
 | 4 | Price provider | Not started |
 | 5 | Pick submission | Not started |
 | 6 | Scoring | Not started |

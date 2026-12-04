@@ -1,0 +1,289 @@
+"""Thin data access over the fact tables. Functions flush but never commit: the caller
+(a service, job or test) owns the transaction.
+
+Unique-constraint violations (a second pick for the same week, a taken stock) surface as
+sqlalchemy.exc.IntegrityError; services translate them into API errors.
+"""
+
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+from datetime import date, datetime
+from decimal import Decimal
+
+from sqlalchemy import delete, func, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.orm import Session
+
+from app.db.models import (
+    DailyPrice,
+    Participant,
+    Pick,
+    PickHistory,
+    Rollover,
+    Security,
+    Week,
+    WeekResult,
+)
+
+# --- participants -------------------------------------------------------------------------
+
+
+def list_participants(session: Session, *, active_only: bool = True) -> Sequence[Participant]:
+    stmt = select(Participant).order_by(Participant.id)
+    if active_only:
+        stmt = stmt.where(Participant.active)
+    return session.scalars(stmt).all()
+
+
+def get_participant_by_email(session: Session, email: str) -> Participant | None:
+    """Case-insensitive: emails are stored lower case."""
+    return session.scalar(select(Participant).where(Participant.email == email.strip().lower()))
+
+
+def upsert_participant(session: Session, *, name: str, display_name: str, email: str) -> None:
+    """Insert by name, or update the email of an existing player. Display name is set on insert
+    only, so later edits stick."""
+    stmt = pg_insert(Participant).values(
+        name=name, display_name=display_name, email=email.strip().lower()
+    )
+    stmt = stmt.on_conflict_do_update(index_elements=["name"], set_={"email": stmt.excluded.email})
+    session.execute(stmt)
+
+
+# --- weeks --------------------------------------------------------------------------------
+
+
+def get_week(session: Session, week_id: int) -> Week | None:
+    return session.get(Week, week_id)
+
+
+def get_week_by_start(session: Session, start_date: date) -> Week | None:
+    return session.scalar(select(Week).where(Week.start_date == start_date))
+
+
+def list_weeks(session: Session) -> Sequence[Week]:
+    """Newest first."""
+    return session.scalars(select(Week).order_by(Week.start_date.desc())).all()
+
+
+def add_week(
+    session: Session,
+    *,
+    start_date: date,
+    end_date: date,
+    lock_at: datetime,
+    month_key: str,
+    status: str = "open",
+) -> Week:
+    week = Week(
+        start_date=start_date,
+        end_date=end_date,
+        lock_at=lock_at,
+        month_key=month_key,
+        status=status,
+    )
+    session.add(week)
+    session.flush()
+    return week
+
+
+# --- securities ---------------------------------------------------------------------------
+
+
+def get_security(session: Session, security_id: int) -> Security | None:
+    return session.get(Security, security_id)
+
+
+def get_active_security(session: Session, ticker: str) -> Security | None:
+    return session.scalar(
+        select(Security).where(Security.ticker == ticker.upper(), Security.status == "active")
+    )
+
+
+def add_security(
+    session: Session,
+    *,
+    ticker: str,
+    exchange: str,
+    asset_type: str,
+    name: str | None = None,
+) -> Security:
+    security = Security(ticker=ticker.upper(), exchange=exchange, asset_type=asset_type, name=name)
+    session.add(security)
+    session.flush()
+    return security
+
+
+# --- picks --------------------------------------------------------------------------------
+
+
+def get_pick(session: Session, week_id: int, participant_id: int) -> Pick | None:
+    return session.scalar(
+        select(Pick).where(Pick.week_id == week_id, Pick.participant_id == participant_id)
+    )
+
+
+def list_picks(session: Session, week_id: int) -> Sequence[Pick]:
+    return session.scalars(
+        select(Pick).where(Pick.week_id == week_id).order_by(Pick.participant_id)
+    ).all()
+
+
+def save_pick(
+    session: Session, *, week_id: int, participant_id: int, security_id: int, at: datetime
+) -> Pick:
+    """Create the pick or change its stock, and log the change in pick_history.
+    Lock and ticker rules are checked by the service before this is called."""
+    pick = get_pick(session, week_id, participant_id)
+    if pick is None:
+        pick = Pick(
+            week_id=week_id,
+            participant_id=participant_id,
+            security_id=security_id,
+            submitted_at=at,
+            updated_at=at,
+        )
+        session.add(pick)
+        session.flush()
+        old_security_id = None
+    elif pick.security_id == security_id:
+        return pick
+    else:
+        old_security_id = pick.security_id
+        pick.security_id = security_id
+        pick.updated_at = at
+        session.flush()
+    session.add(
+        PickHistory(
+            pick_id=pick.id,
+            old_security_id=old_security_id,
+            new_security_id=security_id,
+            changed_at=at,
+        )
+    )
+    session.flush()
+    return pick
+
+
+def list_pick_history(session: Session, pick_id: int) -> Sequence[PickHistory]:
+    return session.scalars(
+        select(PickHistory)
+        .where(PickHistory.pick_id == pick_id)
+        .order_by(PickHistory.changed_at, PickHistory.id)
+    ).all()
+
+
+# --- daily prices -------------------------------------------------------------------------
+
+
+def upsert_daily_price(
+    session: Session,
+    *,
+    security_id: int,
+    trade_date: date,
+    open: Decimal,  # noqa: A002 (column name)
+    close: Decimal,
+    source: str,
+    split_factor: Decimal = Decimal(1),
+) -> None:
+    """Insert or overwrite one day's prices. Safe to rerun (jobs are idempotent)."""
+    stmt = pg_insert(DailyPrice).values(
+        security_id=security_id,
+        trade_date=trade_date,
+        open=open,
+        close=close,
+        split_factor=split_factor,
+        source=source,
+    )
+    stmt = stmt.on_conflict_do_update(
+        index_elements=["security_id", "trade_date"],
+        set_={
+            "open": stmt.excluded.open,
+            "close": stmt.excluded.close,
+            "split_factor": stmt.excluded.split_factor,
+            "source": stmt.excluded.source,
+            "fetched_at": func.now(),
+        },
+    )
+    session.execute(stmt)
+
+
+def get_prices(session: Session, security_id: int, first: date, last: date) -> Sequence[DailyPrice]:
+    """Stored prices for first..last inclusive, oldest first."""
+    return session.scalars(
+        select(DailyPrice)
+        .where(
+            DailyPrice.security_id == security_id,
+            DailyPrice.trade_date >= first,
+            DailyPrice.trade_date <= last,
+        )
+        .order_by(DailyPrice.trade_date)
+    ).all()
+
+
+# --- rollovers ----------------------------------------------------------------------------
+
+
+def add_rollover(
+    session: Session,
+    *,
+    from_pick_id: int,
+    to_security_id: int,
+    rolled_on: date,
+    start_price: Decimal,
+) -> Rollover:
+    rollover = Rollover(
+        from_pick_id=from_pick_id,
+        to_security_id=to_security_id,
+        rolled_on=rolled_on,
+        start_price=start_price,
+    )
+    session.add(rollover)
+    session.flush()
+    return rollover
+
+
+def list_rollovers(session: Session, from_pick_id: int) -> Sequence[Rollover]:
+    """Oldest first; the last one is what the position holds now."""
+    return session.scalars(
+        select(Rollover).where(Rollover.from_pick_id == from_pick_id).order_by(Rollover.rolled_on)
+    ).all()
+
+
+# --- week results -------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class WeekResultRow:
+    participant_id: int
+    missed: bool
+    effective_return_pct: Decimal | None
+    is_winner: bool
+    start_price: Decimal | None = None
+    end_price: Decimal | None = None
+    return_pct: Decimal | None = None
+
+
+def replace_week_results(session: Session, week_id: int, rows: Iterable[WeekResultRow]) -> None:
+    """Delete and rewrite a week's results, so finalize and recompute are idempotent."""
+    session.execute(delete(WeekResult).where(WeekResult.week_id == week_id))
+    session.add_all(
+        WeekResult(
+            week_id=week_id,
+            participant_id=r.participant_id,
+            start_price=r.start_price,
+            end_price=r.end_price,
+            return_pct=r.return_pct,
+            missed=r.missed,
+            effective_return_pct=r.effective_return_pct,
+            is_winner=r.is_winner,
+        )
+        for r in rows
+    )
+    session.flush()
+
+
+def list_week_results(session: Session, week_id: int) -> Sequence[WeekResult]:
+    return session.scalars(
+        select(WeekResult).where(WeekResult.week_id == week_id).order_by(WeekResult.participant_id)
+    ).all()
