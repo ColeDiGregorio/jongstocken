@@ -11,6 +11,7 @@ from app.services.errors import (
     NotAllowedError,
     NotFoundError,
     ServiceError,
+    UnavailableError,
 )
 
 
@@ -29,6 +30,7 @@ _SERVICE_STATUS: dict[type[ServiceError], int] = {
     NotAllowedError: status.HTTP_403_FORBIDDEN,
     ConflictError: status.HTTP_409_CONFLICT,
     InvalidInputError: status.HTTP_422_UNPROCESSABLE_CONTENT,
+    UnavailableError: status.HTTP_503_SERVICE_UNAVAILABLE,
 }
 
 _HTTP_CODES = {404: "not_found", 405: "method_not_allowed"}

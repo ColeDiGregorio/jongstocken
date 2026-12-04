@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import case, delete, func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
@@ -20,6 +20,7 @@ from app.db.models import (
     Participant,
     Pick,
     PickHistory,
+    ResearchView,
     Rollover,
     Security,
     Week,
@@ -120,6 +121,43 @@ def add_security(
     session.add(security)
     session.flush()
     return security
+
+
+def active_securities_by_ticker(session: Session, tickers: Iterable[str]) -> dict[str, Security]:
+    wanted = {t.upper() for t in tickers}
+    if not wanted:
+        return {}
+    rows = session.scalars(
+        select(Security).where(Security.ticker.in_(wanted), Security.status == "active")
+    ).all()
+    return {s.ticker: s for s in rows}
+
+
+def search_active_securities(session: Session, query: str, limit: int = 10) -> Sequence[Security]:
+    """Active stocks by ticker prefix or name match: exact ticker first, then ticker prefix,
+    then name; shorter tickers first within each."""
+    q = query.strip().upper()
+    if not q:
+        return []
+    escaped = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    as_ticker = escaped.replace(".", "-").replace("/", "-")  # BRK.B and BRK/B find BRK-B
+    rank = case(
+        (Security.ticker == as_ticker, 0),
+        (Security.ticker.like(f"{as_ticker}%", escape="\\"), 1),
+        else_=2,
+    )
+    return session.scalars(
+        select(Security)
+        .where(
+            Security.status == "active",
+            or_(
+                Security.ticker.like(f"{as_ticker}%", escape="\\"),
+                Security.name.ilike(f"%{escaped}%", escape="\\"),
+            ),
+        )
+        .order_by(rank, func.length(Security.ticker), Security.ticker)
+        .limit(limit)
+    ).all()
 
 
 # --- picks --------------------------------------------------------------------------------
@@ -336,4 +374,24 @@ def replace_week_results(session: Session, week_id: int, rows: Iterable[WeekResu
 def list_week_results(session: Session, week_id: int) -> Sequence[WeekResult]:
     return session.scalars(
         select(WeekResult).where(WeekResult.week_id == week_id).order_by(WeekResult.participant_id)
+    ).all()
+
+
+# --- research views (Research section, not a game fact) -----------------------------------
+
+
+def upsert_research_view(
+    session: Session, *, ticker: str, name: str | None, participant_id: int, viewed_at: datetime
+) -> None:
+    values = {"ticker": ticker.upper(), "participant_id": participant_id, "viewed_at": viewed_at}
+    stmt = pg_insert(ResearchView).values(name=name, **values)
+    set_ = {"participant_id": participant_id, "viewed_at": viewed_at}
+    if name:
+        set_["name"] = name
+    session.execute(stmt.on_conflict_do_update(index_elements=["ticker"], set_=set_))
+
+
+def list_research_views(session: Session, limit: int = 12) -> Sequence[ResearchView]:
+    return session.scalars(
+        select(ResearchView).order_by(ResearchView.viewed_at.desc()).limit(limit)
     ).all()

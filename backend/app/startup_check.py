@@ -24,6 +24,8 @@ def check(settings: Settings) -> bool:
                 log.warning(
                     "%s's email is still a placeholder (%s); they can't sign in", name, email
                 )
+        if not settings.finnhub_api_key.get_secret_value().strip():
+            log.warning("FINNHUB_API_KEY is not set; the Research section will be off")
     return not problems
 
 

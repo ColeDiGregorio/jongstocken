@@ -37,6 +37,7 @@ Decisions Cole made on problems the plan didn't foresee. Newest first; each also
 
 | Date | Phase | Decision |
 | --- | --- | --- |
+| 2026-12-04 | research | A Research section apart from the game (context/RESEARCH_PLAN.md): Finnhub's free API, for Research only (Tiingo stays the game's only price source). Answers cached in memory, never stored; one display table `research_views` (shared recently viewed, migration 0005); earnings calendar shows allowed stocks only. New setting FINNHUB_API_KEY (optional). |
 | 2026-12-03 | frontend | Cole asked for a quick v1 frontend in one go from context/DESIGN.md, with liberties. Built: React + Vite + TS served by the api container; backend additions `GET /me`, `GET /weeks/running`, static serving. Deviations from the spec are listed in DESIGN.md ("Quick v1 build"). |
 | 2026-12-03 | 9 | Access login is One-time PIN only: the account's only login method was Cloudflare dashboard SSO, which admits only Cloudflare account members, so Jon and Aditya couldn't have signed in. The players' allow policy is a new reusable policy, separate from the Warp Login App's. |
 | 2026-12-03 | 9 | The api verifies Cloudflare Access's signed JWT (`Cf-Access-Jwt-Assertion`, settings `CF_ACCESS_TEAM_DOMAIN` + `CF_ACCESS_AUD`) and takes the player's email from it; the plain email header is ignored once configured. Prod refuses to start without it. New dependency: PyJWT[crypto]. |

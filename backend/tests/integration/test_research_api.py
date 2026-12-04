@@ -1,0 +1,237 @@
+"""Research API end to end with a real database: search over securities, the allowed badge,
+shared recently viewed (research_views), allowed-only earnings, and the 503 when no key is
+set. Finnhub is served from recorded responses through respx."""
+
+import json
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import httpx
+import pytest
+import respx
+from fastapi.testclient import TestClient
+
+from app.api.deps import get_now
+from app.api.research import get_research
+from app.config import Settings, get_settings
+from app.db import repositories as repo
+from app.db.seed import seed_participants
+from app.db.session import get_session
+from app.main import app
+from app.providers.finnhub import API_URL, FinnhubClient, WindowLimiter
+from app.services import research as svc
+
+FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "finnhub"
+NOW = datetime(2026, 12, 4, 15, 0, tzinfo=UTC)  # 10:00 AM ET
+
+
+def recorded(name: str) -> httpx.Response:
+    body = json.loads((FIXTURES / name).read_text())
+    return httpx.Response(body["status_code"], json=body["json"])
+
+
+class Clock:
+    now = NOW
+
+
+@pytest.fixture
+def clock():
+    return Clock()
+
+
+@pytest.fixture
+def players(db):
+    seed_participants(db, Settings(_env_file=None))
+    return {p.name: p for p in repo.list_participants(db)}
+
+
+@pytest.fixture
+def stocks(db):
+    rows = {}
+    for ticker, name, exchange in [
+        ("AAPL", "Apple Inc", "NASDAQ"),
+        ("APP", "Applovin Corp", "NASDAQ"),
+        ("APLE", "Apple Hospitality REIT Inc", "NYSE"),
+        ("BRK-B", "Berkshire Hathaway Inc Class B", "NYSE"),
+        ("DELL", "Dell Technologies Inc", "NYSE"),
+        ("AVGO", "Broadcom Inc", "NASDAQ"),
+        ("COST", "Costco Wholesale Corp", "NASDAQ"),
+        ("APPX", "Gone Apple Co", "NASDAQ"),
+    ]:
+        rows[ticker] = repo.add_security(
+            db, ticker=ticker, exchange=exchange, asset_type="Stock", name=name
+        )
+    rows["APPX"].status = "delisted"
+    db.flush()
+    return rows
+
+
+@pytest.fixture
+def api():
+    with respx.mock(assert_all_called=False) as router:
+        yield router
+
+
+@pytest.fixture
+def research(clock):
+    return svc.Research(
+        client=FinnhubClient("test-key", WindowLimiter()),
+        cache=svc.TtlCache(clock=lambda: clock.now),
+    )
+
+
+@pytest.fixture
+def client(db, clock, players, stocks, research):
+    app.dependency_overrides[get_session] = lambda: db
+    app.dependency_overrides[get_now] = lambda: clock.now
+    app.dependency_overrides[get_settings] = lambda: Settings(_env_file=None, env="prod")
+    app.dependency_overrides[get_research] = lambda: research
+    yield TestClient(app, headers={"Cf-Access-Authenticated-User-Email": "jon@example.com"})
+    app.dependency_overrides.clear()
+
+
+def as_player(email: str) -> dict:
+    return {"Cf-Access-Authenticated-User-Email": email}
+
+
+def mock_aapl(api):
+    api.get(f"{API_URL}/stock/profile2").mock(return_value=recorded("profile_aapl.json"))
+    return api.get(f"{API_URL}/quote").mock(return_value=recorded("quote_aapl.json"))
+
+
+# --- search -------------------------------------------------------------------------------
+
+
+def test_search_ticker_prefix_exact_first(client):
+    hits = client.get("/api/v1/research/search", params={"q": "app"}).json()
+    # exact ticker, then ticker prefixes (shorter first), then name matches
+    assert [h["ticker"] for h in hits] == ["APP", "AAPL", "APLE"]
+    assert "APPX" not in [h["ticker"] for h in hits]  # delisted
+
+
+def test_search_by_name(client):
+    hits = client.get("/api/v1/research/search", params={"q": "apple"}).json()
+    assert {h["ticker"] for h in hits} == {"AAPL", "APLE"}
+
+
+def test_search_class_share_forms(client):
+    for q in ("brk.b", "BRK/B", "brk-b"):
+        hits = client.get("/api/v1/research/search", params={"q": q}).json()
+        assert hits[0]["ticker"] == "BRK-B"
+
+
+def test_search_empty_and_wildcards(client):
+    assert client.get("/api/v1/research/search").json() == []
+    assert client.get("/api/v1/research/search", params={"q": "%"}).json() == []
+
+
+# --- stock page ---------------------------------------------------------------------------
+
+
+def test_overview_json(client, api):
+    mock_aapl(api)
+    body = client.get("/api/v1/research/stocks/AAPL").json()
+    assert body["allowed"] is True
+    assert body["price"] == "346.85"  # decimal strings, never floats
+    assert body["change_pct"] == "-0.011683"
+    assert body["quote_time"] == "2026-12-03T16:00:00-05:00"
+    assert body["freshness"] == {"as_of": "2026-12-04T10:00:00-05:00", "stale": False}
+
+
+def test_class_share_path(client, api):
+    api.get(f"{API_URL}/stock/profile2").mock(return_value=httpx.Response(200, json={}))
+    quote = api.get(f"{API_URL}/quote").mock(return_value=recorded("quote_brk_b.json"))
+    body = client.get("/api/v1/research/stocks/BRK.B").json()
+    assert body["ticker"] == "BRK-B"
+    assert body["allowed"] is True
+    assert quote.calls.last.request.url.params["symbol"] == "BRK.B"
+
+
+def test_sections_route_to_their_handlers(client, api):
+    api.get(f"{API_URL}/stock/peers").mock(return_value=recorded("peers_aapl.json"))
+    body = client.get("/api/v1/research/stocks/AAPL/peers").json()
+    assert body["ticker"] == "AAPL"
+    dell = next(p for p in body["peers"] if p["ticker"] == "DELL")
+    assert dell == {"ticker": "DELL", "name": "Dell Technologies Inc", "allowed": True}
+
+
+def test_unknown_ticker_404(client, api):
+    api.get(f"{API_URL}/stock/profile2").mock(return_value=recorded("profile_unknown.json"))
+    api.get(f"{API_URL}/quote").mock(return_value=recorded("quote_unknown.json"))
+    resp = client.get("/api/v1/research/stocks/ZZQX")
+    assert resp.status_code == 404
+    assert resp.json()["code"] == "unknown_ticker"
+
+
+def test_not_configured_503(client):
+    app.dependency_overrides[get_research] = lambda: svc.Research(client=None)
+    resp = client.get("/api/v1/research/market")
+    assert resp.status_code == 503
+    assert resp.json()["code"] == "research_not_configured"
+
+
+def test_needs_a_known_player(client):
+    resp = client.get("/api/v1/research/search", headers=as_player("stranger@x.test"))
+    assert resp.status_code == 403
+
+
+# --- calendars ----------------------------------------------------------------------------
+
+
+def test_earnings_calendar_allowed_only(client, api):
+    api.get(f"{API_URL}/calendar/earnings").mock(return_value=recorded("earnings_calendar.json"))
+    body = client.get(
+        "/api/v1/research/calendar/earnings", params={"from": "2026-12-08", "to": "2026-12-14"}
+    ).json()
+    tickers = {e["ticker"] for e in body["events"]}
+    assert tickers and tickers <= {"AVGO", "COST", "AAPL", "APP", "APLE", "BRK-B", "DELL"}
+    assert all(e["name"] for e in body["events"])
+
+
+def test_calendar_range_422(client):
+    resp = client.get(
+        "/api/v1/research/calendar/ipo", params={"from": "2026-12-01", "to": "2027-01-31"}
+    )
+    assert resp.status_code == 422
+    assert resp.json()["code"] == "invalid_range"
+
+
+# --- shared recently viewed ---------------------------------------------------------------
+
+
+def test_recent_views_shared_and_newest_first(client, api, clock, players):
+    mock_aapl(api)
+    client.get("/api/v1/research/stocks/AAPL")  # profile now cached
+    saved = client.post("/api/v1/research/recent", json={"ticker": "aapl"}).json()
+    assert saved["name"] == "Apple Inc."  # from the cached Finnhub profile
+    assert saved["viewed_by"] == players["jon"].id
+
+    clock.now = NOW + timedelta(minutes=5)
+    saved = client.post("/api/v1/research/recent", json={"ticker": "BRK.B"}).json()
+    assert saved["ticker"] == "BRK-B"
+    assert saved["name"] == "Berkshire Hathaway Inc Class B"  # nothing cached: securities
+
+    clock.now = NOW + timedelta(minutes=10)
+    client.post(
+        "/api/v1/research/recent", json={"ticker": "AAPL"}, headers=as_player("cole@example.com")
+    )
+
+    recent = client.get("/api/v1/research/recent").json()
+    assert [(r["ticker"], r["viewed_by"]) for r in recent] == [
+        ("AAPL", players["cole"].id),
+        ("BRK-B", players["jon"].id),
+    ]
+    assert recent[0]["name"] == "Apple Inc."  # kept from the first view
+    assert recent[0]["viewed_at"] == "2026-12-04T10:10:00-05:00"
+
+
+def test_recording_a_view_never_calls_finnhub(client, api):
+    route = api.route(host="finnhub.io")
+    client.post("/api/v1/research/recent", json={"ticker": "DELL"})
+    assert route.call_count == 0
+
+
+def test_recent_view_invalid_ticker(client):
+    resp = client.post("/api/v1/research/recent", json={"ticker": "not a ticker!"})
+    assert resp.status_code == 422
+    assert resp.json()["code"] == "invalid_ticker"

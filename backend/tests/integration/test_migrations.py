@@ -16,6 +16,7 @@ TABLES = {
     "rollovers",
     "week_results",
     "live_quotes",
+    "research_views",
 }
 
 
@@ -31,14 +32,17 @@ def test_migrate_up_and_down(alembic_cfg, engine):
     command.upgrade(cfg, "head")
     assert _tables(engine) == TABLES
     with engine.connect() as conn:
-        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0004"
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0005"
 
     # Every step down and back up works, not just base <-> head.
+    command.downgrade(cfg, "0004")
+    assert _tables(engine) == TABLES - {"research_views"}
+    command.upgrade(cfg, "head")
     command.downgrade(cfg, "0003")
-    assert _tables(engine) == TABLES
+    assert _tables(engine) == TABLES - {"research_views"}
     command.upgrade(cfg, "head")
     command.downgrade(cfg, "0002")
-    assert _tables(engine) == TABLES - {"live_quotes"}
+    assert _tables(engine) == TABLES - {"live_quotes", "research_views"}
     command.upgrade(cfg, "head")
     command.downgrade(cfg, "0001")
     assert _tables(engine) == set()

@@ -24,3 +24,7 @@ class ConflictError(ServiceError):
 
 class InvalidInputError(ServiceError):
     """The input itself is refused: not an allowed ticker (422)."""
+
+
+class UnavailableError(ServiceError):
+    """An outside data source is off, busy or failing, and nothing is cached (503)."""

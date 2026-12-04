@@ -11,6 +11,7 @@ Read in this order:
 5. **[CHANGELOG.md](CHANGELOG.md)** — what changed recently and which parts it touched.
 6. **[DESIGN.md](DESIGN.md)** — the frontend's design spec and what the quick v1 build changed. Read it before touching UI code.
 7. **[DEPLOY.md](DEPLOY.md)** — running it on the L480 behind Cloudflare Tunnel + Access, backups, updates.
+8. **[RESEARCH_PLAN.md](RESEARCH_PLAN.md)** — the Research section (Finnhub): a separate part of the site for looking up stocks. Draft until Cole approves.
 
 New contributors: start with **[../CONTRIBUTING.md](../CONTRIBUTING.md)** (setup, adding a feature, sending it to Cole) and **[HOW_IT_WORKS.md](HOW_IT_WORKS.md)** (a short tour of the code and where changes go).
 
