@@ -5,7 +5,7 @@ import { Link } from "react-router";
 
 import { ApiError } from "../../api/client";
 import type { Participant } from "../../api/types";
-import { countdown, errorMessage, pct, sign } from "../../lib/format";
+import { ERROR_MESSAGES, countdown, errorMessage, pct, sign } from "../../lib/format";
 import { playerColor } from "../../lib/players";
 
 export function Card({ label, right, children, className = "" }: {
@@ -131,12 +131,15 @@ export const SkeletonRows = ({ n = 3 }: { n?: number }) => (
   </div>
 );
 
+/** A request that failed. "Nothing here" answers (404s) read as plain text, not an alert. */
 export function ErrorNote({ error, retry }: { error: unknown; retry?: () => void }) {
   const code = error instanceof ApiError ? error.code : undefined;
+  const status = error instanceof ApiError ? error.status : 0;
   const signedOut = code === "signed_out" || code === "not_signed_in" || code === "invalid_access_token";
+  if (status === 404 || status === 409) return <Empty>{code && ERROR_MESSAGES[code] ? errorMessage(code) : "Nothing here yet."}</Empty>;
   return (
     <div className="note" role="alert">
-      <span>{signedOut ? errorMessage(code) : "Couldn't load."}</span>
+      <span>{code && ERROR_MESSAGES[code] ? errorMessage(code) : "Couldn't load this. Try again in a minute."}</span>
       {signedOut ? (
         <button className="btn small" onClick={() => window.location.reload()}>Reload</button>
       ) : retry ? (

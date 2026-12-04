@@ -27,7 +27,9 @@ const Brand = () => (
 function Layout() {
   const me = useMe();
   const { pathname } = useLocation();
-  useEffect(() => window.scrollTo(0, 0), [pathname]);
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
   const cls = ({ isActive }: { isActive: boolean }) => (isActive ? "active" : "");
   return (
     <div className="shell">
