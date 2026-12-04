@@ -2,6 +2,20 @@
 
 Every change gets an entry: date, phase or branch, what changed, and the parts it touched. Newest first.
 
+## 2026-12-03 — Phase 2: trading calendar + weeks (branch phase-2-calendar)
+
+**What:** Pure week logic on the NYSE calendar.
+
+- `backend/app/domain/calendar.py`: `WeekSpan` (anchor, start_date, end_date, lock_at in UTC, month_key, trading_days, start_at, end_at); `week_for_anchor`, `week_containing`, `next_week`, `previous_week`, `week_open_for_picks(at)`, `running_week(at)`; helpers `is_trading_day`, `trading_days`, `session_open`, `session_close`, `previous_trading_day`, `anchor_for`, `to_eastern`.
+- Week rule as implemented: a week is the NYSE sessions from a Tuesday up to the next Tuesday; lock = close of the session before the first one. This gives exactly the plan's lock and holiday rules (see context/ARCHITECTURE.md, "Weeks").
+- Tests (`tests/unit/domain/test_calendar.py`): normal week, MLK Day (both sides), Thanksgiving week (Thursday closed, Friday 1 PM close), week crossing months, Labor Day pulling the month key back, Tuesday holiday with a 1 PM early-close lock (July 4 2028, Christmas 2029), Good Friday, daylight saving, every week 2026–2030 chaining with no gaps or overlaps, which week is open/running around each lock.
+- `tests/unit/domain/test_domain_is_pure.py`: fails if anything in `domain/` imports db/network/env modules or calls `.now()`/`.today()`.
+- Dependency: exchange_calendars (brings pandas).
+
+**Parts touched:** backend/app/domain/ (new; core), backend/tests/unit/domain/, backend/pyproject.toml, backend/uv.lock, context/ARCHITECTURE.md, context/PLAN.md.
+
+**Notes:** A Tue..Mon span with no trading days at all raises an error; the plan has no rule for a full-week market closure.
+
 ## 2026-12-03 — Phase 1: skeleton (branch phase-1-skeleton)
 
 **What:** FastAPI app, settings, health check, Docker Compose with Postgres, Alembic baseline.
