@@ -26,6 +26,7 @@ from app.db.models import (
     WatchlistItem,
     Week,
     WeekResult,
+    WheelPick,
 )
 
 # --- participants -------------------------------------------------------------------------
@@ -439,3 +440,39 @@ def remove_watchlist_item(session: Session, participant_id: int, ticker: str) ->
             WatchlistItem.ticker == ticker.upper(),
         )
     )
+
+
+# --- the Wheel ----------------------------------------------------------------------------
+
+
+def active_security_ids(session: Session) -> Sequence[int]:
+    """Every stock the players can pick right now (active, not marked as stopped)."""
+    return session.scalars(
+        select(Security.id)
+        .where(Security.status == "active", Security.last_trade_date.is_(None))
+        .order_by(Security.id)
+    ).all()
+
+
+def get_wheel_pick(session: Session, week_id: int) -> WheelPick | None:
+    return session.get(WheelPick, week_id)
+
+
+def list_wheel_picks(
+    session: Session, week_ids: Iterable[int] | None = None
+) -> Sequence[WheelPick]:
+    stmt = select(WheelPick).order_by(WheelPick.week_id)
+    if week_ids is not None:
+        stmt = stmt.where(WheelPick.week_id.in_(list(week_ids)))
+    return session.scalars(stmt).all()
+
+
+def add_wheel_pick(
+    session: Session, *, week_id: int, security_id: int, pool_size: int, tries: int, at: datetime
+) -> WheelPick:
+    row = WheelPick(
+        week_id=week_id, security_id=security_id, pool_size=pool_size, tries=tries, spun_at=at
+    )
+    session.add(row)
+    session.flush()
+    return row

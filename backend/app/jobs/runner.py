@@ -19,6 +19,7 @@ from app.services.fetching import fetch_prices, reconcile
 from app.services.lifecycle import lock_due_weeks
 from app.services.live import snapshot_live
 from app.services.results import finalize_due_weeks
+from app.services.wheel import score_wheel, spin_due_weeks
 
 log = logging.getLogger("jobs")
 
@@ -30,6 +31,8 @@ JOBS: dict[str, Job] = {
     "fetch_prices": fetch_prices,
     "reconcile": reconcile,
     "finalize_week": finalize_due_weeks,
+    "spin_wheel": lambda session, provider, now: spin_due_weeks(session, provider, now),
+    "score_wheel": score_wheel,
 }
 
 

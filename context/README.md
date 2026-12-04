@@ -12,6 +12,7 @@ Read in this order:
 6. **[DESIGN.md](DESIGN.md)** — the frontend's design spec and what the quick v1 build changed. Read it before touching UI code.
 7. **[DEPLOY.md](DEPLOY.md)** — running it on the L480 behind Cloudflare Tunnel + Access, backups, updates.
 8. **[RESEARCH_PLAN.md](RESEARCH_PLAN.md)** — the Research section (Finnhub): a separate part of the site for looking up stocks. Phases R1–R7 are done and live.
+9. **[WHEEL_PLAN.md](WHEEL_PLAN.md)** — the Wheel: a random-stock benchmark every week; tracks who lost to it. W1 (backend: spin, results, prices) built, waiting for Cole.
 
 New contributors: start with **[../CONTRIBUTING.md](../CONTRIBUTING.md)** (setup, adding a feature, sending it to Cole) and **[HOW_IT_WORKS.md](HOW_IT_WORKS.md)** (a short tour of the code and where changes go).
 
@@ -48,7 +49,7 @@ Load tickers and open the game's first week with the admin CLI (`DATE` = any day
 
 ```bash
 docker compose exec worker python -m app.cli open-first-week 2026-12-08
-docker compose exec worker python -m app.cli --help    # weeks, run JOB, flags, rename, delist, refetch, recompute
+docker compose exec worker python -m app.cli --help    # weeks, run JOB, flags, rename, delist, refetch, recompute, spin
 ```
 
 For a quick dev database, `docker compose exec api python -m scripts.dev_seed` loads tickers and opens whichever week takes picks right now, even if weeks already exist (refuses `ENV=prod`).

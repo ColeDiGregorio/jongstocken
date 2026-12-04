@@ -9,12 +9,14 @@ Commands:
   sync-tickers                 reload the allowed-ticker list
   weeks                        list weeks and their status
   run JOB                      run one job now (snapshot_live, lock_week, fetch_prices,
-                               reconcile, finalize_week)
+                               reconcile, finalize_week, spin_wheel, score_wheel)
   flags                        stocks that failed their last two trading days
   rename OLD NEW               the stock changed ticker; positions follow it
   delist TICKER LAST_DAY       the stock stopped trading after LAST_DAY (YYYY-MM-DD)
   refetch TICKER FIRST [LAST]  download prices again and overwrite what is stored
-  recompute                    rebuild every final week's results from stored prices
+  recompute                    rebuild every final week's results (and the Wheel's) from
+                               stored prices
+  spin WEEK_ID                 spin the Wheel by hand for a locked or final week it missed
 
 Uses PRICE_PROVIDER and the same rate caps as the worker (counted separately per process).
 
@@ -36,7 +38,7 @@ from app.domain.calendar import last_closed_session, to_eastern
 from app.jobs.runner import JOBS, run_job
 from app.providers import get_provider
 from app.providers.base import PriceProvider, ProviderError
-from app.services import admin, results
+from app.services import admin, results, wheel
 from app.services.errors import NotFoundError, ServiceError
 from app.services.fetching import find_flags
 from app.services.lifecycle import open_first_week
@@ -83,6 +85,8 @@ def _parser() -> argparse.ArgumentParser:
     s.add_argument("first", type=_day)
     s.add_argument("last", type=_day, nargs="?")
     sub.add_parser("recompute", help="rebuild every final week's results")
+    s = sub.add_parser("spin", help="spin the Wheel by hand for a week it missed")
+    s.add_argument("week_id", type=int)
     return p
 
 
@@ -132,7 +136,15 @@ def _run(args, session: Session, provider: PriceProvider, now: datetime) -> str:
             n = refetch_prices(session, provider, security, args.first, last)
             return f"{n} bar(s) stored for {security.ticker}; run `recompute` to apply them"
         case "recompute":
-            return str(results.recompute_all(session))
+            return f"{results.recompute_all(session)}\n{wheel.rescore_all(session)}"
+        case "spin":
+            row = wheel.spin_by_hand(session, provider, args.week_id, now)
+            ticker = repo.get_security(session, row.security_id).ticker
+            return (
+                f"week {row.week_id}: the Wheel landed on {ticker} "
+                f"(1 of {row.pool_size}, try {row.tries}); score_wheel scores it once the "
+                "week is final"
+            )
     raise AssertionError(args.command)
 
 

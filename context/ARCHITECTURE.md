@@ -35,6 +35,7 @@ Docker Compose with three containers: `db` (Postgres 16), `api` (FastAPI), `work
 | live_quotes | Display cache (not a fact): latest intraday price per stock, from snapshot_live |
 | research_views | Research section only (not a fact): shared recently viewed stocks, one row per ticker |
 | watchlist_items | Research section only (not a fact): each player's own watchlist, primary key (participant, ticker), at most 25 |
+| wheel_picks | The Wheel (WHEEL_PLAN.md): its random stock per week (a fact: the spin), plus its prices and return (derived, NULL until scored). The game never reads it |
 
 Portfolios and standings are computed from the facts, never stored by hand.
 
@@ -103,6 +104,16 @@ Schema details worth knowing (`backend/app/db/models.py`, migration `0002`):
 | fetch_prices | 6:00 PM, then 7:30–10:30 PM batches, Mon–Fri | trading day |
 | reconcile | 6:30 PM, Mon–Fri | trading day |
 | finalize_week | hourly | a locked week's last day, from 7:00 PM |
+| spin_wheel | hourly at :05 | a locked week the Wheel hasn't spun |
+| score_wheel | hourly at :10 | a final or void week with a spin and no Wheel return |
+
+## The Wheel (WHEEL_PLAN.md, W1)
+
+- A random-stock benchmark beside the game: it never wins or ranks. Table `wheel_picks` (migration 0007), one row per week; no participant row. The game's scoring, standings and portfolios never read it.
+- `domain/wheel.py: spin(pool, rng)`: a fair draw from the sorted pool. `services/wheel.py` passes `RNG = secrets.SystemRandom()` (tests replace it).
+- **Spin** (`spin_due_weeks`, job `spin_wheel`): every locked week without a row. Pool = `repo.active_security_ids` minus the week's picks (and their current tickers). A drawn stock must have a bar with volume on each of the 5 trading days before the lock day (`check_window`, one provider request, nothing stored); else draw again, at most `MAX_TRIES` (5) per run. A provider error stops the run and saves nothing. Final weeks are spun only by `cli.py spin WEEK_ID` (`spin_by_hand`).
+- **Result** (`score_wheel`, job): once the week is final or void, fills its prices, then `pick_return` from stored bars into `start_price`, `end_price`, `return_pct`. A stock that stopped before the week leaves it NULL (sat out). `rescore_all` (cli.py recompute) rebuilds from stored prices.
+- **Prices:** `price_needs` adds the Wheel's stocks (running with the running picks; held forever after, void weeks included). `running_securities` adds its running stock for live quotes.
 
 ## Standings, portfolios and rollovers (phase 8)
 
