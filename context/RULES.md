@@ -31,6 +31,7 @@ If you hit a problem the plan didn't foresee (a data quirk, a library limit, a r
 - **A new feature** = its own branch, its own router in `api/`, its own service, its own tests.
 - **Every change** adds a context/CHANGELOG.md entry naming the parts it touched.
 - **Every step ends** with the AI's step-by-step manual test instructions; the branch owner runs them before pushing.
+- **Never push to `main`.** Push your own branch and open a pull request (CONTRIBUTING.md). Only Cole updates the server.
 - **Merging:** Cole merges into main once tests pass. No formal approval gate beyond that.
 
 ## Technical rules that are easy to get wrong
