@@ -32,8 +32,9 @@ Docker Compose with three containers: `db` (Postgres 16), `api` (FastAPI), `work
 | daily_prices | Raw open/close + split factor per (security, date) |
 | rollovers | Frozen cash moved into a new stock |
 | week_results | Written at finalize; recomputable any time |
+| live_quotes | Display cache (not a fact): latest intraday price per stock, from snapshot_live |
 
-Portfolios and standings are computed from these, never stored by hand.
+Portfolios and standings are computed from the facts, never stored by hand.
 
 Schema details worth knowing (`backend/app/db/models.py`, migration `0002`):
 
@@ -81,6 +82,25 @@ Schema details worth knowing (`backend/app/db/models.py`, migration `0002`):
 - `tie_rule.py: week_winners` — shared win. `missed_pick_rule.py: missed_pick_penalty` — worst submitted return, can't win, credited with $1 in the worst pick (lowest participant id if several tie for worst); no picks → void. Each is one swappable function with its own tests.
 - `portfolio.py: position_value(legs, bars, as_of, amount)` — a position is a chain of legs (the pick's stock, then each rollover). Stopped stocks are cash at their last close until rolled; a rollover buys at its day's open.
 - `standings.py` — `metrics` / `monthly_metrics` compute sum of weekly %, weekly wins and picks value vs dollars in from `ScoredWeek`s plus pre-computed pick values; `rank_by_sum`, `rank_by_wins` (tiebreak sum), `rank_by_picks_value`; tied players share a rank. Void weeks count for nothing.
+
+## Jobs and admin CLI (phase 7)
+
+- **Week life** (`services/lifecycle.py`): Cole opens the first week once (`cli.py open-first-week DATE`, refused if any week exists or its lock has passed). `lock_due_weeks(now)` locks every open week whose `lock_at` has passed and opens the week after it; after downtime it walks forward week by week (skipped weeks have no picks and finalize as void). Missing picks are just absent pick rows.
+- **Finalize** (`services/results.py`): from 7:00 PM ET on a locked week's last day, fetch any missing price its picks need, score with `domain.scoring`, `replace_week_results`, status → final (void if nobody picked). A missing price → `NotReadyError`; the week stays locked and the hourly run retries. A pick whose stock stopped before the week started counts as missed. `recompute_all` rescores every final/void week from stored prices only and reports which changed.
+- **Prices** (`services/prices.py`, `services/fetching.py`): `price_needs` = running picks (fetched first) + every held position (each pick's stock and its rollovers, from the buy day). Each stock costs at most one request per run (only unstored days); a run stops at `FETCH_BATCH` (25) requests or when the rate limiter refuses, and the next batch carries on. Never asks for a day before its close (`calendar.last_closed_session`).
+- **Renames**: `rename OLD NEW` marks OLD `renamed` → NEW. `security_chain` walks every row the stock has had; `stored_bars` reads across all of them (older row wins a duplicate day), new days are fetched under the newest ticker.
+- **Stopped stocks**: reconcile flags a held stock whose last two trading days failed (no bar, or Tiingo's stale bar: volume 0 repeating the previous close; volume is read from the provider, since it isn't stored). Flags are derived each run (worker log at WARNING, `cli.py flags`), never stored. `delist TICKER LAST_DAY` sets `last_trade_date` and `final_price`; bars after it are ignored everywhere, and it lists open-week picks that must be changed before the lock.
+- **Live prices** (`services/live.py`): in market hours, one IEX request for every running pick, upserted into `live_quotes`.
+- **Runner** (`jobs/runner.py`): each job is `(session, provider, now) -> result | None` (None = nothing to do now, e.g. not a trading day), run in its own transaction. `jobs/worker.py` schedules them with APScheduler in America/New_York and runs lock + finalize once on start to catch up. `cli.py run JOB` runs one by hand.
+- **CLI** (`app/cli.py`, `python -m app.cli`): open-first-week, sync-tickers, weeks, run, flags, rename, delist, refetch (overwrite stored bars; then recompute), recompute. Errors print `error <code>: <message>` and exit 1.
+
+| Job | Schedule (ET) | Acts when |
+| --- | --- | --- |
+| snapshot_live | every 15 min, 9 AM–4 PM, Mon–Fri | market open |
+| lock_week | 1:00 PM and 4:00 PM, Mon–Fri | an open week's lock_at has passed |
+| fetch_prices | 6:00 PM, then 7:30–10:30 PM batches, Mon–Fri | trading day |
+| reconcile | 6:30 PM, Mon–Fri | trading day |
+| finalize_week | hourly | a locked week's last day, from 7:00 PM |
 
 ## Extension points
 

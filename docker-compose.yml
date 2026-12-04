@@ -1,4 +1,4 @@
-# db + api. The worker container is added in phase 7 (jobs).
+# db + api + worker (scheduled jobs). The worker has no ports.
 # Ports bind to 127.0.0.1 only; in production the api is reached solely through Cloudflare Tunnel.
 
 services:
@@ -41,6 +41,18 @@ services:
       timeout: 5s
       retries: 5
       start_period: 15s
+
+  worker:
+    build: ./backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+    command: ["python", "-m", "app.jobs.worker"]
+    # The api runs the migrations on start; the worker waits until it reports healthy.
+    depends_on:
+      api:
+        condition: service_healthy
 
 volumes:
   pgdata:

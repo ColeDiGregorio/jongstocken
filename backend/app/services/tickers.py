@@ -44,7 +44,7 @@ def allowed_listings(listings: Iterable[ListedTicker], as_of: date) -> list[List
 
 def sync_supported_tickers(session: Session, provider: PriceProvider, as_of: date) -> SyncResult:
     """Upsert every allowed listing as an active security. Never deactivates anything:
-    renames and delistings are marked by Cole (phase 7 CLI). Safe to rerun."""
+    renames and delistings are marked by Cole (cli.py rename / delist). Safe to rerun."""
     listings = list(provider.supported_tickers())
     allowed = allowed_listings(listings, as_of)
     for i in range(0, len(allowed), BATCH):

@@ -2,6 +2,30 @@
 
 Every change gets an entry: date, phase or branch, what changed, and the parts it touched. Newest first.
 
+## 2026-12-03 — Phase 7: jobs, worker and admin CLI (branch phase-7-jobs)
+
+**What:** The scheduled jobs (snapshot_live, lock_week, fetch_prices, reconcile, finalize_week) in a new worker container, and Cole's admin CLI (open the first week, recompute, refetch, rename or delist a ticker).
+
+- `services/lifecycle.py`: open the first week; lock due weeks and open the next (walks forward after downtime; skipped weeks finalize as void).
+- `services/results.py`: finalize (from 7:00 PM ET on a week's last day; fetches missing prices first; waits while any is missing) and `recompute_all` (stored prices only; reports changed weeks).
+- `services/fetching.py`: what the game holds (running picks first, then every held position and rollover), fetched in batches of at most 25 requests that stop at the rate cap; reconcile fills gaps and flags a stock whose last two trading days failed (no bar or Tiingo's stale volume-0 bar).
+- `services/live.py`: live prices for running picks into `live_quotes`, market hours only.
+- `services/admin.py`: rename (positions follow the stock) and delist (last trade date + final price; lists open-week picks that must be changed).
+- `services/prices.py`: reads and fetches across a ticker's rename chain; ignores bars after a last trade date; `refetch_prices` overwrites stored bars.
+- `jobs/runner.py` (one transaction per job), `jobs/worker.py` (APScheduler, America/New_York, catch-up on start), `app/cli.py` (with a dev-only `--now` to walk through a week by hand). `docker-compose.yml`: `worker` service (same image, no ports, waits for the api to be healthy). New dependency: APScheduler 3.11.
+- Core changes for Cole's review: `db/models.py` + migration `0003` (`live_quotes` table); `domain/calendar.py` adds `last_closed_session` and `is_market_open`.
+- Tests (31 new, 293 total): a frozen-time full week end to end (CLI opens the week, picks, lock, daily fetch + reconcile, live snapshot, finalize, recompute) with every job rerun at every step changing nothing and asking for no new prices; catch-up after downtime; batches and the rate cap; a stock that stops trading (stale bar → flag → delist → finalize at its last close); a pick whose stock stopped before its week (missed); a ticker rename mid-week; refetch + recompute; CLI errors and its dev-only `--now`; worker schedule; calendar helpers.
+
+**Decisions (Cole, 2026-12-03):** live prices go in a new `live_quotes` table (display cache, never used for results); a pick whose stock stopped trading before its week and wasn't changed before the lock counts as missed.
+
+**Interpretations (no settled rule changed; flag if you disagree):**
+- The players expected to pick each week are the active participants (an inactive player isn't marked missing, including on recompute).
+- Lock runs at 1:00 PM and 4:00 PM ET on weekdays (every NYSE close time) and acts on any week whose lock_at has passed, so a lock is never more than one scheduled run late.
+- After the 6:00 PM fetch, held positions are refreshed in four more evening batches (7:30, 8:30, 9:30, 10:30 PM), about 125 stocks a night on the free tier.
+- Flags aren't stored: reconcile logs them each day the condition holds, and `cli.py flags` shows them on demand.
+
+**Parts touched:** backend/app/services/ (lifecycle, results, fetching, live, admin — new; prices, tickers), backend/app/jobs/ (new), backend/app/cli.py (new), backend/app/db/models.py + repositories.py, backend/migrations/versions/0003 (new, core), backend/app/domain/calendar.py (core), backend/scripts/dev_seed.py (docstring), backend/pyproject.toml + uv.lock, docker-compose.yml, backend/tests/, context/ (PLAN, ARCHITECTURE, README, CHANGELOG).
+
 ## 2026-12-03 — Phase 6: scoring (branch phase-6-scoring)
 
 **What:** Pure scoring in `domain/`: weekly return, ties, missed pick = loss, position values, and the three monthly + overall metrics.

@@ -6,7 +6,9 @@ from app.domain.calendar import (
     EASTERN,
     OutsideCalendarError,
     anchor_for,
+    is_market_open,
     is_trading_day,
+    last_closed_session,
     next_week,
     previous_week,
     running_week,
@@ -221,3 +223,43 @@ def test_rejects_naive_datetime():
 def test_rejects_dates_outside_calendar():
     with pytest.raises(OutsideCalendarError):
         week_for_anchor(D("2045-01-03"))
+
+
+# --- last closed session / market hours (phase 7 jobs) -------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("moment", "expected"),
+    [
+        (et(2026, 12, 3, 15, 59), date(2026, 12, 2)),  # Thu before the close
+        (et(2026, 12, 3, 16, 0), date(2026, 12, 3)),  # at the close
+        (et(2026, 12, 5, 12), date(2026, 12, 4)),  # Saturday → Friday
+        (et(2026, 12, 7, 9), date(2026, 12, 4)),  # Monday morning → Friday
+        (et(2026, 11, 27, 13, 0), date(2026, 11, 27)),  # day after Thanksgiving, 1 PM close
+        (et(2026, 11, 26, 18), date(2026, 11, 25)),  # Thanksgiving Day itself
+    ],
+)
+def test_last_closed_session(moment, expected):
+    assert last_closed_session(moment) == expected
+
+
+@pytest.mark.parametrize(
+    ("moment", "is_open"),
+    [
+        (et(2026, 12, 3, 9, 29), False),
+        (et(2026, 12, 3, 9, 30), True),
+        (et(2026, 12, 3, 16, 0), True),
+        (et(2026, 12, 3, 16, 1), False),
+        (et(2026, 11, 27, 13, 30), False),  # early close
+        (et(2026, 12, 5, 12), False),  # Saturday
+    ],
+)
+def test_is_market_open(moment, is_open):
+    assert is_market_open(moment) is is_open
+
+
+def test_job_helpers_need_aware_times():
+    with pytest.raises(ValueError):
+        last_closed_session(datetime(2026, 12, 3, 12))
+    with pytest.raises(ValueError):
+        is_market_open(datetime(2026, 12, 3, 12))

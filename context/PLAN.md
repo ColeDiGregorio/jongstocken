@@ -14,19 +14,20 @@ Updated at the end of every phase. A phase is **done** only after its "Done when
 | 3 | Database | Done (confirmed by Cole 2026-12-03; on main via PR #6). Aditya's email still a placeholder |
 | 4 | Price provider | Done (confirmed by Cole 2026-12-03; on main via PR #6) |
 | 5 | Pick submission | Done (confirmed by Cole 2026-12-03; on main via PR #6) |
-| 6 | Scoring | Built on branch phase-6-scoring (off main; not pushed); done-when tests pass. Awaiting Cole's confirmation |
-| 7 | Jobs | Not started |
+| 6 | Scoring | Done (confirmed by Cole 2026-12-03; PR #7) |
+| 7 | Jobs | Built on branch phase-7-jobs (off main; not pushed); done-when tests pass. Awaiting Cole's confirmation |
 | 8 | Standings + portfolios endpoints | Not started |
 | 9 | Deploy | Not started |
 
 ## Handoff (where the build stands)
 
-Updated 2026-12-03. All phase branches up to 5 are merged and deleted; only main remains. PRs #1–#5 are merged. #3–#5 merged into the branch below them (stacked bases weren't retargeted), so phases 3–5 reached main through one follow-up PR (branch phases-3-5-to-main). From now on: one phase branch off main, one PR into main; if PRs are ever stacked again, merge the bottom one and retarget the next to main before merging it.
+Updated 2026-12-03. Phases 0–6 are on main (PRs #1, #2, #6, #7); phase 7 is on branch phase-7-jobs, committed locally, not pushed. One phase branch off main, one PR into main.
 
 - Workflow with Cole: one branch per phase; commit locally; push and open the PR only when Cole says "push"; Cole merges; start the next phase only after he confirms.
-- Next: phase 7 (jobs), once Cole confirms phase 6. Phase 7's finalize_week turns stored prices into `domain.scoring.pick_return` → `score_week` → `week_results`; a `MissingPriceError` means "not ready, retry later".
-- Phase 5 notes for later phases: the lock job (phase 7) must set `weeks.status` to locked and create the next week row (`/weeks/current` 404s until it exists); `scripts/dev_seed.py` is a dev-only stand-in for the CLI's "open first week".
-- Local dev: Docker via OrbStack; `.env` exists (random DB password, Cole's Tiingo key, Cole's and Jon's emails; Aditya's email still a placeholder). Integration tests use the `jongstocken_test` database (README).
+- Next: phase 8 (standings + portfolios endpoints), once Cole confirms phase 7. Building blocks are ready: `week_results` (written by finalize), `domain.standings` (metrics, ranks), `domain.portfolio.position_value` (legs = pick's stock, then rollovers), `services.prices.stored_bars` (reads across ticker renames; ignores bars after a last trade date), `services.fetching.price_needs` (what the game holds), `live_quotes` (latest intraday price per stock, display only). Rollovers have a repository but no service yet (phase 8's POST endpoint).
+- Phase 8 notes: pick values for standings need every stored bar from each leg's buy day (fetch_prices keeps them; a `MissingPriceError` means a fetch is still pending). A missed pick's picks-value $1 is held in `credited_from`'s pick, which `week_results` doesn't store: recompute it with `score_week` from stored results (`missed_pick_penalty` on the submitted returns).
+- Local dev: Docker via OrbStack (db, api, worker); `.env` exists (random DB password, Cole's Tiingo key, Cole's and Jon's emails; Aditya's email still a placeholder). Integration tests use the `jongstocken_test` database (README).
+- Before going live: Cole picks the first week and runs `python -m app.cli open-first-week DATE` in the worker container.
 
 ## Decisions made during the build
 
@@ -34,6 +35,8 @@ Decisions Cole made on problems the plan didn't foresee. Newest first; each also
 
 | Date | Phase | Decision |
 | --- | --- | --- |
+| 2026-12-03 | 7 | Live prices from snapshot_live go in a ninth table, `live_quotes` (one row per stock, overwritten every 15 minutes): a display cache, not a fact; scoring never reads it. |
+| 2026-12-03 | 7 | A pick whose stock stopped trading before the week started, and wasn't changed before the lock, counts as a missed pick (worst return, can't win, $1 credited in the worst pick). |
 | 2026-12-03 | 3 | Players' Access emails live in `.env` (`PLAYER_EMAIL_COLE/_JON/_ADITYA`) and are synced into participants on api start; no real emails in Git. |
 | 2026-12-03 | 4 | Tiingo's "AMEX" counts as NYSE MKT (same exchange, NYSE American). BATS and NYSE ARCA stay excluded (their "stocks" are mostly mislabeled leveraged funds). |
 | 2026-12-03 | 4 | Only common stock: preferreds (-P), warrants (-WS, -W, NASDAQ 5th letter W), units (-U, -UN, NASDAQ U), rights (-R, -RT, NASDAQ R) and exchange test tickers are rejected by symbol pattern, even though Tiingo labels them "Stock". Class shares (BRK-B) are allowed. |

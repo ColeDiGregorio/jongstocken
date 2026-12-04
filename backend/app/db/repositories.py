@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.db.models import (
     DailyPrice,
+    LiveQuote,
     Participant,
     Pick,
     PickHistory,
@@ -64,6 +65,13 @@ def get_week_by_start(session: Session, start_date: date) -> Week | None:
 def list_weeks(session: Session) -> Sequence[Week]:
     """Newest first."""
     return session.scalars(select(Week).order_by(Week.start_date.desc())).all()
+
+
+def list_weeks_by_status(session: Session, *statuses: str) -> Sequence[Week]:
+    """Oldest first."""
+    return session.scalars(
+        select(Week).where(Week.status.in_(statuses)).order_by(Week.start_date)
+    ).all()
 
 
 def add_week(
@@ -172,6 +180,12 @@ def save_pick(
     return pick
 
 
+def list_picks_in_weeks(session: Session, week_ids: Iterable[int]) -> Sequence[Pick]:
+    return session.scalars(
+        select(Pick).where(Pick.week_id.in_(list(week_ids))).order_by(Pick.week_id, Pick.id)
+    ).all()
+
+
 def list_pick_history(session: Session, pick_id: int) -> Sequence[PickHistory]:
     return session.scalars(
         select(PickHistory)
@@ -225,6 +239,26 @@ def get_prices(session: Session, security_id: int, first: date, last: date) -> S
             DailyPrice.trade_date <= last,
         )
         .order_by(DailyPrice.trade_date)
+    ).all()
+
+
+# --- live quotes (display cache, never used for results) ---------------------------------
+
+
+def upsert_live_quote(
+    session: Session, *, security_id: int, price: Decimal, as_of: datetime
+) -> None:
+    stmt = pg_insert(LiveQuote).values(security_id=security_id, price=price, as_of=as_of)
+    stmt = stmt.on_conflict_do_update(
+        index_elements=["security_id"],
+        set_={"price": stmt.excluded.price, "as_of": stmt.excluded.as_of, "fetched_at": func.now()},
+    )
+    session.execute(stmt)
+
+
+def list_live_quotes(session: Session, security_ids: Iterable[int]) -> Sequence[LiveQuote]:
+    return session.scalars(
+        select(LiveQuote).where(LiveQuote.security_id.in_(list(security_ids)))
     ).all()
 
 
