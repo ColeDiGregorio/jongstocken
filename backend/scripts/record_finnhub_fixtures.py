@@ -38,7 +38,9 @@ REQUESTS = {
     "earnings_calendar.json": "/calendar/earnings?from=2026-12-08&to=2026-12-14",
     "ipo_calendar.json": "/calendar/ipo?from=2026-12-01&to=2026-12-21",
     "search_apple.json": "/search?q=apple&exchange=US",
-    "insider_sentiment_aapl.json": "/stock/insider-sentiment?symbol=AAPL&from=2025-12-01&to=2026-12-04",
+    "insider_sentiment_aapl.json": (
+        "/stock/insider-sentiment?symbol=AAPL&from=2025-12-01&to=2026-12-04"
+    ),
     "financials_annual_aapl.json": "/stock/financials-reported?symbol=AAPL&freq=annual",
     "candle_forbidden.json": "/stock/candle?symbol=AAPL&resolution=D&from=1764000000&to=1764800000",
 }
