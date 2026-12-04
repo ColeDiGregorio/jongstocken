@@ -13,7 +13,7 @@ Updated at the end of every phase. A phase is **done** only after its "Done when
 | 2 | Trading calendar + weeks | Done (confirmed by Cole 2026-12-03) |
 | 3 | Database | Done (confirmed by Cole 2026-12-03; PR #3). Aditya's email still a placeholder |
 | 4 | Price provider | Done (confirmed by Cole 2026-12-03; PR #4) |
-| 5 | Pick submission | Built on branch phase-5-picks (stacked on phase-4-prices; not pushed); done-when tests pass. Awaiting Cole's confirmation |
+| 5 | Pick submission | Built on branch phase-5-picks (PR #5, stacked on #4); done-when tests pass. Awaiting Cole's confirmation |
 | 6 | Scoring | Not started |
 | 7 | Jobs | Not started |
 | 8 | Standings + portfolios endpoints | Not started |
@@ -21,7 +21,7 @@ Updated at the end of every phase. A phase is **done** only after its "Done when
 
 ## Handoff (where the build stands)
 
-Updated 2026-12-03. Open PRs are stacked; Cole merges in order: #2 (phase 2) → #3 (phase 3) → #4 (phase 4). After each merge, rebase the next branch onto main and retarget its PR to main. Phase 5 is on branch phase-5-picks, built on phase-4-prices; its PR (#5) is opened when Cole says "push".
+Updated 2026-12-03. Open PRs are stacked; Cole merges in order: #2 (phase 2) → #3 (phase 3) → #4 (phase 4) → #5 (phase 5). After each merge, rebase the next branch onto main and retarget its PR to main. PR #5 (phase-5-picks) targets phase-4-prices.
 
 - Workflow with Cole: one branch per phase; commit locally; push and open the PR only when Cole says "push"; Cole merges; start the next phase only after he confirms.
 - Next: phase 6 (scoring), once Cole confirms phase 5.
