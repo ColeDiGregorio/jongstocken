@@ -15,17 +15,17 @@ Updated at the end of every phase. A phase is **done** only after its "Done when
 | 4 | Price provider | Done (confirmed by Cole 2026-12-03; on main via PR #6) |
 | 5 | Pick submission | Done (confirmed by Cole 2026-12-03; on main via PR #6) |
 | 6 | Scoring | Done (confirmed by Cole 2026-12-03; PR #7) |
-| 7 | Jobs | Built on branch phase-7-jobs (off main; not pushed); done-when tests pass. Awaiting Cole's confirmation |
-| 8 | Standings + portfolios endpoints | Not started |
+| 7 | Jobs | Done (confirmed by Cole 2026-12-03; PR #8) |
+| 8 | Standings + portfolios endpoints | Built on branch phase-8-standings (off main; not pushed); done-when tests pass. Awaiting Cole's confirmation |
 | 9 | Deploy | Not started |
 
 ## Handoff (where the build stands)
 
-Updated 2026-12-03. Phases 0–6 are on main (PRs #1, #2, #6, #7); phase 7 is on branch phase-7-jobs, committed locally, not pushed. One phase branch off main, one PR into main.
+Updated 2026-12-03. Phases 0–7 are on main (PRs #1, #2, #6, #7, #8); phase 8 is on branch phase-8-standings, committed locally, not pushed. One phase branch off main, one PR into main.
 
 - Workflow with Cole: one branch per phase; commit locally; push and open the PR only when Cole says "push"; Cole merges; start the next phase only after he confirms.
-- Next: phase 8 (standings + portfolios endpoints), once Cole confirms phase 7. Building blocks are ready: `week_results` (written by finalize), `domain.standings` (metrics, ranks), `domain.portfolio.position_value` (legs = pick's stock, then rollovers), `services.prices.stored_bars` (reads across ticker renames; ignores bars after a last trade date), `services.fetching.price_needs` (what the game holds), `live_quotes` (latest intraday price per stock, display only). Rollovers have a repository but no service yet (phase 8's POST endpoint).
-- Phase 8 notes: pick values for standings need every stored bar from each leg's buy day (fetch_prices keeps them; a `MissingPriceError` means a fetch is still pending). A missed pick's picks-value $1 is held in `credited_from`'s pick, which `week_results` doesn't store: recompute it with `score_week` from stored results (`missed_pick_penalty` on the submitted returns).
+- Next: phase 9 (deploy to the L480 behind Cloudflare Tunnel + Access), once Cole confirms phase 8. The backend API is complete: standings (`services/standings.py`), portfolios (`services/portfolios.py`), rollovers (`services/rollovers.py`), all valued through `services/valuation.py`.
+- Phase 8 notes: values are measured at one close for everything in a response (`valued_as_of`): the latest trading day whose prices are all stored, so between the close and the evening fetch it is the day before. Rollovers are saved with `start_price` NULL and fetch_prices fills it in.
 - Local dev: Docker via OrbStack (db, api, worker); `.env` exists (random DB password, Cole's Tiingo key, Cole's and Jon's emails; Aditya's email still a placeholder). Integration tests use the `jongstocken_test` database (README).
 - Before going live: Cole picks the first week and runs `python -m app.cli open-first-week DATE` in the worker container.
 
@@ -35,6 +35,7 @@ Decisions Cole made on problems the plan didn't foresee. Newest first; each also
 
 | Date | Phase | Decision |
 | --- | --- | --- |
+| 2026-12-03 | 8 | A rollover is saved when asked for, bought at the next market open, with `rollovers.start_price` NULL until that open is stored; fetch_prices fills it in. Until then the position stays cash (migration 0004, core). |
 | 2026-12-03 | 7 | Live prices from snapshot_live go in a ninth table, `live_quotes` (one row per stock, overwritten every 15 minutes): a display cache, not a fact; scoring never reads it. |
 | 2026-12-03 | 7 | A pick whose stock stopped trading before the week started, and wasn't changed before the lock, counts as a missed pick (worst return, can't win, $1 credited in the worst pick). |
 | 2026-12-03 | 3 | Players' Access emails live in `.env` (`PLAYER_EMAIL_COLE/_JON/_ADITYA`) and are synced into participants on api start; no real emails in Git. |
@@ -147,7 +148,7 @@ Eight tables store facts; portfolios and standings are computed from them, never
 | picks | id, week\_id, participant\_id, security\_id, submitted\_at, updated\_at | Unique (week, participant) and (week, security) |
 | pick\_history | id, pick\_id, old\_security\_id, new\_security\_id, changed\_at | One row per change made before the lock |
 | daily\_prices | security\_id, trade\_date, open, close, split\_factor, source, fetched\_at | Unique (security, date); raw prices, splits applied in code |
-| rollovers | id, from\_pick\_id, to\_security\_id, rolled\_on, start\_price | Cash from a stock that stopped trading, moved into a new stock by its picker |
+| rollovers | id, from\_pick\_id, to\_security\_id, rolled\_on, start\_price | Cash from a stock that stopped trading, moved into a new stock by its picker; start\_price is NULL until the buy-day open is stored (phase 8 decision) |
 | week\_results | week\_id, participant\_id, start\_price, end\_price, return\_pct, missed, effective\_return\_pct, is\_winner | Written when a week finalizes; recomputable any time |
 
 - **Portfolios** come from picks + daily\_prices: each pick is a $1 position from its week's start price; a stock that stopped trading holds its last close as cash until rolled over.

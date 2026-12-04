@@ -271,7 +271,7 @@ def add_rollover(
     from_pick_id: int,
     to_security_id: int,
     rolled_on: date,
-    start_price: Decimal,
+    start_price: Decimal | None = None,
 ) -> Rollover:
     rollover = Rollover(
         from_pick_id=from_pick_id,
@@ -288,6 +288,15 @@ def list_rollovers(session: Session, from_pick_id: int) -> Sequence[Rollover]:
     """Oldest first; the last one is what the position holds now."""
     return session.scalars(
         select(Rollover).where(Rollover.from_pick_id == from_pick_id).order_by(Rollover.rolled_on)
+    ).all()
+
+
+def list_rollovers_without_price(session: Session) -> Sequence[Rollover]:
+    """Rollovers whose buy-day open isn't filled in yet, oldest first."""
+    return session.scalars(
+        select(Rollover)
+        .where(Rollover.start_price.is_(None))
+        .order_by(Rollover.rolled_on, Rollover.id)
     ).all()
 
 

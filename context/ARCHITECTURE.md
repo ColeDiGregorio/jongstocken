@@ -42,7 +42,7 @@ Schema details worth knowing (`backend/app/db/models.py`, migration `0002`):
 - **weeks.month_key** must equal `to_char(end_date, 'YYYY-MM')` (database check). status ∈ open/locked/final/void.
 - **securities**: only one *active* row per ticker (partial unique index), so a recycled ticker can get a new row after the old one is delisted. Tickers are upper case. `renamed` requires `successor_id`.
 - **pick_history**: the first submission is logged too, with `old_security_id` = NULL.
-- **rollovers**: a position rolled more than once has several rows for the same `from_pick_id`; the latest `rolled_on` is what it holds now.
+- **rollovers**: a position rolled more than once has several rows for the same `from_pick_id`; the latest `rolled_on` is what it holds now. `start_price` is NULL until the buy-day open is stored (migration `0004`).
 - **week_results**: prices and `return_pct` are NULL for a missed pick; `effective_return_pct` is NULL only in a void week. Game rules (who can win) are *not* enforced in the database — they live in `domain/` so they stay swappable.
 - **Repositories** (`app/db/repositories.py`) flush but never commit; the caller owns the transaction. Uniqueness violations surface as `IntegrityError` for services to translate.
 
@@ -101,6 +101,14 @@ Schema details worth knowing (`backend/app/db/models.py`, migration `0002`):
 | fetch_prices | 6:00 PM, then 7:30–10:30 PM batches, Mon–Fri | trading day |
 | reconcile | 6:30 PM, Mon–Fri | trading day |
 | finalize_week | hourly | a locked week's last day, from 7:00 PM |
+
+## Standings, portfolios and rollovers (phase 8)
+
+- Routers `api/standings.py` and `api/portfolios.py`, under `/api/v1`, any known player. Returns and dollars are decimal strings (never floats); returns are fractions (0.05 = +5%).
+- **Valuation** (`services/valuation.py`): a position = one pick held forever (the pick's stock from its week's first open, then each rollover); `held_positions` = picks of locked and final weeks, minus picks whose stock stopped before their week (never bought). `value_positions` values everything in one answer at one close, `valued_as_of`: the latest trading day up to the one asked for on which every needed price is stored (it steps back past any missing bar). Positions bought after it are listed as `not_yet_priced`. Values are rounded to 8 places.
+- **Standings** (`services/standings.py`): only final and void weeks count, read from `week_results`. Weekly = one finalized week (409 `week_not_final` before then). Monthly = weeks whose `month_key` matches, picks valued at the month's last trading day (the latest stored close while it runs). Overall = all weeks, valued now. A missed pick's credited $1 is worked out again with `missed_pick_penalty` on the stored returns. Ranking is `domain/standings.py`.
+- **Portfolios** (`services/portfolios.py`): personal ($1 per pick) and shared ($3 per pick, only stocks someone actually picked). Status per position: `held`, `cash` (stopped; can be rolled), `rolling` (cash until the rollover's open).
+- **Rollovers** (`services/rollovers.py`): own position only; its current stock must have stopped trading; the new ticker must be allowed. Bought at the next market open (`next_open_day`); saved with `start_price` NULL, which `fetch_needed_prices` fills in (`fill_rollover_prices`) once that open is stored.
 
 ## Extension points
 

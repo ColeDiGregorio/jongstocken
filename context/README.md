@@ -48,6 +48,8 @@ docker compose exec worker python -m app.cli --help    # weeks, run JOB, flags, 
 
 For a quick dev database, `docker compose exec api python -m scripts.dev_seed` loads tickers and opens whichever week takes picks right now, even if weeks already exist (refuses `ENV=prod`).
 
+Standings and portfolios: `/api/v1/standings/weekly/{week_id}`, `/standings/monthly/2026-12`, `/standings/overall`, `/portfolios/{participant_id}`, `/portfolios/shared` (all in /docs).
+
 With `ENV=dev`, requests without an Access header act as `DEV_USER_EMAIL`; add `-H "Cf-Access-Authenticated-User-Email: <email>"` to act as another player.
 
 ## Integration tests (real Postgres)
