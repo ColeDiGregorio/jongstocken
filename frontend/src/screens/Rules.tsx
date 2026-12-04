@@ -41,6 +41,7 @@ export default function Rules() {
             <li>It's a benchmark, not a player: it never wins a week and isn't in the standings. Each week you beat it, lose to it or tie it, by your return (a missed pick counts with its worst-return penalty). Standings show each of your records against it.</li>
             <li>It doesn't change the game: winners, the missed-pick rule and your portfolios work the same. It's never part of Shared.</li>
             <li>It has its own portfolio: $1 in every stock it lands on, held forever. If its stock stops trading, that stays cash; nobody rolls it over.</li>
+            <li>Its page has a slot machine: it replays this week's spin, and you can pull the lever for a random stock just for fun. A pull never counts for anything.</li>
             <li>A drawn stock must have traded on each of the 5 trading days before the lock, or it spins again. In a void week, or a week it couldn't spin, nobody has a result against it.</li>
           </ul>
           <h2>Time</h2>

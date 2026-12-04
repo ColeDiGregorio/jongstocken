@@ -12,7 +12,7 @@ Read in this order:
 6. **[DESIGN.md](DESIGN.md)** — the frontend's design spec and what the quick v1 build changed. Read it before touching UI code.
 7. **[DEPLOY.md](DEPLOY.md)** — running it on the L480 behind Cloudflare Tunnel + Access, backups, updates.
 8. **[RESEARCH_PLAN.md](RESEARCH_PLAN.md)** — the Research section (Finnhub): a separate part of the site for looking up stocks. Phases R1–R7 are done and live.
-9. **[WHEEL_PLAN.md](WHEEL_PLAN.md)** — the Wheel: a random-stock benchmark every week; tracks who lost to it. W1–W2 merged (PRs #26, #27); W3 (frontend) built, waiting for Cole.
+9. **[WHEEL_PLAN.md](WHEEL_PLAN.md)** — the Wheel: a random-stock benchmark every week; tracks who lost to it. W1–W3 merged (PRs #26–#28); W4 (the Wheel page and slot machine) built, waiting for Cole.
 
 New contributors: start with **[../CONTRIBUTING.md](../CONTRIBUTING.md)** (setup, adding a feature, sending it to Cole) and **[HOW_IT_WORKS.md](HOW_IT_WORKS.md)** (a short tour of the code and where changes go).
 
@@ -54,7 +54,7 @@ docker compose exec worker python -m app.cli --help    # weeks, run JOB, flags, 
 
 For a quick dev database, `docker compose exec api python -m scripts.dev_seed` loads tickers and opens whichever week takes picks right now, even if weeks already exist (refuses `ENV=prod`).
 
-Standings and portfolios: `/api/v1/standings/weekly/{week_id}`, `/standings/monthly/2026-12`, `/standings/overall`, `/portfolios/{participant_id}`, `/portfolios/shared`, `/wheel/scoreboard`, `/wheel/portfolio` (all in /docs).
+Standings and portfolios: `/api/v1/standings/weekly/{week_id}`, `/standings/monthly/2026-12`, `/standings/overall`, `/portfolios/{participant_id}`, `/portfolios/shared`, `/wheel/scoreboard`, `/wheel/portfolio`, `/wheel/pull`, `/wheel/reel` (all in /docs).
 
 With `ENV=dev`, requests without an Access header act as `DEV_USER_EMAIL`; add `-H "Cf-Access-Authenticated-User-Email: <email>"` to act as another player.
 

@@ -15,13 +15,19 @@ import Rules from "./screens/Rules";
 import Standings from "./screens/Standings";
 import ThisWeek from "./screens/ThisWeek";
 import WeekDetail from "./screens/WeekDetail";
+import Wheel from "./screens/Wheel";
+import { WHEEL_NAME } from "./lib/wheel";
 
 const NAV = [
   { to: "/", label: "This week", icon: Icons.week, end: true },
   { to: "/standings", label: "Standings", icon: Icons.standings },
   { to: "/portfolios", label: "Portfolios", icon: Icons.portfolio },
   { to: "/history", label: "History", icon: Icons.history },
+  { to: "/wheel", label: WHEEL_NAME, icon: Icons.wheel, phoneTop: true },
 ];
+
+// The phone's bottom bar has room for five; the Wheel sits in the phone's top bar instead.
+const TABBAR = NAV.filter((n) => !("phoneTop" in n));
 
 // The Research section sits apart from the game (context/RESEARCH_PLAN.md).
 // Stocks covers /research and every stock page, so its active state comes from researchTab.
@@ -95,6 +101,7 @@ function Layout() {
           <NavLink to="/rules" className={cls}>Rules</NavLink>
         </nav>
         <div className="topbar-end">
+          <NavLink to="/wheel" className="meta tabbar-rules">{WHEEL_NAME}</NavLink>
           <NavLink to="/rules" className="meta tabbar-rules">Rules</NavLink>
           <ThemeSwitch />
         </div>
@@ -104,7 +111,7 @@ function Layout() {
         <Outlet />
       </main>
       <nav className="tabbar" aria-label="Main">
-        {NAV.map((n) => (
+        {TABBAR.map((n) => (
           <NavLink key={n.to} to={n.to} end={n.end} className={cls}>
             {n.icon}
             {n.label}
@@ -137,6 +144,7 @@ export const router = createBrowserRouter([
       { path: "/portfolios", element: <Portfolios /> },
       { path: "/history", element: <History /> },
       { path: "/history/:weekId", element: <WeekDetail /> },
+      { path: "/wheel", element: <Wheel /> },
       { path: "/research", element: <ResearchHome /> },
       { path: "/research/market", element: <Market /> },
       { path: "/research/calendar", element: <Calendar /> },

@@ -1,6 +1,6 @@
 # The Wheel — Build Plan v1
 
-Dec 4, 2026 · @Cole · Status: **Plan approved by Cole 2026-12-04 (W-D1–W-D11).** W1 and W2 merged (PRs #26, #27). W3 built on branch `wheel-w3`, waiting for Cole.
+Dec 4, 2026 · @Cole · Status: **Plan approved by Cole 2026-12-04 (W-D1–W-D11).** W1–W3 merged (PRs #26–#28). W4 (the Wheel page and its slot machine) built on branch `wheel-w4`, waiting for Cole.
 
 A benchmark that doesn't think: every week the Wheel "picks" one stock at random. It never wins a week and never takes a rank, but every week each player either **beat the Wheel** or **lost to it**, and that record is tracked. The question it answers: **are we better than random?**
 
@@ -12,7 +12,8 @@ The game itself doesn't change: winners, standings, the missed-pick penalty and 
 | --- | --- | --- |
 | W1 | The spin, the Wheel's results and prices (backend) | Done (PR #26, merged by Cole 2026-12-04) |
 | W2 | API: the Wheel in week views, "vs the Wheel" scoreboard, its portfolio (backend) | Done (PR #27, merged by Cole 2026-12-04) |
-| W3 | Frontend basics | Built (branch `wheel-w3`), waiting for Cole |
+| W3 | Frontend basics | Done (PR #28, merged by Cole 2026-12-04) |
+| W4 | The Wheel page: a slot machine that replays the week's spin and pulls random stocks for fun | Built (branch `wheel-w4`), waiting for Cole |
 
 Same workflow as the game: one phase at a time, each on its own branch, with a CHANGELOG entry and manual test steps, then stop for Cole's confirmation.
 
@@ -30,6 +31,11 @@ Same workflow as the game: one phase at a time, each on its own branch, with a C
 | W-D8 | **It starts with the first week** (week 1, Dec 8–14, locks Mon Dec 7, 4:00 PM ET). If W1 is deployed after that lock but before week 1 goes final (Mon Dec 14, 7:00 PM ET), the hourly job spins it on its own; after that, Cole spins it once with `cli.py spin 1`. Either way: the same pool and 5-day check as of that week's lock, bought at that week's first open. | Cole: "first week starts with us." The draw uses only randomness, never prices after the lock, so a late spin is just as fair. |
 | W-D9 | **Its own tables, not a participant.** One new fact table `wheel_picks` (week_id PK → weeks, security_id → securities, pool_size, tries, spun_at) plus a derived column `return_pct` (NULL until scored; rebuilt by `recompute`, like week_results). Migration 0007. | Players, standings and the game's scoring can't pick it up by accident. A participant row would mean skipping it everywhere players are listed, ranked or scored. |
 | W-D10 | **The Wheel has its own portfolio:** $1 in every stock it lands on, held forever, cash when a stock stops. Never part of Shared. | The long-run answer to "are we better than random". Nobody puts real money in it. |
+| W-D12 | **The Wheel gets its own page, `/wheel`,** with a **slot machine** (not a roulette wheel): opening it spins the reels onto this week's Wheel stock. (Added by Cole 2026-12-04.) | Cole: "a casino-like slot machine will spin landing on the stock it picked." Tickers stay readable on reels at phone width; a roulette wheel with 6,000+ stocks can show only a few slices. |
+| W-D16 | **A Slots / Roulette switch.** The roulette wheel has 37 pockets with no stock names: the wheel turns, the ball runs the other way, drops into a pocket, then the stock shows in the hub. The choice is remembered on the device. | Cole: "I also want to be able to switch to a roulette wheel … it will land then show you the stock." |
+| W-D13 | **Pull the lever for a random stock, just for fun:** from the same pool as the Wheel (every stock the players can pick, equally likely); a stock already picked for the week taking picks is tagged. A pull is never stored and never counts for anything. | Cole: "allow us to use the slot machine to pull a random stock." |
+| W-D14 | **A pulled stock shows its details** (name, price, today's change, market cap, industry, from Research) and a link to its Research page. No "use as my pick" button. | Cole chose details + Research link. |
+| W-D15 | **The Wheel's portfolio moves to the Wheel page;** Portfolios loses its "The Wheel" tab and links there. | Cole chose a new nav page for the Wheel. |
 | W-D11 | **Name: "The Wheel"** in code and API (`wheel`). The name shown on the site is one frontend constant, so a nickname later is a one-line change. | Cole: the frontend name may get a nickname later. |
 
 ## How it works
@@ -98,8 +104,19 @@ All read-only, computed on request (`services/wheel_board.py`, pure comparison i
 - **Rules:** a "The Wheel" section.
 - **Name and color:** `WHEEL_NAME` / `WHEEL_REF` in `src/lib/wheel.ts` (a nickname is a two-line change there); `--wheel` (#64748b, both themes) in tokens.css; its avatar is a wheel icon on `--wheel`.
 
+## Phase W4 — The Wheel page and its slot machine
+
+**Built** (W-D12–W-D15):
+
+- **Backend** (read-only, no new tables, no provider calls): `services/wheel_machine.py` and two routes in `api/wheel.py`. `GET /wheel/pull`: one random stock (the Wheel's pool and its pure `spin`), with name, exchange, pool size and `taken_by` (who picked it for the week taking picks). `GET /wheel/reel?n=40` (max 60): distinct random tickers to show on the reels. Both `Cache-Control: no-store`; 409 `empty_pool` with no stocks.
+- **Page `/wheel`** ("The Wheel" in the desktop and tablet nav; a top-bar link on phones, since the bottom bar holds five): the slot machine (hero), the stock it landed on (details from Research's overview: 2 Finnhub calls, cached; plus this week's return so far), the "vs the Wheel" card (overall) and its portfolio (moved from Portfolios).
+- **The machine** (`components/SlotMachine.tsx`, `lib/slot.ts`): three reels of tickers, blurred while fast, each stopping a beat after the one before with a small settle, onto the same ticker on the payline; a row of lights that chase while spinning and flash on the win; a lever on the side from tablet width (the "Pull the lever" button is the accessible control). Opening the page replays this week's spin; "Back to this week's" after a pull. Reduced motion: no spin, the result shows at once.
+- **Roulette** (W-D16, `components/RouletteWheel.tsx`): a Slots / Roulette switch in the page head (saved in localStorage, `jongstocken-wheel-machine`). A static rim and ball track, a rotor of 37 red / black pockets (the zero pocket in --wheel) that turns 3+ turns, a ball that runs the other way 4–5 turns on the track, drops in, bounces twice and settles; the hub shows "?" while it spins and pops the ticker in when it stops. The pocket is decoration (`lib/slot.ts: landingPocket`, `rouletteTurn`); the stock is still the API's. Switching machines replays the current stock on the other one.
+- Links: This week's Wheel card ("Spin it yourself"), Portfolios' Players compared card, Rules.
+
+**Done when** backend tests and lint pass, `npm test` and `npm run build` pass, and the page shows the spin, a pull and the details at phone and desktop widths, light and dark.
+
 ## Later (not in this plan)
 
-- A spinning-wheel animation at lock time.
 - A chart of each player's cumulative return vs the Wheel's.
 - "How often would 1,000 random pickers have beaten you": needs prices for many more stocks, so it must be planned against the Tiingo budget first.

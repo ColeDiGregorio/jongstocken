@@ -688,6 +688,11 @@ a.lrow:hover .monogram {
   background: var(--wheel);
 }
 
+.avatar.wheel svg {
+  width: 18px;
+  height: 18px;
+}
+
 .wheel-tick {
   display: inline-block;
   flex: none;
@@ -704,6 +709,276 @@ a.lrow:hover .monogram {
   margin: 12px 0 0;
   padding-top: 12px;
   border-top: 1px dashed var(--border);
+}
+
+/* The slot machine on the Wheel page (W4). A --wheel body with a row of --jackpot lights,
+   three white reel windows and a payline; a lever on the right from tablet width. */
+.slot {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 14px 16px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--wheel) 88%, white), color-mix(in srgb, var(--wheel) 78%, black));
+  box-shadow: var(--highlight-inset), 0 10px 24px -12px rgba(15, 23, 42, 0.45);
+}
+
+.slot-lights {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 6px;
+}
+
+.slot-lights i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--jackpot);
+  box-shadow: 0 0 6px var(--jackpot);
+  animation: bulb 1.3s ease-in-out infinite;
+}
+
+.slot.spinning .slot-lights i {
+  animation-duration: 0.45s;
+}
+
+.slot.won .slot-lights i {
+  animation: bulb-win 0.25s steps(2) 6;
+}
+
+@keyframes bulb {
+  50% {
+    opacity: 0.35;
+    box-shadow: none;
+  }
+}
+
+@keyframes bulb-win {
+  50% {
+    opacity: 0.15;
+  }
+}
+
+.slot-body {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.slot-window {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 8px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--wheel) 55%, black);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+.slot-reel {
+  height: 156px; /* 3 rows of 52px */
+  overflow: hidden;
+  border-radius: 8px;
+  background: linear-gradient(180deg, var(--pill-active), var(--surface) 30%, var(--surface) 70%, var(--pill-active));
+  box-shadow: inset 0 8px 10px -8px rgba(0, 0, 0, 0.35), inset 0 -8px 10px -8px rgba(0, 0, 0, 0.35);
+}
+
+.slot-strip {
+  will-change: transform;
+}
+
+.slot-cell {
+  display: grid;
+  place-items: center;
+  font-family: var(--font-mono);
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.slot-payline {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  top: 50%;
+  height: 54px;
+  transform: translateY(-50%);
+  border-top: 2px solid var(--jackpot);
+  border-bottom: 2px solid var(--jackpot);
+  background: var(--jackpot-soft);
+  border-radius: 4px;
+  pointer-events: none;
+}
+
+.slot.won .slot-payline {
+  animation: payline-win 1.4s var(--ease-out);
+}
+
+@keyframes payline-win {
+  0%,
+  40% {
+    box-shadow: 0 0 0 3px var(--jackpot-soft), 0 0 22px var(--jackpot);
+  }
+}
+
+.slot-lever {
+  display: none;
+}
+
+/* The roulette wheel on the Wheel page (W4): a static rim and track, a rotor with 37 pockets
+   that turns, a ball on its own orbit, and a hub that shows the stock once the ball stops. */
+.roulette {
+  position: relative;
+  width: min(100%, 320px);
+  aspect-ratio: 1;
+  margin: 4px auto 0;
+  container-type: inline-size;
+  border-radius: 50%;
+  filter: drop-shadow(0 10px 18px rgba(15, 23, 42, 0.28));
+}
+
+.roulette svg,
+.roulette-rotor,
+.roulette-orbit,
+.roulette-base {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.roulette-rotor,
+.roulette-orbit {
+  will-change: transform;
+}
+
+.roulette-ball {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 5%;
+  height: 5%;
+  margin: -2.5% 0 0 -2.5%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff, #d9dde3 60%, #9aa1ab);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+
+.roulette-hub {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 30%;
+  height: 30%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, var(--surface), var(--pill-active));
+  border: 2px solid var(--jackpot);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+.roulette-ticker {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 6.5cqw;
+  letter-spacing: -0.03em;
+  color: var(--text);
+  white-space: nowrap;
+  animation: hub-pop 420ms var(--ease-out);
+}
+
+.roulette.spinning .roulette-ticker {
+  animation: hub-wait 0.9s ease-in-out infinite;
+  color: var(--text-muted);
+}
+
+.roulette.won .roulette-hub {
+  animation: payline-win 1.4s var(--ease-out);
+}
+
+@keyframes hub-pop {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+}
+
+@keyframes hub-wait {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* Two columns at every width (the Wheel page's narrow side card). */
+.kv-grid.two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (min-width: 768px) {
+  .slot-lever {
+    position: relative;
+    display: block;
+    flex: none;
+    width: 28px;
+    height: 150px;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+  }
+  .slot-lever:disabled {
+    cursor: default;
+  }
+  .slot-stick {
+    position: absolute;
+    left: 11px;
+    bottom: 24px;
+    width: 6px;
+    height: 100px;
+    border-radius: 3px;
+    background: linear-gradient(90deg, var(--border-strong), var(--surface), var(--border-strong));
+    transform-origin: bottom center;
+    transition: transform 200ms var(--ease-out);
+  }
+  .slot-knob {
+    position: absolute;
+    left: 2px;
+    top: 6px;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fff8, transparent 45%), var(--jackpot);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    transition: transform 200ms var(--ease-out);
+    z-index: 1;
+  }
+  .slot-lever.pulled .slot-knob {
+    transform: translateY(92px);
+  }
+  .slot-lever.pulled .slot-stick {
+    transform: scaleY(-0.1);
+  }
+  .slot-lever::after {
+    /* the lever's base on the side of the machine */
+    content: "";
+    position: absolute;
+    left: 4px;
+    bottom: 14px;
+    width: 20px;
+    height: 14px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--wheel) 55%, black);
+  }
+  .slot-cell {
+    font-size: 24px;
+  }
 }
 
 .vs-list {
