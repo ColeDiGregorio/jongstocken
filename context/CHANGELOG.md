@@ -2,6 +2,20 @@
 
 Every change gets an entry: date, phase or branch, what changed, and the parts it touched. Newest first.
 
+## 2026-12-03 — Phase 9: deployed to the L480 (branch phase-9-golive)
+
+**What:** jongstocken runs on the L480 at https://jongstocken.com behind Cloudflare Access. Docs record how it was set up.
+
+- Server: cloned to `~/docker/jongstocken` with a read-only deploy key; prod `.env` (new DB password, Tiingo, Access settings, `COMPOSE_FILE`); `docker compose up -d --build`: migrations to 0004, players seeded, worker scheduled. The `homelab` tunnel got the jongstocken.com ingress rule; DNS is a proxied CNAME to it.
+- Cloudflare Access: One-time PIN login added and made the app's only method; reusable policy `jongstocken players` (Cole, Jon); 1-week sessions.
+- Backups: rclone remote `gdrive` (drive.file); `jongstocken-backup.timer` enabled (08:00 UTC); first dump copied to Google Drive.
+- Checked: every path redirects strangers to the Access login (`deploy/check_access.sh`); a forged email header is refused on the server; the api port is unreachable over Tailscale; /docs loads through Access.
+- Docs: PLAN (status, handoff, decision on the login method), DEPLOY (Public DNS destination, login method, adding a player, rclone answers).
+
+**Still open:** Aditya's email (Access policy + server `.env`); the first week (`open-first-week`).
+
+**Parts touched:** context/ (PLAN, DEPLOY, CHANGELOG). No code changes.
+
 ## 2026-12-03 — Phase 9: deploy (branch phase-9-deploy)
 
 **What:** Everything the repo needs to run on the L480 behind Cloudflare Tunnel + Access at jongstocken.com, and the runbook for the server steps.
