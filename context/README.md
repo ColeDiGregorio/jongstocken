@@ -12,7 +12,7 @@ Read in this order:
 6. **[DESIGN.md](DESIGN.md)** — the frontend's design spec and what the quick v1 build changed. Read it before touching UI code.
 7. **[DEPLOY.md](DEPLOY.md)** — running it on the L480 behind Cloudflare Tunnel + Access, backups, updates.
 
-New contributors: start with **[../CONTRIBUTING.md](../CONTRIBUTING.md)** (setup, adding a feature, sending it to Cole).
+New contributors: start with **[../CONTRIBUTING.md](../CONTRIBUTING.md)** (setup, adding a feature, sending it to Cole) and **[HOW_IT_WORKS.md](HOW_IT_WORKS.md)** (a short tour of the code and where changes go).
 
 ## Everyday commands
 

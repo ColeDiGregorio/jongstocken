@@ -1,6 +1,8 @@
 # How to help build jongstocken
 
-Plain steps for Jon (and anyone else Cole adds). Cole's part is at the bottom.
+Plain steps for Jon and Aditya (and anyone else Cole adds). Cole's part is at the bottom.
+
+**New here?** Read [context/HOW_IT_WORKS.md](context/HOW_IT_WORKS.md) first: how the app works and where your code goes.
 
 **The flow:** you build on your own computer → you push a branch → Cole checks it and merges → Cole puts it on the site.
 
@@ -54,7 +56,7 @@ Open `.env` in any editor and change this one line:
 DEV_USER_EMAIL=jon@example.com
 ```
 
-(That makes your local copy treat you as Jon. Never share or upload `.env`.)
+Aditya uses `aditya@example.com`. (That makes your local copy treat you as you. Never share or upload `.env`.)
 
 **e. Start your own copy of the site:**
 
@@ -82,7 +84,7 @@ claude
 
 **2. Tell Claude what you want.** Start with this line, then describe your idea:
 
-> Read CLAUDE.md and follow the rules. Make a new branch named jon/SHORT-NAME. I want to add: …
+> Read CLAUDE.md and follow the rules. Make a new branch named YOUR-NAME/SHORT-NAME (e.g. jon/streaks). I want to add: …
 
 Claude reads the project rules by itself. If it stops to ask you something, answer it. If it says it needs Cole's OK (for example to change a game rule), ask Cole first.
 
@@ -119,9 +121,9 @@ Claude gives you a link. Open it and wait a few minutes for the checks at the bo
 
 ## 4. Cole's part
 
-**Once: add Jon to the repo.** GitHub → jongstocken → Settings → Collaborators → Add people → Jon's username.
+**Once per person: add them to the repo.** GitHub → jongstocken → Settings → Collaborators → Add people → their GitHub username.
 
-**For each pull request Jon sends:**
+**For each pull request Jon or Aditya sends:**
 
 1. **Check it.** Open the link, look at "Files changed", make sure the checks are green. To have Claude review it, run `claude` in your jongstocken folder and say: *Review pull request #N for bugs and rule breaks.*
 2. **Try it** (optional): `gh pr checkout N`, then `docker compose up -d --build` and open http://127.0.0.1:8000. Go back after with `git checkout main`.

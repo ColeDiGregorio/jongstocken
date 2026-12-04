@@ -2,6 +2,12 @@
 
 Every change gets an entry: date, phase or branch, what changed, and the parts it touched. Newest first.
 
+## 2026-12-04 — How it works guide (branch how-it-works)
+
+**What:** `context/HOW_IT_WORKS.md`, a short, plain tour for Jon and Aditya: the game, the big picture (api, worker, db, Cloudflare, Tiingo), a folder map, how one click travels through the code, "where does my change go", a start-to-finish feature recipe (service → api → test → hook → screen, with loading/error/empty/data states), the rules that matter, how to check your work, and a glossary. CONTRIBUTING now covers Aditya too and points to it.
+
+**Parts touched:** context/HOW_IT_WORKS.md (new), CONTRIBUTING.md, context/ (README, CHANGELOG). No code changes.
+
 ## 2026-12-03 — Frontend: empty states instead of errors (branch frontend-empty-states)
 
 **What:** Every screen checked at 375 px and 1280 px in four states (no weeks; week 1 open with no picks, the live site today; picks locked; a week running before any prices). Nothing showed an error, but several "no data yet" states looked like one. Now they say so in plain words:
