@@ -1,23 +1,46 @@
-from pathlib import Path
-
 from alembic import command
-from alembic.config import Config
-from sqlalchemy import text
+from alembic.autogenerate import compare_metadata
+from alembic.migration import MigrationContext
+from sqlalchemy import inspect, text
 
-BACKEND = Path(__file__).resolve().parents[2]
+import app.db.models  # noqa: F401
+from app.db.base import Base
+
+TABLES = {
+    "participants",
+    "weeks",
+    "securities",
+    "picks",
+    "pick_history",
+    "daily_prices",
+    "rollovers",
+    "week_results",
+}
 
 
-def _config(url: str) -> Config:
-    cfg = Config(str(BACKEND / "alembic.ini"))
-    cfg.set_main_option("sqlalchemy.url", url)
-    return cfg
+def _tables(engine) -> set[str]:
+    return set(inspect(engine).get_table_names()) - {"alembic_version"}
 
 
-def test_migrate_up_and_down(database_url, engine):
-    cfg = _config(database_url)
+def test_migrate_up_and_down(alembic_cfg, engine):
+    cfg = alembic_cfg
     command.downgrade(cfg, "base")
+    assert _tables(engine) == set()
+
     command.upgrade(cfg, "head")
+    assert _tables(engine) == TABLES
     with engine.connect() as conn:
-        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0001"
-    command.downgrade(cfg, "base")
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0002"
+
+    # Every step down and back up works, not just base <-> head.
+    command.downgrade(cfg, "0001")
+    assert _tables(engine) == set()
     command.upgrade(cfg, "head")
+    assert _tables(engine) == TABLES
+
+
+def test_models_match_migrations(engine, migrated):
+    """Fails if someone changes models.py without writing a migration."""
+    with engine.connect() as conn:
+        diff = compare_metadata(MigrationContext.configure(conn), Base.metadata)
+    assert diff == []

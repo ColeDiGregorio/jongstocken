@@ -1,0 +1,183 @@
+"""The eight fact tables (context/PLAN.md, "Data model").
+
+Portfolios and standings are computed from these, never stored by hand.
+Prices are NUMERIC(14,4), returns NUMERIC(12,8); timestamps are timestamptz (UTC).
+"""
+
+from datetime import date, datetime
+from decimal import Decimal
+
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    Date,
+    DateTime,
+    ForeignKey,
+    Index,
+    Numeric,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+    text,
+)
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.db.base import Base
+
+PRICE = Numeric(14, 4)
+RETURN = Numeric(12, 8)
+SPLIT = Numeric(18, 8)
+
+WEEK_STATUSES = ("open", "locked", "final", "void")
+SECURITY_STATUSES = ("active", "renamed", "delisted")
+
+
+def _in(column: str, values: tuple[str, ...]) -> str:
+    return f"{column} IN ({', '.join(repr(v) for v in values)})"
+
+
+def _now() -> Mapped[datetime]:
+    return mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class Participant(Base):
+    __tablename__ = "participants"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(50), unique=True)  # stable key, e.g. "cole"
+    display_name: Mapped[str] = mapped_column(String(100))
+    # Cloudflare Access login, stored lower case so lookups are case-insensitive.
+    email: Mapped[str] = mapped_column(String(320), unique=True)
+    active: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
+
+    __table_args__ = (CheckConstraint("email = lower(email)", name="email_lower"),)
+
+
+class Week(Base):
+    __tablename__ = "weeks"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    start_date: Mapped[date] = mapped_column(Date, unique=True)  # first trading day
+    end_date: Mapped[date] = mapped_column(Date)  # last trading day
+    lock_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    month_key: Mapped[str] = mapped_column(String(7))  # YYYY-MM of end_date
+    status: Mapped[str] = mapped_column(String(10), server_default=text("'open'"))
+
+    __table_args__ = (
+        CheckConstraint(_in("status", WEEK_STATUSES), name="status"),
+        CheckConstraint("end_date >= start_date", name="dates_ordered"),
+        CheckConstraint("month_key = to_char(end_date, 'YYYY-MM')", name="month_key_matches_end"),
+        Index("ix_weeks_month_key", "month_key"),
+    )
+
+
+class Security(Base):
+    __tablename__ = "securities"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    ticker: Mapped[str] = mapped_column(String(20))  # Tiingo form, e.g. BRK-B
+    name: Mapped[str | None] = mapped_column(Text)
+    exchange: Mapped[str] = mapped_column(String(20))
+    asset_type: Mapped[str] = mapped_column(String(20))
+    status: Mapped[str] = mapped_column(String(10), server_default=text("'active'"))
+    successor_id: Mapped[int | None] = mapped_column(ForeignKey("securities.id"))
+    last_trade_date: Mapped[date | None] = mapped_column(Date)
+    final_price: Mapped[Decimal | None] = mapped_column(PRICE)
+
+    __table_args__ = (
+        CheckConstraint(_in("status", SECURITY_STATUSES), name="status"),
+        CheckConstraint("ticker = upper(ticker)", name="ticker_upper"),
+        CheckConstraint(
+            "status <> 'renamed' OR successor_id IS NOT NULL", name="renamed_has_successor"
+        ),
+        # Tickers can be recycled after a delisting, so only one *active* row per ticker.
+        Index(
+            "uq_securities_active_ticker",
+            "ticker",
+            unique=True,
+            postgresql_where=text("status = 'active'"),
+        ),
+        Index("ix_securities_ticker", "ticker"),
+    )
+
+
+class Pick(Base):
+    __tablename__ = "picks"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    week_id: Mapped[int] = mapped_column(ForeignKey("weeks.id"))
+    participant_id: Mapped[int] = mapped_column(ForeignKey("participants.id"))
+    security_id: Mapped[int] = mapped_column(ForeignKey("securities.id"))
+    submitted_at: Mapped[datetime] = _now()
+    updated_at: Mapped[datetime] = _now()
+
+    __table_args__ = (
+        UniqueConstraint("week_id", "participant_id"),
+        UniqueConstraint("week_id", "security_id"),
+    )
+
+
+class PickHistory(Base):
+    __tablename__ = "pick_history"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    pick_id: Mapped[int] = mapped_column(ForeignKey("picks.id", ondelete="CASCADE"), index=True)
+    old_security_id: Mapped[int | None] = mapped_column(ForeignKey("securities.id"))  # None = first
+    new_security_id: Mapped[int] = mapped_column(ForeignKey("securities.id"))
+    changed_at: Mapped[datetime] = _now()
+
+
+class DailyPrice(Base):
+    __tablename__ = "daily_prices"
+
+    security_id: Mapped[int] = mapped_column(ForeignKey("securities.id"), primary_key=True)
+    trade_date: Mapped[date] = mapped_column(Date, primary_key=True)
+    open: Mapped[Decimal] = mapped_column(PRICE)
+    close: Mapped[Decimal] = mapped_column(PRICE)
+    split_factor: Mapped[Decimal] = mapped_column(SPLIT, server_default=text("1"))
+    source: Mapped[str] = mapped_column(String(20))
+    fetched_at: Mapped[datetime] = _now()
+
+    __table_args__ = (
+        CheckConstraint("open > 0 AND close > 0", name="prices_positive"),
+        CheckConstraint("split_factor > 0", name="split_positive"),
+    )
+
+
+class Rollover(Base):
+    __tablename__ = "rollovers"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    # The original pick; a position rolled more than once has several rows, latest = current.
+    from_pick_id: Mapped[int] = mapped_column(ForeignKey("picks.id"), index=True)
+    to_security_id: Mapped[int] = mapped_column(ForeignKey("securities.id"))
+    rolled_on: Mapped[date] = mapped_column(Date)  # trading day bought, at that day's open
+    start_price: Mapped[Decimal] = mapped_column(PRICE)
+
+    __table_args__ = (
+        UniqueConstraint("from_pick_id", "rolled_on"),
+        CheckConstraint("start_price > 0", name="start_price_positive"),
+    )
+
+
+class WeekResult(Base):
+    __tablename__ = "week_results"
+
+    week_id: Mapped[int] = mapped_column(ForeignKey("weeks.id"), primary_key=True)
+    participant_id: Mapped[int] = mapped_column(ForeignKey("participants.id"), primary_key=True)
+    start_price: Mapped[Decimal | None] = mapped_column(PRICE)  # None when missed
+    end_price: Mapped[Decimal | None] = mapped_column(PRICE)
+    return_pct: Mapped[Decimal | None] = mapped_column(RETURN)
+    missed: Mapped[bool] = mapped_column(Boolean)
+    # After the missed-pick rule (domain/); None only in a void week.
+    effective_return_pct: Mapped[Decimal | None] = mapped_column(RETURN)
+    is_winner: Mapped[bool] = mapped_column(Boolean)
+
+    __table_args__ = (
+        CheckConstraint(
+            "missed OR (start_price IS NOT NULL AND end_price IS NOT NULL"
+            " AND return_pct IS NOT NULL)",
+            name="picked_has_prices",
+        ),
+    )

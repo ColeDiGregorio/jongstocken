@@ -35,6 +35,16 @@ Docker Compose with three containers: `db` (Postgres 16), `api` (FastAPI), `work
 
 Portfolios and standings are computed from these, never stored by hand.
 
+Schema details worth knowing (`backend/app/db/models.py`, migration `0002`):
+
+- **participants.email** is stored lower case (database check), unique; lookups lower-case the input. Players are seeded on api start from `PLAYER_EMAIL_*` in `.env` (`app/db/seed.py`), so real emails stay out of Git.
+- **weeks.month_key** must equal `to_char(end_date, 'YYYY-MM')` (database check). status ∈ open/locked/final/void.
+- **securities**: only one *active* row per ticker (partial unique index), so a recycled ticker can get a new row after the old one is delisted. Tickers are upper case. `renamed` requires `successor_id`.
+- **pick_history**: the first submission is logged too, with `old_security_id` = NULL.
+- **rollovers**: a position rolled more than once has several rows for the same `from_pick_id`; the latest `rolled_on` is what it holds now.
+- **week_results**: prices and `return_pct` are NULL for a missed pick; `effective_return_pct` is NULL only in a void week. Game rules (who can win) are *not* enforced in the database — they live in `domain/` so they stay swappable.
+- **Repositories** (`app/db/repositories.py`) flush but never commit; the caller owns the transaction. Uniqueness violations surface as `IntegrityError` for services to translate.
+
 ## Weeks (domain/calendar.py)
 
 - Each week is anchored on a calendar **Tuesday**; its trading days are the NYSE sessions from that Tuesday up to the next Tuesday.

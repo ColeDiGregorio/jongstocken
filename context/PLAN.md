@@ -11,7 +11,7 @@ Updated at the end of every phase. A phase is **done** only after its "Done when
 | 0 | Repo + workflow | Done (confirmed by Cole 2026-12-03) |
 | 1 | Skeleton | Done (merged in PR #1, confirmed by Cole 2026-12-03) |
 | 2 | Trading calendar + weeks | Done (confirmed by Cole 2026-12-03) |
-| 3 | Database | Not started |
+| 3 | Database | Built on branch phase-3-database; done-when tests pass (2026-12-03). Awaiting Cole's confirmation and the three Access emails |
 | 4 | Price provider | Not started |
 | 5 | Pick submission | Not started |
 | 6 | Scoring | Not started |
@@ -25,7 +25,8 @@ Decisions Cole made on problems the plan didn't foresee. Newest first; each also
 
 | Date | Phase | Decision |
 | --- | --- | --- |
-| _none yet_ | | |
+| 2026-12-03 | 3 | Players' Access emails live in `.env` (`PLAYER_EMAIL_COLE/_JON/_ADITYA`) and are synced into participants on api start; no real emails in Git. |
+| 2026-12-03 | 3 | No `submitted_by` tracking: players submit their own picks, so "records who submitted it" in the API table needs no extra column. |
 
 ## How Claude Code uses this plan
 
