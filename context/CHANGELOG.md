@@ -2,6 +2,24 @@
 
 Every change gets an entry: date, phase or branch, what changed, and the parts it touched. Newest first.
 
+## 2026-12-03 — Phase 6: scoring (branch phase-6-scoring)
+
+**What:** Pure scoring in `domain/`: weekly return, ties, missed pick = loss, position values, and the three monthly + overall metrics.
+
+- `domain/scoring.py`: `pick_return` (raw open/close + split factors, never adjusted prices; stops at a stock's last trade date; `MissingPriceError` when a needed day isn't stored) and `score_week`.
+- `domain/tie_rule.py`: `week_winners` (shared win). `domain/missed_pick_rule.py`: `missed_pick_penalty` (worst submitted return, can't win, $1 credited in the worst pick; nobody picked → void). One swappable function each.
+- `domain/portfolio.py`: `position_value` for a $1 (or $3 shared) position across splits, a stock that stopped trading (cash), and rollovers.
+- `domain/standings.py`: sum of weekly %, weekly wins (tiebreak sum), picks value vs dollars in, monthly and overall, with shared ranks for ties.
+- Tests (59 new, 262 total), table-driven with hand-checked numbers: normal, loss, 2-for-1 split week, split on the first day, reverse split, rounding, a stock that stops trading mid-week, real NVDA 10-for-1 split (+11.412424%) and real TWTR last days (+2.480916%, stale bar ignored), Thanksgiving week, missing prices; every tie/miss/void combination; positions with splits, cash after a stop, rollovers; a 4-week, 2-month standings table incl. a void week and a missed pick.
+
+**Interpretations (no settled rule changed; flag if you disagree):**
+- Returns are rounded to 8 decimal places (the stored precision) before winners are picked, so finalize and a later recompute always agree.
+- If two picks tie for the worst return, a missing player's picks-value $1 is credited in the pick of the lower participant id (both picks have the same return that week; they can differ later).
+- A missed pick's credited $1 counts in "dollars put in" for the picks-value metric.
+- Picks value ranks by value; every player has the same dollars in, so it's the same as ranking by gain.
+
+**Parts touched:** backend/app/domain/ (scoring, tie_rule, missed_pick_rule, portfolio, standings — new, core), backend/tests/unit/domain/, context/ARCHITECTURE.md, context/PLAN.md.
+
 ## 2026-12-03 — Phase 5: pick submission (branch phase-5-picks)
 
 **What:** Submit and change picks through the API, with the player taken from the Access email.

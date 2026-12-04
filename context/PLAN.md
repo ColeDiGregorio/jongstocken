@@ -10,21 +10,21 @@ Updated at the end of every phase. A phase is **done** only after its "Done when
 | --- | --- | --- |
 | 0 | Repo + workflow | Done (confirmed by Cole 2026-12-03) |
 | 1 | Skeleton | Done (merged in PR #1, confirmed by Cole 2026-12-03) |
-| 2 | Trading calendar + weeks | Done (confirmed by Cole 2026-12-03) |
-| 3 | Database | Done (confirmed by Cole 2026-12-03; PR #3). Aditya's email still a placeholder |
-| 4 | Price provider | Done (confirmed by Cole 2026-12-03; PR #4) |
-| 5 | Pick submission | Built on branch phase-5-picks (PR #5, stacked on #4); done-when tests pass. Awaiting Cole's confirmation |
-| 6 | Scoring | Not started |
+| 2 | Trading calendar + weeks | Done (confirmed by Cole 2026-12-03; PR #2) |
+| 3 | Database | Done (confirmed by Cole 2026-12-03; on main via PR #6). Aditya's email still a placeholder |
+| 4 | Price provider | Done (confirmed by Cole 2026-12-03; on main via PR #6) |
+| 5 | Pick submission | Done (confirmed by Cole 2026-12-03; on main via PR #6) |
+| 6 | Scoring | Built on branch phase-6-scoring (off main; not pushed); done-when tests pass. Awaiting Cole's confirmation |
 | 7 | Jobs | Not started |
 | 8 | Standings + portfolios endpoints | Not started |
 | 9 | Deploy | Not started |
 
 ## Handoff (where the build stands)
 
-Updated 2026-12-03. PRs #1–#5 are merged. #3–#5 merged into the branch below them (stacked bases weren't retargeted), so phases 3–5 reached main through one follow-up PR (branch phases-3-5-to-main). From now on: one phase branch off main, one PR into main; if PRs are ever stacked again, merge the bottom one and retarget the next to main before merging it.
+Updated 2026-12-03. All phase branches up to 5 are merged and deleted; only main remains. PRs #1–#5 are merged. #3–#5 merged into the branch below them (stacked bases weren't retargeted), so phases 3–5 reached main through one follow-up PR (branch phases-3-5-to-main). From now on: one phase branch off main, one PR into main; if PRs are ever stacked again, merge the bottom one and retarget the next to main before merging it.
 
 - Workflow with Cole: one branch per phase; commit locally; push and open the PR only when Cole says "push"; Cole merges; start the next phase only after he confirms.
-- Next: phase 6 (scoring), once Cole confirms phase 5.
+- Next: phase 7 (jobs), once Cole confirms phase 6. Phase 7's finalize_week turns stored prices into `domain.scoring.pick_return` → `score_week` → `week_results`; a `MissingPriceError` means "not ready, retry later".
 - Phase 5 notes for later phases: the lock job (phase 7) must set `weeks.status` to locked and create the next week row (`/weeks/current` 404s until it exists); `scripts/dev_seed.py` is a dev-only stand-in for the CLI's "open first week".
 - Local dev: Docker via OrbStack; `.env` exists (random DB password, Cole's Tiingo key, Cole's and Jon's emails; Aditya's email still a placeholder). Integration tests use the `jongstocken_test` database (README).
 

@@ -75,6 +75,13 @@ Schema details worth knowing (`backend/app/db/models.py`, migration `0002`):
 - **Submit** (`services/picks.py: submit_pick`): own pick only (403 `not_your_pick`); ticker must be an active securities row (422 `invalid_ticker` / `ticker_not_allowed`); a stock another player holds that week: 409 `ticker_taken`. A race on the unique (week, security) index is caught in a savepoint and reported the same way. Resubmitting your current stock changes nothing.
 - **Week view:** everyone's picks plus `missing` (active players without a pick). `/weeks/current` is the week taking picks now; 404 `no_current_week` until it has been opened. Times are returned in America/New_York.
 
+## Scoring (phase 6, all pure in domain/)
+
+- `scoring.py`: `pick_return(bars, week_days, last_trade_date)` = C_end × Π split(start+1..end) / O_start − 1, rounded to 8 places (stored precision; winners are judged on the rounded value). A stock that stopped trading ends its week at its last close; bars after `last_trade_date` (Tiingo's stale bar) are ignored. Any needed day without a bar raises `MissingPriceError` (never silently skips a split). `score_week(participant_ids, picks)` applies the two rules below and gives each player an effective return, winner flag, and for a missed pick `credited_from` (whose pick they hold $1 of).
+- `tie_rule.py: week_winners` — shared win. `missed_pick_rule.py: missed_pick_penalty` — worst submitted return, can't win, credited with $1 in the worst pick (lowest participant id if several tie for worst); no picks → void. Each is one swappable function with its own tests.
+- `portfolio.py: position_value(legs, bars, as_of, amount)` — a position is a chain of legs (the pick's stock, then each rollover). Stopped stocks are cash at their last close until rolled; a rollover buys at its day's open.
+- `standings.py` — `metrics` / `monthly_metrics` compute sum of weekly %, weekly wins and picks value vs dollars in from `ScoredWeek`s plus pre-computed pick values; `rank_by_sum`, `rank_by_wins` (tiebreak sum), `rank_by_picks_value`; tied players share a rank. Void weeks count for nothing.
+
 ## Extension points
 
 - **Price provider:** implement the provider interface in `providers/`; select it with `PRICE_PROVIDER`.
