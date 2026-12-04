@@ -1,6 +1,6 @@
 """Local dev only: load the allowed-ticker list and open the week taking picks right now,
-so pick submission can be tried by hand before phase 7's CLI exists. Safe to rerun.
-Refuses to run with ENV=prod (there, Cole's CLI opens the first week).
+so pick submission can be tried by hand. Safe to rerun. Refuses to run with ENV=prod
+(there, `python -m app.cli open-first-week DATE` opens the game's first week).
 
 Docker:  docker compose exec api python -m scripts.dev_seed
 Local:   cd backend && uv run python -m scripts.dev_seed

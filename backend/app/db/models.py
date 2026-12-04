@@ -1,6 +1,6 @@
-"""The eight fact tables (context/PLAN.md, "Data model").
+"""The eight fact tables (context/PLAN.md, "Data model"), plus live_quotes, a display cache.
 
-Portfolios and standings are computed from these, never stored by hand.
+Portfolios and standings are computed from the facts, never stored by hand.
 Prices are NUMERIC(14,4), returns NUMERIC(12,8); timestamps are timestamptz (UTC).
 """
 
@@ -181,3 +181,18 @@ class WeekResult(Base):
             name="picked_has_prices",
         ),
     )
+
+
+class LiveQuote(Base):
+    """Latest intraday price per stock, overwritten by the snapshot_live job every 15 minutes
+    in market hours. A display cache, not a fact: scoring never reads it (decided by Cole
+    2026-12-03, phase 7)."""
+
+    __tablename__ = "live_quotes"
+
+    security_id: Mapped[int] = mapped_column(ForeignKey("securities.id"), primary_key=True)
+    price: Mapped[Decimal] = mapped_column(PRICE)
+    as_of: Mapped[datetime] = mapped_column(DateTime(timezone=True))  # the provider's time
+    fetched_at: Mapped[datetime] = _now()
+
+    __table_args__ = (CheckConstraint("price > 0", name="price_positive"),)

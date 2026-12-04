@@ -162,3 +162,22 @@ def week_open_for_picks(at: datetime) -> WeekSpan:
 def running_week(at: datetime) -> WeekSpan:
     """The latest week whose lock has passed at moment `at` (it may already have ended)."""
     return previous_week(week_open_for_picks(at))
+
+
+def last_closed_session(at: datetime) -> date:
+    """The latest trading day whose close has happened by moment `at` (at the close itself
+    counts): the newest day a daily bar can exist for."""
+    if at.tzinfo is None:
+        raise ValueError("`at` must be timezone-aware")
+    today = to_eastern(at).date()
+    if is_trading_day(today) and at >= session_close(today):
+        return today
+    return previous_trading_day(today)
+
+
+def is_market_open(at: datetime) -> bool:
+    """True between a trading day's open and close (both inclusive)."""
+    if at.tzinfo is None:
+        raise ValueError("`at` must be timezone-aware")
+    today = to_eastern(at).date()
+    return is_trading_day(today) and session_open(today) <= at <= session_close(today)

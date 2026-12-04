@@ -29,20 +29,24 @@ Before you start: copy `.env.example` to `.env` at the repo root and fill in you
 From the repo root (needs Docker running):
 
 ```bash
-docker compose up -d --build     # db + api; migrations run on api start
+docker compose up -d --build     # db + api + worker; migrations run on api start
 curl http://127.0.0.1:8000/health   # {"status":"ok","database":"ok"}
 open http://127.0.0.1:8000/docs     # interactive API docs
 docker compose logs -f api
+docker compose logs -f worker   # scheduled jobs (times logged in UTC)
 docker compose down              # stop (data kept in the pgdata volume)
 ```
 
 ## Trying the API locally
 
-Until phase 7's CLI exists, load tickers and open the week taking picks with the dev-only seed (refuses `ENV=prod`):
+Load tickers and open the game's first week with the admin CLI (`DATE` = any day in the week, e.g. its Tuesday):
 
 ```bash
-docker compose exec api python -m scripts.dev_seed
+docker compose exec worker python -m app.cli open-first-week 2026-12-08
+docker compose exec worker python -m app.cli --help    # weeks, run JOB, flags, rename, delist, refetch, recompute
 ```
+
+For a quick dev database, `docker compose exec api python -m scripts.dev_seed` loads tickers and opens whichever week takes picks right now, even if weeks already exist (refuses `ENV=prod`).
 
 With `ENV=dev`, requests without an Access header act as `DEV_USER_EMAIL`; add `-H "Cf-Access-Authenticated-User-Email: <email>"` to act as another player.
 
