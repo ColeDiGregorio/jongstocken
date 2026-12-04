@@ -2,6 +2,14 @@
 
 Every change gets an entry: date, phase or branch, what changed, and the parts it touched. Newest first.
 
+## 2026-12-03 — Phase 9 done; game live (branch phase-9-done)
+
+**What:** Phase 9 confirmed by Cole. Signed in from his phone, `GET /api/v1/participants` returned 200 (the api verified a real Access JWT). Week 1 opened on the server: held Tue Dec 8 – Mon Dec 14, picks lock Mon Dec 7, 4:00 PM ET (6,262 allowed tickers loaded). The Access session was raised from 1 week to 1 month at Cole's request.
+
+**Still open:** Aditya's email (Access policy + server `.env`).
+
+**Parts touched:** context/ (PLAN, DEPLOY, CHANGELOG). No code changes.
+
 ## 2026-12-03 — Phase 9: deployed to the L480 (branch phase-9-golive)
 
 **What:** jongstocken runs on the L480 at https://jongstocken.com behind Cloudflare Access. Docs record how it was set up.

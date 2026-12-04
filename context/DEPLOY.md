@@ -26,14 +26,14 @@ Buying through Cloudflare puts the domain straight onto Cloudflare DNS, which th
 
 ## 2. Cloudflare Access
 
-As set up on 2026-12-03 (through the `cf` CLI): team `jongstocken`, app `jongstocken` (AUD tag in the server `.env`), reusable policy `jongstocken players`, One-time PIN login only. To add a player: Zero Trust → Access → Policies → `jongstocken players` → add the email, and set their `PLAYER_EMAIL_*` in the server `.env`, then `docker compose up -d`.
+As set up on 2026-12-03 (through the `cf` CLI): team `jongstocken`, app `jongstocken` (AUD tag in the server `.env`, 1-month sessions), reusable policy `jongstocken players`, One-time PIN login only. To add a player: Zero Trust → Access → Policies → `jongstocken players` → add the email, and set their `PLAYER_EMAIL_*` in the server `.env`, then `docker compose up -d`.
 
 
 1. Go to https://one.dash.cloudflare.com (Zero Trust). If you've never opened it, pick a **team name** (e.g. `jongstocken`) and the **Free** plan (up to 50 users; it may ask for a card but charges nothing). Your team domain is `<team>.cloudflareaccess.com` (**Settings → Custom Pages**, or **Settings → General**).
 2. **Settings → Authentication → Login methods**: make sure **One-time PIN** is there (Access emails a code). "Cloudflare dashboard SSO" alone isn't enough: it only admits members of your Cloudflare account. Then in the app (below), allow only One-time PIN.
 3. **Access → Applications → Add an application → Self-hosted**, destination type **Public DNS** (not Private destinations, which would need the WARP app on every phone):
    - Application name: `jongstocken`
-   - Session duration: `1 week` (so phones don't ask for a code every day)
+   - Session duration: `1 month` (the longest Access allows; a code about once a month per device)
    - Public hostname: domain `jongstocken.com`, no subdomain and no path. This covers every page, `/docs` included.
 4. **Add a policy**: name `players`, action **Allow**, rule **Include → Emails**: Cole's, Jon's and Aditya's emails (the same ones as `PLAYER_EMAIL_*` in the server's `.env`). Save the application.
 5. Open the application again and copy its **Application Audience (AUD) Tag** (on its Overview / Basic information). You'll need it, plus the team domain, in step 3.
