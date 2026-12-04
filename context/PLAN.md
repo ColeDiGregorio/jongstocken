@@ -21,7 +21,7 @@ Updated at the end of every phase. A phase is **done** only after its "Done when
 
 ## Handoff (where the build stands)
 
-Updated 2026-12-03. Open PRs are stacked; Cole merges in order: #2 (phase 2) → #3 (phase 3) → #4 (phase 4) → #5 (phase 5). After each merge, rebase the next branch onto main and retarget its PR to main. PR #5 (phase-5-picks) targets phase-4-prices.
+Updated 2026-12-03. PRs #1–#5 are merged. #3–#5 merged into the branch below them (stacked bases weren't retargeted), so phases 3–5 reached main through one follow-up PR (branch phases-3-5-to-main). From now on: one phase branch off main, one PR into main; if PRs are ever stacked again, merge the bottom one and retarget the next to main before merging it.
 
 - Workflow with Cole: one branch per phase; commit locally; push and open the PR only when Cole says "push"; Cole merges; start the next phase only after he confirms.
 - Next: phase 6 (scoring), once Cole confirms phase 5.
