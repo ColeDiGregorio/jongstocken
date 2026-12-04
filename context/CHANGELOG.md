@@ -2,6 +2,18 @@
 
 Every change gets an entry: date, phase or branch, what changed, and the parts it touched. Newest first.
 
+## 2026-12-04 — Plan: the Wheel, a random-stock benchmark (branch docs-market-strip-done)
+
+**What:** Cole asked to plan a weekly random stock pick, to answer "are we better than random?". New context/WHEEL_PLAN.md: three phases (W1 spin, the Wheel's results and prices; W2 API and a "vs the Wheel" scoreboard; W3 frontend basics). Cole confirmed W-D1–W-D8: a benchmark that never wins or ranks, but each player's beat/lost/tied vs it is tracked; spins right after the lock from any stock the players can pick, minus the week's picks; missed-pick penalty and void weeks unchanged; a stopped stock stays cash; no spin = sits the week out; starts with week 1. Then W-D9–W-D11: its own table `wheel_picks` (not a participant row), its own $1-per-spin portfolio (not in Shared), named "The Wheel" with the site's display name changeable later. Plan approved; nothing built.
+
+**Parts touched:** context/ (WHEEL_PLAN new, PLAN decisions table, README, CHANGELOG).
+
+## 2026-12-04 — Docs: market strip live (branch docs-market-strip-done)
+
+**What:** PR #25 merged and deployed by Cole; `deploy/release.sh --check` confirms the server runs it. RESEARCH_PLAN marks the market strip done and D12 shipped.
+
+**Parts touched:** context/ (RESEARCH_PLAN, CHANGELOG).
+
 ## 2026-12-04 — Market strip: S&P 500, Dow, Nasdaq, crude oil (branch market-strip)
 
 **What:** Cole asked for index updates at the top of the site, like the Wall Street Journal's markets bar, without straining the APIs. The free Finnhub key can't quote the indices or oil futures (checked: `^GSPC`/`^DJI`/`^IXIC` need a subscription, `CL=F` answers zeros), so Cole chose ETFs with the % change first and live ticks (new decision D12 in RESEARCH_PLAN).
