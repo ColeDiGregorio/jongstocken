@@ -4,21 +4,12 @@ import type { VsWheel, WheelWeek } from "../api/types";
 import { price, whenLong } from "../lib/format";
 import { stockHref } from "../lib/research";
 import { VS_TEXT, WHEEL_NAME, poolText } from "../lib/wheel";
-import { Badge, Return, Row } from "./ui";
-
-/** A wheel: rim, hub and spokes. */
-const wheelIcon = (
-  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden>
-    <circle cx="12" cy="12" r="8.5" />
-    <circle cx="12" cy="12" r="2" />
-    <path d="M12 3.5V10M12 14v6.5M3.5 12H10M14 12h6.5M6 6l4.6 4.6M13.4 13.4 18 18M18 6l-4.6 4.6M10.6 13.4 6 18" />
-  </svg>
-);
+import { Badge, Icons, Return, Row } from "./ui";
 
 /** The Wheel's avatar: its icon on --wheel, where a player has their initial. */
 export const WheelAvatar = () => (
   <span className="avatar wheel" aria-hidden>
-    {wheelIcon}
+    {Icons.wheel}
   </span>
 );
 

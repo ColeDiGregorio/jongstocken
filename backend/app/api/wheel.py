@@ -1,17 +1,19 @@
 """GET /wheel/scoreboard, GET /wheel/portfolio: the Wheel, a random-stock benchmark
-(context/WHEEL_PLAN.md). Returns and dollars are decimal strings (never floats)."""
+(context/WHEEL_PLAN.md). Returns and dollars are decimal strings (never floats).
+GET /wheel/pull, GET /wheel/reel: the Wheel page's slot machine (W4), just for fun."""
 
 from datetime import date
 from decimal import Decimal
 from typing import Literal
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Response
 from pydantic import BaseModel
 
 from app.api.deps import NowDep, SessionDep
 from app.api.portfolios import LegOut
 from app.api.schemas import ParticipantOut, WeekSummaryOut
 from app.services import wheel_board as svc
+from app.services import wheel_machine
 
 router = APIRouter(tags=["wheel"])
 
@@ -137,3 +139,48 @@ def portfolio(session: SessionDep, now: NowDep) -> WheelPortfolioOut:
     """$1 in every stock the Wheel landed on, held forever (a stock that stopped trading is
     cash at its last close). Never part of the shared portfolio."""
     return WheelPortfolioOut.of(svc.wheel_portfolio(session, now))
+
+
+# --- the slot machine (W4): display only, never stored, no provider calls ---------------------
+
+NO_STORE = "no-store"  # every answer is a fresh draw
+
+
+class PullOut(BaseModel):
+    ticker: str
+    name: str | None
+    exchange: str
+    pool_size: int  # stocks it could have landed on
+    taken_by: ParticipantOut | None  # already picked for the week taking picks
+
+
+@router.get("/wheel/pull", response_model=PullOut)
+def pull(session: SessionDep, now: NowDep, response: Response) -> PullOut:
+    """A random stock, just for fun: any stock the players can pick, all equally likely. It
+    changes nothing in the game. 409 `empty_pool` when there are no stocks yet."""
+    response.headers["Cache-Control"] = NO_STORE
+    p = wheel_machine.pull(session, now)
+    return PullOut(
+        ticker=p.security.ticker,
+        name=p.security.name,
+        exchange=p.security.exchange,
+        pool_size=p.pool_size,
+        taken_by=ParticipantOut.of(p.taken_by) if p.taken_by else None,
+    )
+
+
+class ReelOut(BaseModel):
+    pool_size: int
+    tickers: list[str]  # distinct, random order
+
+
+@router.get("/wheel/reel", response_model=ReelOut)
+def reel(
+    session: SessionDep,
+    response: Response,
+    n: int = Query(40, ge=1, le=wheel_machine.REEL_MAX),
+) -> ReelOut:
+    """A few random tickers from the pool, to show on the reels while they spin."""
+    response.headers["Cache-Control"] = NO_STORE
+    r = wheel_machine.reel(session, n)
+    return ReelOut(pool_size=r.pool_size, tickers=r.tickers)

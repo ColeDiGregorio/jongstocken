@@ -213,3 +213,17 @@ export interface Rollover {
   rolled_on: string;
   start_price: Dec | null;
 }
+
+// The Wheel page's slot machine (W4): a stock pulled just for fun, and tickers for the reels.
+export interface WheelPull {
+  ticker: string;
+  name: string | null;
+  exchange: string;
+  pool_size: number;
+  taken_by: Participant | null; // already picked for the week taking picks
+}
+
+export interface WheelReel {
+  pool_size: number;
+  tickers: string[];
+}

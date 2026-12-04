@@ -2,6 +2,17 @@
 
 Every change gets an entry: date, phase or branch, what changed, and the parts it touched. Newest first.
 
+## 2026-12-04 — The Wheel W4: its own page and a slot machine (branch wheel-w4)
+
+**What:** Cole asked for a casino slot machine on the Wheel's page that lands on the week's stock and can pull a random stock with details (decisions W-D12–W-D15 in context/WHEEL_PLAN.md). Nothing in the game changes; a pull is never stored.
+
+- Backend: `services/wheel_machine.py` (new) and `GET /wheel/pull` (a random stock from the Wheel's pool, with who already picked it this week) and `GET /wheel/reel` (tickers for the reels), both no-store, no provider calls.
+- Frontend: page `/wheel` with the slot machine (three reels that blur, stop one by one onto the stock, chasing lights, a lever from tablet width), the stock's details (Research overview + this week's return so far), "vs the Wheel" and its portfolio. Nav: "The Wheel" in the side nav and tablet bar, a top-bar link on phones. Portfolios' "The Wheel" tab is gone (`?show=wheel` redirects to `/wheel`; Players compared links there). This week's Wheel card and Rules link to it.
+- New tokens `--jackpot` / `--jackpot-soft` (lights, payline, knob; decoration only). `Icons.wheel` in components/ui (WheelAvatar uses it). `.slot*`, `.kv-grid.two` styles.
+- Tests: backend 492 passing (5 new: pool coverage and no stopped stock, taken_by, no-store and nothing stored, empty pool, reel sample and cap); frontend 42 (4 new for the reel strips). Screens checked against a mock API, at rest and mid-spin, 390 and 1280 px, light and dark.
+
+**Parts touched:** backend/app (services/wheel_machine new, api/wheel), backend/tests/integration/test_wheel_machine_api.py new, frontend/src (App, api/types, api/hooks, components/SlotMachine new, components/WheelParts, components/ui (Icons.wheel), lib/slot new, screens/Wheel new, Portfolios, ThisWeek, Standings (VsWheel exported), Rules, styles/tokens.css, styles/app.css), frontend/tests/slot.test.ts new, context/ (WHEEL_PLAN, DESIGN, PLAN, ARCHITECTURE, README, CHANGELOG). Core for Cole's review: styles, components/ui, api/.
+
 ## 2026-12-04 — The Wheel W3: frontend basics (branch wheel-w3)
 
 **What:** Phase W3 of context/WHEEL_PLAN.md (W2 merged by Cole in PR #27). Frontend only; no backend, API or dependency changes. Every return and every beat / lost / tied comes from the API; the one thing worked out in the browser is This week's provisional Ahead / Behind / Level (the two returns so far, compared at the API's 8 places).

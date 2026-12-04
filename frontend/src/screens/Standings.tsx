@@ -104,7 +104,7 @@ function TableView({ period, month }: { period: "overall" | "monthly"; month?: s
 // ---------- the Wheel: a benchmark beside the standings, never ranked in them ----------
 
 /** Each player's record against the Wheel (beat–lost–tied) and their edge over it in sum of %. */
-function VsWheel({ scope }: { scope: string }) {
+export function VsWheel({ scope }: { scope: string }) {
   const q = useWheelScoreboard(scope);
   const me = useMe();
   const label = `vs ${WHEEL_REF}`;
