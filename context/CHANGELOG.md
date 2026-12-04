@@ -2,6 +2,17 @@
 
 Every change gets an entry: date, phase or branch, what changed, and the parts it touched. Newest first.
 
+## 2026-12-04 — Research R6: pick from your watchlist (branch research-watchlist-picks)
+
+**What:** Cole's pick for the next phase (context/RESEARCH_PLAN.md R6). Frontend only.
+
+- This week's pick form lists your watchlist as one-tap buttons, with "Earnings Thu" when a stock reports during the week being picked for. A tap fills the ticker box; the allowed check, hint and Submit work as before.
+- Stocks another player picked, and your current pick, are greyed out. An empty watchlist shows a line pointing to Research.
+- Plan: R5 marked done; R6 added.
+- Checked in headless Chrome at 375 px and 1280 px with a sample watchlist on the local stack (and Jon's pick and an earnings date served to the browser): tapping NVDA filled the box and showed "allowed · Reports earnings Wed, Dec 9, after the close"; TSLA (Jon's) was disabled.
+
+**Parts touched:** frontend/src/screens/ThisWeek.tsx, context/ (RESEARCH_PLAN, DESIGN, CHANGELOG). No backend changes.
+
 ## 2026-12-04 — Research R5: watchlist per player (branch research-watchlist)
 
 **What:** Each player's own watchlist (context/RESEARCH_PLAN.md R5, approved by Cole).

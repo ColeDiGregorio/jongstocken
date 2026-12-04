@@ -4,7 +4,7 @@ import { Link } from "react-router";
 
 import { ApiError, api } from "../api/client";
 import { useCurrentWeek, useMe, useRunningWeek } from "../api/hooks";
-import { useWeekEarnings, type EarningsEvent } from "../api/research";
+import { useWatchlist, useWeekEarnings, type EarningsEvent } from "../api/research";
 import type { Participant, Pick, TickerCheck, Week } from "../api/types";
 import { LiveBars } from "../components/charts/LiveBars";
 import {
@@ -23,6 +23,7 @@ import {
 } from "../components/ui";
 import { day, errorMessage, price, range, when, whenLong } from "../lib/format";
 import { playerColor } from "../lib/players";
+import { weekdayShort } from "../lib/research";
 import { EarningsBadge, earningsNote } from "./research/parts";
 
 /** The Research page of a picked stock (R4). */
@@ -228,12 +229,57 @@ function PickForm({ week, me, mine, earnings }: {
           {save.isPending ? "Saving…" : mine ? "Save" : "Submit pick"}
         </button>
       </div>
+      <WatchlistChoices week={week} me={me} mine={mine} earnings={earnings} onChoose={setRaw} />
       {mine && (
         <div>
           <button type="button" className="btn small" onClick={() => { setEditing(false); setRaw(""); }}>Keep {mine.ticker}</button>
         </div>
       )}
     </form>
+  );
+}
+
+/** Your Research watchlist as one-tap choices: a tap fills the ticker box, and the usual
+ * check and Submit still apply (R6). Stocks someone else picked are greyed out. */
+function WatchlistChoices({ week, me, mine, earnings, onChoose }: {
+  week: Week;
+  me: Participant;
+  mine: Pick | null;
+  earnings: Map<string, EarningsEvent>;
+  onChoose: (ticker: string) => void;
+}) {
+  const list = useWatchlist();
+  if (!list.data) return null; // loading or failed: the form works without it
+  if (list.data.length === 0)
+    return (
+      <span className="meta">
+        Stocks you <Link className="text-link" to="/research">Watch in Research</Link> show up here for a one-tap pick.
+      </span>
+    );
+  return (
+    <div className="stack" style={{ gap: 6 }}>
+      <span className="micro">From your watchlist</span>
+      <div className="row-wrap" style={{ gap: 6 }}>
+        {list.data.map((w) => {
+          const taken = week.picks.find((p) => p.participant.id !== me.id && p.ticker === w.ticker);
+          const current = mine?.ticker === w.ticker;
+          const e = earnings.get(w.ticker);
+          return (
+            <button
+              key={w.ticker}
+              type="button"
+              className="btn small"
+              disabled={Boolean(taken) || current}
+              title={taken ? `${taken.participant.display_name} picked ${w.ticker}` : current ? "Your current pick" : undefined}
+              onClick={() => onChoose(w.ticker)}
+            >
+              {w.ticker}
+              {e ? ` · Earnings ${weekdayShort(e.date)}` : ""}
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
