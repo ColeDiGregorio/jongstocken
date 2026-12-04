@@ -372,6 +372,7 @@ input {
 }
 
 .tabs button,
+.tabs a,
 .segmented button,
 .topnav a {
   height: 32px;
@@ -390,6 +391,7 @@ input {
 }
 
 .tabs button[aria-selected="true"],
+.tabs a.active,
 .topnav a.active {
   background: var(--pill-active);
   color: var(--text);
@@ -898,4 +900,15 @@ a.news-row:hover .lrow-title {
 .research-foot {
   margin: 24px 0 0;
   text-align: center;
+}
+
+/* Research tabs (R3): Stocks / Market / Calendar pills where there's no side nav. */
+.research-tabs {
+  margin-bottom: 12px;
+}
+
+@media (min-width: 1024px) {
+  .research-tabs {
+    display: none;
+  }
 }

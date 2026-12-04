@@ -88,6 +88,9 @@ Set these (everything else can keep its example value):
 | `CF_ACCESS_AUD` | the AUD tag from step 2 |
 | `COMPOSE_FILE` | `docker-compose.yml:docker-compose.prod.yml` |
 | `BACKUP_RCLONE_REMOTE` | set in step 6, empty for now |
+| `FINNHUB_API_KEY` | Cole's Finnhub key (optional: without it the site runs and only the Research tabs say they're off) |
+
+To add or change the Finnhub key on a running server: `nano .env`, set `FINNHUB_API_KEY=...`, then `docker compose up -d --build`. Check with `docker compose logs api | grep -i finnhub`: no "FINNHUB_API_KEY is not set" warning means it's on.
 
 ### Start it
 

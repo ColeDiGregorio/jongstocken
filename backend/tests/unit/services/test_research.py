@@ -340,6 +340,24 @@ def test_calendar_range_checked(research, first, last):
         research.ipo_calendar(first, last)
 
 
+def test_game_weeks_tue_to_mon():
+    weeks = svc.game_weeks(date(2026, 12, 7))  # a Monday: still the week anchored Dec 1
+    assert [(w.first, w.last) for w in weeks] == [
+        (date(2026, 12, 1), date(2026, 12, 7)),
+        (date(2026, 12, 8), date(2026, 12, 14)),
+        (date(2026, 12, 15), date(2026, 12, 21)),
+    ]
+    assert svc.game_weeks(date(2026, 12, 8))[0].first == date(2026, 12, 8)  # Tuesday starts one
+
+
+def test_game_weeks_trading_days_skip_holidays():
+    weeks = svc.game_weeks(date(2027, 1, 10))  # MLK Day is Monday 2027-01-18
+    assert weeks[1].first == date(2027, 1, 12)
+    assert weeks[1].last == date(2027, 1, 18)  # the span stays Tue..Mon
+    assert weeks[1].end_date == date(2027, 1, 15)  # the last trading day doesn't
+    assert all((w.last - w.first).days < svc.MAX_CALENDAR_DAYS for w in weeks)
+
+
 def test_ipo_calendar(api, research):
     api.get(f"{API_URL}/calendar/ipo").mock(return_value=recorded("ipo_calendar.json"))
     cal = research.ipo_calendar(date(2026, 12, 1), date(2026, 12, 21))

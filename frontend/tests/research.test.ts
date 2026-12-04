@@ -1,7 +1,19 @@
 import { describe, expect, it } from "vitest";
 
 import { bigMoney, compact, dateLong, errorMessage, fixed, plainPct, signedInt } from "../src/lib/format";
-import { earningsHour, inWeek, quarterLabel, rangePosition, recShares, safeUrl, siteLabel } from "../src/lib/research";
+import type { EarningsEvent } from "../src/api/research";
+import {
+  earningsHour,
+  groupEarnings,
+  inWeek,
+  marketState,
+  quarterLabel,
+  rangePosition,
+  recShares,
+  researchTab,
+  safeUrl,
+  siteLabel,
+} from "../src/lib/research";
 
 describe("research formatting", () => {
   it("big dollar amounts", () => {
@@ -83,5 +95,44 @@ describe("research helpers", () => {
     expect(safeUrl("https://www.sec.gov/x")).toBe("https://www.sec.gov/x");
     expect(safeUrl("javascript:alert(1)")).toBeNull();
     expect(safeUrl(null)).toBeNull();
+  });
+});
+
+describe("market and calendar (R3)", () => {
+  it("which research tab a path is", () => {
+    expect(researchTab("/research")).toBe("stocks");
+    expect(researchTab("/research/AAPL")).toBe("stocks");
+    expect(researchTab("/research/market")).toBe("market");
+    expect(researchTab("/research/calendar")).toBe("calendar");
+    expect(researchTab("/researcher")).toBeNull();
+    expect(researchTab("/")).toBeNull();
+  });
+
+  it("market status pill", () => {
+    expect(marketState({ is_open: true, session: "regular", holiday: null }).label).toBe("Open");
+    expect(marketState({ is_open: false, session: "pre-market", holiday: null }).label).toBe("Pre-market");
+    expect(marketState({ is_open: false, session: "post-market", holiday: null }).label).toBe("After hours");
+    expect(marketState({ is_open: false, session: null, holiday: null }).label).toBe("Closed");
+    const h = marketState({ is_open: false, session: null, holiday: "Christmas" });
+    expect([h.label, h.kind, h.note]).toEqual(["Holiday", "warn", "Closed for Christmas."]);
+  });
+
+  it("earnings grouped by day, then before open / during / after close / unknown", () => {
+    const e = (ticker: string, date: string, hour: string | null): EarningsEvent => ({
+      ticker, name: null, date, hour, eps_estimate: null, revenue_estimate: null,
+    });
+    const days = groupEarnings([
+      e("AVGO", "2026-12-10", "amc"),
+      e("X", "2026-12-10", null),
+      e("COST", "2026-12-10", "bmo"),
+      e("ORCL", "2026-12-09", "amc"),
+      e("Y", "2026-12-10", "weird"),
+    ]);
+    expect(days.map((d) => [d.date, d.count])).toEqual([["2026-12-09", 1], ["2026-12-10", 4]]);
+    expect(days[1]!.hours.map((h) => [h.hour, h.events.map((x) => x.ticker)])).toEqual([
+      ["bmo", ["COST"]],
+      ["amc", ["AVGO"]],
+      [null, ["X", "Y"]],
+    ]);
   });
 });

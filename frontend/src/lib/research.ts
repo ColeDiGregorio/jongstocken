@@ -1,6 +1,6 @@
 // Small display helpers for the Research screens. No game logic: nothing here touches picks,
 // returns or standings.
-import type { RecommendationMonth } from "../api/research";
+import type { EarningsEvent, MarketStatus, RecommendationMonth } from "../api/research";
 import type { WeekSummary } from "../api/types";
 
 /** Where `price` sits between the 52-week low and high, 0..1 (clamped), or null. */
@@ -40,3 +40,46 @@ export const siteLabel = (url: string) => url.replace(/^https?:\/\/(www\.)?/, ""
 
 /** Only http(s) links from outside data are rendered as links. */
 export const safeUrl = (url: string | null | undefined) => (url && /^https?:\/\//i.test(url) ? url : null);
+
+/** Which Research tab a path belongs to. */
+export function researchTab(pathname: string): "stocks" | "market" | "calendar" | null {
+  if (!/^\/research(\/|$)/i.test(pathname)) return null;
+  if (/^\/research\/market\/?$/i.test(pathname)) return "market";
+  if (/^\/research\/calendar\/?$/i.test(pathname)) return "calendar";
+  return "stocks";
+}
+
+/** The market status pill: words, a Badge kind, and a line of detail. */
+export function marketState(s: MarketStatus): { label: string; kind: "good" | "info" | "warn" | "neutral"; note: string } {
+  if (s.holiday) return { label: "Holiday", kind: "warn", note: `Closed for ${s.holiday}.` };
+  if (s.session === "regular" || (s.is_open && !s.session))
+    return { label: "Open", kind: "good", note: "Regular trading, 9:30 AM to 4:00 PM ET." };
+  if (s.session === "pre-market")
+    return { label: "Pre-market", kind: "info", note: "Early trading before the 9:30 AM ET open." };
+  if (s.session === "post-market")
+    return { label: "After hours", kind: "info", note: "Late trading after the 4:00 PM ET close." };
+  return { label: "Closed", kind: "neutral", note: "Regular trading is 9:30 AM to 4:00 PM ET on weekdays." };
+}
+
+const HOUR_ORDER = ["bmo", "dmh", "amc"];
+
+/** Earnings grouped by day, then by hour (before open, during the day, after close, unknown). */
+export function groupEarnings(events: EarningsEvent[]) {
+  const days = new Map<string, Map<string, EarningsEvent[]>>();
+  for (const e of events) {
+    const hour = e.hour && HOUR_ORDER.includes(e.hour) ? e.hour : "";
+    const byHour = days.get(e.date) ?? new Map<string, EarningsEvent[]>();
+    days.set(e.date, byHour);
+    byHour.set(hour, [...(byHour.get(hour) ?? []), e]);
+  }
+  const rank = (h: string) => (h ? HOUR_ORDER.indexOf(h) : HOUR_ORDER.length);
+  return [...days.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([date, byHour]) => ({
+      date,
+      count: [...byHour.values()].reduce((n, list) => n + list.length, 0),
+      hours: [...byHour.entries()]
+        .sort(([a], [b]) => rank(a) - rank(b))
+        .map(([hour, list]) => ({ hour: hour || null, events: list })),
+    }));
+}
