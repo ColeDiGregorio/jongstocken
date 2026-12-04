@@ -1,0 +1,6 @@
+{
+  "status_code": 404,
+  "json": {
+    "detail": "Error: Ticker 'NOTAREALTICKERXYZ' not found"
+  }
+}
