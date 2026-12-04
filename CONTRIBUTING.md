@@ -58,6 +58,8 @@ DEV_USER_EMAIL=jon@example.com
 
 Aditya uses `aditya@example.com`. (That makes your local copy treat you as you. Never share or upload `.env`.)
 
+Optional, for the Research tabs: get a free key at https://finnhub.io and put it on the `FINNHUB_API_KEY=` line. Use your own key, not Cole's. Without one, everything else works and Research says it's off.
+
 **e. Start your own copy of the site:**
 
 ```bash

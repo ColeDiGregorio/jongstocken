@@ -198,4 +198,8 @@ cd ~/docker/jongstocken
 git pull
 docker compose up -d --build      # migrations run on api start; the worker waits for the api
 docker compose ps
+curl -s http://127.0.0.1:8000/health
+docker compose logs api --since 10m | grep -i -E "warn|error"
 ```
+
+Research checks: a "FINNHUB_API_KEY is not set" warning means Research is off. Repeated "live prices: socket failed" lines mean the server can't reach Finnhub's websocket (the stock pages then show the quote, without "Live"). Live prices hold one Finnhub connection per key: don't run a local copy with the server's key.

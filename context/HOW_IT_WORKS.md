@@ -34,14 +34,17 @@ The full rules are on the site's Rules page and in [PLAN.md](PLAN.md).
    └────────────────────────────────────────────┘
         │
         ▼
- Tiingo  ── where stock prices come from
+ Tiingo   ── where the game's stock prices come from
+ Finnhub  ── company facts, news and live prices for the Research tabs only
 ```
 
 - **api** does two things: it shows the website, and it answers `/api/v1/...` requests from the website.
 - **worker** runs on a clock. It locks the week on Monday, fetches prices every evening, and scores the week when it ends.
 - **db** stores facts only: players, weeks, picks, prices. Standings and portfolios are **calculated** from those facts every time. They're never typed in by hand.
 
-Your local copy is the same three containers on your computer, with **fake prices**.
+- **Research** (Stocks, Market, Calendar) is a separate part of the site for looking stocks up before you pick. It reads Finnhub and never changes the game: scores and portfolios only ever use Tiingo's prices. Plan and rules: [RESEARCH_PLAN.md](RESEARCH_PLAN.md).
+
+Your local copy is the same three containers on your computer, with **fake prices**. Research works locally only if your `.env` has your own `FINNHUB_API_KEY` (free at finnhub.io); without it those tabs say they're off.
 
 ---
 
@@ -56,12 +59,13 @@ backend/app/
   domain/     Pure game math: calendar, scoring, rankings.        ← Cole's (ask first)
   db/         Tables and database helpers.                        ← models are Cole's
   jobs/       The worker's schedule.
-  providers/  Talking to Tiingo (and the fake price source).
+  providers/  Talking to Tiingo (and the fake price source) and Finnhub (Research).
 backend/tests/  Tests. unit/ = fast, no database. integration/ = real database.
 backend/migrations/  Database changes.                            ← Cole's (ask first)
 
 frontend/src/
-  screens/     One file per page (ThisWeek, Standings, Portfolios, History, Rules).
+  screens/     One file per page (ThisWeek, Standings, Portfolios, History, Rules);
+               research/ holds the Research pages (ResearchHome, Stock, Market, Calendar).
   components/  Shared building blocks: ui/ (cards, rows, badges), charts/.
   api/         How the website calls the backend: types.ts, hooks.ts, client.ts.
   lib/         Formatting (%, $, dates) and player colors.
@@ -95,6 +99,7 @@ Every feature follows this path: **screen → api file → service → database.
 | Change a game rule or scoring | **Ask Cole first.** That's `domain/` |
 | Add a database column or table | **Ask Cole first.** That's `db/models.py` + a migration |
 | Add a new timed job | `backend/app/jobs/` + a service. Ask Cole: it runs on his server |
+| Add something to Research | Backend: `services/research.py` + `api/research.py` + a test on a recorded Finnhub response (`tests/fixtures/finnhub/`). Frontend: `api/research.ts` and `screens/research/`. The game must never read Finnhub |
 
 ---
 
@@ -199,7 +204,10 @@ Handy pages:
 | **rollover** | Moving that cash into a new stock |
 | **shared portfolio** | $3 per pick (one from each player), in every stock anyone picked |
 | **Access** | Cloudflare's login in front of the site |
-| **Tiingo** | The stock price service |
+| **Tiingo** | The stock price service (the only one the game uses) |
+| **Finnhub** | The data service behind Research (free key, about 50 calls a minute) |
+| **Research** | The Stocks, Market and Calendar tabs: look-up only, never part of scoring |
+| **watchlist** | Your own list of stocks on Research (others don't see it) |
 | **fake provider** | Made-up prices for local testing |
 
 More detail when you need it:

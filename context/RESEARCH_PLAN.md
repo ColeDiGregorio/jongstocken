@@ -1,6 +1,6 @@
-# Research section — Build Plan v1 (draft)
+# Research section — Build Plan v1
 
-Dec 4, 2026 · @Cole · Status: **approved by Cole 2026-12-04** (D1–D8, allowed-only earnings, shared recently viewed)
+Dec 4, 2026 · @Cole · Status: **R1–R7 done and live** (approved by Cole 2026-12-04: D1–D8, allowed-only earnings, shared recently viewed). No Research work in progress.
 
 A separate part of the site for looking up stocks before you pick: company facts, news, analyst views, earnings dates. It sits beside the game and doesn't change it. Data comes from Finnhub's free API.
 
@@ -14,7 +14,7 @@ A separate part of the site for looking up stocks before you pick: company facts
 | R4 | Links from the game into Research | Done (confirmed by Cole 2026-12-04; PR #18) |
 | R5 | Watchlist per player | Done (PR #19; deployed 2026-12-04, migration 0006 ran) |
 | R6 | Pick from your watchlist | Done (PR #20, merged 2026-12-04) |
-| R7 | Financials, insider sentiment, live prices, links from Portfolios and Standings | Built on branch `research-more`, waiting for Cole |
+| R7 | Financials, insider sentiment, live prices, links from Portfolios and Standings | Done (PR #21; merged and deployed by Cole 2026-12-04) |
 
 Same workflow as the game: one phase at a time, each on its own branch, with a CHANGELOG entry and manual test steps, then stop for Cole's confirmation.
 
@@ -32,7 +32,7 @@ Same workflow as the game: one phase at a time, each on its own branch, with a C
 | D8 | New nav group **Research** with three tabs: **Stocks**, **Market**, **Calendar**. | What Cole asked for: more tabs, separate from Game. |
 | D9 | **Recently viewed is shared** by the three players: table `research_views` (one row per ticker: name, last viewer, time; migration 0005). A display table like `live_quotes`; the game never reads it. Saving a view never calls Finnhub. | Cole's answer to open question 3. |
 | D10 | The **earnings calendar shows allowed stocks only.** | Cole's answer to open question 2. |
-| D11 | **Live prices (R7) use Finnhub's websocket, whose key goes in its URL**: Finnhub refuses the `X-Finnhub-Token` header there (401, checked 2026-12-04). An exception to D4, for this one outbound connection: the URL is never logged (the websockets library's logger stays at WARNING; errors are logged by class name). The browser still never talks to Finnhub. **Needs Cole's OK.** | It's the only way Finnhub serves live trades. |
+| D11 | **Live prices (R7) use Finnhub's websocket, whose key goes in its URL**: Finnhub refuses the `X-Finnhub-Token` header there (401, checked 2026-12-04). An exception to D4, for this one outbound connection: the URL is never logged (the websockets library's logger stays at WARNING; errors are logged by class name). The browser still never talks to Finnhub. Shipped with R7 (PR #21, merged and deployed by Cole 2026-12-04). | It's the only way Finnhub serves live trades. |
 
 Touches core in `backend/app/config.py` (one new setting: `finnhub_api_key: SecretStr`), `backend/app/db/models.py` (`ResearchView`) and `backend/migrations/` (0005). Cole reviews those.
 

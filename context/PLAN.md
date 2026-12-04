@@ -21,13 +21,13 @@ Updated at the end of every phase. A phase is **done** only after its "Done when
 
 ## Handoff (where the build stands)
 
-Updated 2026-12-03. Phases 0–9 are done and on main (PRs #1, #2, #6–#11). The game is live. One phase branch off main, one PR into main.
+Updated 2026-12-04. Phases 0–9, the frontend and the Research section (R1–R7, context/RESEARCH_PLAN.md) are done, on main and live. **No development in progress**: Cole paused building on 2026-12-04. One phase branch off main, one PR into main.
 
 - Workflow with Cole: one branch per phase; commit locally; push and open the PR only when Cole says "push"; Cole merges; start the next phase only after he confirms.
-- Now: phase 9 is deployed (2026-12-03). Live at https://jongstocken.com via the `homelab` tunnel; code in `~/docker/jongstocken` on `ssh homelab` (read-only deploy key "homelab"); server `.env` written (prod, Tiingo, Access). Backups: `deploy/backup.sh` nightly at 08:00 UTC via `jongstocken-backup.timer`, copied to Google Drive (`gdrive:jongstocken-backups`, rclone scope drive.file).
+- Now: everything on main is deployed (last: PR #21, 2026-12-04). Live at https://jongstocken.com via the `homelab` tunnel; code in `~/docker/jongstocken` on `ssh homelab` (read-only deploy key "homelab"); server `.env` written (prod, Tiingo, Access). Backups: `deploy/backup.sh` nightly at 08:00 UTC via `jongstocken-backup.timer`, copied to Google Drive (`gdrive:jongstocken-backups`, rclone scope drive.file).
 - Cloudflare (account of coledigregorio@gmail.com): Zero Trust team `jongstocken` (`jongstocken.cloudflareaccess.com`); Access app `jongstocken` (Public DNS destination jongstocken.com, 1-month session (730h, raised from 1 week at Cole's request), One-time PIN login only); reusable policy `jongstocken players` (Cole, Jon). DNS: proxied CNAME jongstocken.com → the homelab tunnel. The `Allow emails` policy belongs to the Warp Login App; leave it.
-- Game: week 1 opened 2026-12-03 (`open-first-week 2026-12-08`): held Tue Dec 8 – Mon Dec 14, picks lock Mon Dec 7, 4:00 PM ET; 6,262 allowed tickers loaded. Participant ids: 1 Cole, 2 Jon, 3 Aditya. Picks go through /docs until the frontend exists.
-- Still to do: add Aditya's email (Access policy `jongstocken players` + `PLAYER_EMAIL_ADITYA` in the server `.env`, then `docker compose up -d`); Cole sends it 2026-12-04. Frontend quick v1 built on branch frontend-v1 (context/DESIGN.md); next: Cole reviews it, then deploy with `git pull && docker compose up -d --build` on the server.
+- Game: week 1 opened 2026-12-03 (`open-first-week 2026-12-08`): held Tue Dec 8 – Mon Dec 14, picks lock Mon Dec 7, 4:00 PM ET; 6,262 allowed tickers loaded. Participant ids: 1 Cole, 2 Jon, 3 Aditya. Picks are made on the site (This week).
+- Still to do: add Aditya's email (Access policy `jongstocken players` + `PLAYER_EMAIL_ADITYA` in the server `.env`, then `docker compose up -d`). As of 2026-12-04 the server still has the placeholder (the api and worker log "aditya's email is still a placeholder"), so Aditya can't sign in yet.
 - Server facts (checked 2026-12-03): Ubuntu, Docker Compose, UTC clock; cloudflared is a systemd service reading `/etc/cloudflared/config.yml` (serves coledigregorio.com → :8080); another Postgres holds 127.0.0.1:5432, so jongstocken's db publishes no port in prod; rclone and a read-only deploy key added during phase 9.
 - Local dev: Docker via OrbStack (db, api, worker); `.env` exists (random DB password, Cole's Tiingo key, Cole's and Jon's emails; Aditya's email still a placeholder). Integration tests use the `jongstocken_test` database (README).
 
@@ -37,6 +37,7 @@ Decisions Cole made on problems the plan didn't foresee. Newest first; each also
 
 | Date | Phase | Decision |
 | --- | --- | --- |
+| 2026-12-04 | research | R7 (RESEARCH_PLAN.md): annual financials and insider sentiment on the stock page, live prices over Finnhub's websocket (D11: that socket takes the key in its URL, never logged), links from Portfolios and Standings. Merged and deployed by Cole (PR #21). |
 | 2026-12-04 | research | Watchlist per player (RESEARCH_PLAN.md R5): table `watchlist_items` (migration 0006), each player's own list, at most 25; display only, the game never reads it. Links from the game into Research and an earnings badge on picks (R4). No price chart. |
 | 2026-12-04 | research | `securities.name` is empty (Tiingo's ticker list has no names), so Research search can't match names. Option A: when the local search has fewer than 5 hits, Finnhub's symbol search adds name matches, allowed stocks only; nothing written to securities. |
 | 2026-12-04 | research | A Research section apart from the game (context/RESEARCH_PLAN.md): Finnhub's free API, for Research only (Tiingo stays the game's only price source). Answers cached in memory, never stored; one display table `research_views` (shared recently viewed, migration 0005); earnings calendar shows allowed stocks only. New setting FINNHUB_API_KEY (optional). |

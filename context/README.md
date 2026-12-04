@@ -11,7 +11,7 @@ Read in this order:
 5. **[CHANGELOG.md](CHANGELOG.md)** — what changed recently and which parts it touched.
 6. **[DESIGN.md](DESIGN.md)** — the frontend's design spec and what the quick v1 build changed. Read it before touching UI code.
 7. **[DEPLOY.md](DEPLOY.md)** — running it on the L480 behind Cloudflare Tunnel + Access, backups, updates.
-8. **[RESEARCH_PLAN.md](RESEARCH_PLAN.md)** — the Research section (Finnhub): a separate part of the site for looking up stocks. Draft until Cole approves.
+8. **[RESEARCH_PLAN.md](RESEARCH_PLAN.md)** — the Research section (Finnhub): a separate part of the site for looking up stocks. Phases R1–R7 are done and live.
 
 New contributors: start with **[../CONTRIBUTING.md](../CONTRIBUTING.md)** (setup, adding a feature, sending it to Cole) and **[HOW_IT_WORKS.md](HOW_IT_WORKS.md)** (a short tour of the code and where changes go).
 
@@ -88,10 +88,15 @@ Then from `backend/`:
 TEST_DATABASE_URL="postgresql+psycopg://$POSTGRES_USER:$POSTGRES_PASSWORD@localhost:5432/jongstocken_test" uv run pytest
 ```
 
-## Tiingo fixtures
+## Tiingo and Finnhub fixtures
 
-Tests use recorded Tiingo responses in `backend/tests/fixtures/tiingo/`. To re-record them (about 7 requests on your key; responses contain no key):
+Tests never call Tiingo or Finnhub: they use recorded responses in `backend/tests/fixtures/tiingo/` and `backend/tests/fixtures/finnhub/`. To re-record them (responses contain no key):
 
 ```bash
-cd backend && PYTHONPATH=. uv run python scripts/record_tiingo_fixtures.py
+cd backend
+set -a; . ../.env; set +a
+PYTHONPATH=. uv run python scripts/record_tiingo_fixtures.py     # about 7 requests on your Tiingo key
+PYTHONPATH=. uv run python scripts/record_finnhub_fixtures.py    # about 21 requests; or name files to record just those
 ```
+
+Research (the Finnhub part of the site) needs `FINNHUB_API_KEY` in `.env` (a free key from finnhub.io). Without it the site runs and the Research tabs say they're off. Live prices hold one Finnhub connection per key, so use your own key, not the server's.
