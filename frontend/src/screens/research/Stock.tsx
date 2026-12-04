@@ -1,0 +1,368 @@
+// /research/:ticker: one stock's page. Each card loads on its own, so a slow or failing
+// section only blanks itself (context/RESEARCH_PLAN.md, phase R2).
+import { useEffect, useState, type ReactNode } from "react";
+import { Link, useParams } from "react-router";
+
+import { useCurrentWeek, useRunningWeek } from "../../api/hooks";
+import {
+  useAnalysts,
+  useFilings,
+  useInsiders,
+  useNews,
+  useOverview,
+  usePeers,
+  useRecordView,
+  useStats,
+  type Overview,
+} from "../../api/research";
+import { EpsBars, RangeBar, RecBars } from "../../components/charts/ResearchCharts";
+import { Badge, Card, Empty, ErrorNote, Monogram, Return, Row, Skeleton, SkeletonRows } from "../../components/ui";
+import {
+  bigMoney,
+  compact,
+  dateLong,
+  day,
+  fixed,
+  money,
+  plainPct,
+  price,
+  signedInt,
+  when,
+} from "../../lib/format";
+import { earningsHour, inWeek, quarterLabel, safeUrl, siteLabel } from "../../lib/research";
+import { Ext, Fresh, ResearchFooter, ShowMore } from "./parts";
+
+export default function Stock() {
+  const ticker = decodeURIComponent(useParams().ticker ?? "").toUpperCase();
+  return (
+    <>
+      <div className="page-head">
+        <Link to="/research" className="meta">← Research</Link>
+      </div>
+      {/* keyed by ticker: moving to a peer starts every card (and "Show all") fresh */}
+      <StockBody key={ticker} ticker={ticker} />
+      <ResearchFooter />
+    </>
+  );
+}
+
+function StockBody({ ticker }: { ticker: string }) {
+  // The sections load once Finnhub knows the stock, so a typo costs one call, not eight.
+  const found = useOverview(ticker).isSuccess;
+  return (
+    <div className="grid">
+      <Header ticker={ticker} />
+      {found && (
+        <>
+        <div className="grid split">
+          <StatsCard ticker={ticker} />
+          <AnalystsCard ticker={ticker} />
+        </div>
+        <div className="grid split">
+          <NewsCard ticker={ticker} />
+          <PeersCard ticker={ticker} />
+        </div>
+        <div className="grid halves">
+          <InsidersCard ticker={ticker} />
+          <FilingsCard ticker={ticker} />
+        </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+// ---------- header (hero) ----------
+
+function Logo({ o }: { o: Overview }) {
+  const [broken, setBroken] = useState(false);
+  const src = safeUrl(o.logo);
+  if (!src || broken) return <Monogram ticker={o.ticker} />;
+  return <img className="logo" src={src} alt="" onError={() => setBroken(true)} />;
+}
+
+function Header({ ticker }: { ticker: string }) {
+  const q = useOverview(ticker);
+  const record = useRecordView();
+  const seen = q.data?.ticker;
+  const { mutate } = record;
+  useEffect(() => {
+    if (seen) mutate(seen); // only stocks Finnhub knows go in the shared recent list
+  }, [seen, mutate]);
+
+  if (q.isPending)
+    return (
+      <Card>
+        <div className="stack" style={{ gap: 10 }}>
+          <Skeleton h={22} w="40%" />
+          <Skeleton h={32} w="25%" />
+          <Skeleton h={12} w="55%" />
+        </div>
+      </Card>
+    );
+  if (q.isError)
+    return (
+      <Card>
+        <h1 className="page-title" style={{ marginBottom: 8 }}>{ticker}</h1>
+        <ErrorNote error={q.error} retry={() => q.refetch()} />
+      </Card>
+    );
+  const o = q.data;
+  const site = safeUrl(o.website);
+  return (
+    <Card right={o.freshness.stale ? <Fresh f={o.freshness} /> : undefined}>
+      <div className="stock-head">
+        <Logo o={o} />
+        <div className="stack" style={{ gap: 2, minWidth: 0 }}>
+          <h1 className="page-title" style={{ margin: 0 }}>{o.name ?? o.ticker}</h1>
+          <span className="meta">{[o.ticker, o.exchange, o.industry].filter(Boolean).join(" · ")}</span>
+        </div>
+      </div>
+      <div className="stack" style={{ gap: 8, marginTop: 16 }}>
+        <div className="row-wrap" style={{ gap: 12 }}>
+          <span className="hero-num">{price(o.price)}</span>
+          <Return v={o.change_pct} strong />
+          <span className="meta">{money(o.change, true)} today</span>
+        </div>
+        <div className="row-wrap">
+          {o.allowed ? <Badge kind="good">Allowed in the game</Badge> : <Badge kind="neutral">Not allowed in the game</Badge>}
+          {o.market_cap && <span className="meta">Market cap {bigMoney(o.market_cap)}</span>}
+          {site && (
+            <Ext href={site} className="meta">{siteLabel(site)}</Ext>
+          )}
+        </div>
+        <span className="meta">
+          Open {price(o.open)} · High {price(o.high)} · Low {price(o.low)} · Prev close {price(o.previous_close)}
+          {o.quote_time ? ` · Quote ${when(o.quote_time)} ET` : ""}
+        </span>
+      </div>
+    </Card>
+  );
+}
+
+// ---------- stats ----------
+
+function Stat({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="kv">
+      <span className="micro">{label}</span>
+      <span className="strong">{children}</span>
+    </div>
+  );
+}
+
+function StatsCard({ ticker }: { ticker: string }) {
+  const q = useStats(ticker);
+  const o = useOverview(ticker);
+  if (q.isPending) return <Card label="Key stats"><Skeleton h={120} /></Card>;
+  if (q.isError) return <Card label="Key stats"><ErrorNote error={q.error} retry={() => q.refetch()} /></Card>;
+  const s = q.data;
+  return (
+    <Card label="Key stats" right={<Fresh f={s.freshness} />}>
+      <div className="stack" style={{ gap: 20 }}>
+        <div className="stack" style={{ gap: 8 }}>
+          <span className="micro">52-week range</span>
+          <RangeBar low={s.week52_low} high={s.week52_high} current={o.data?.price ?? null} />
+        </div>
+        <div className="kv-grid">
+          <Stat label="5 days"><Return v={s.return_5d} /></Stat>
+          <Stat label="13 weeks"><Return v={s.return_13w} /></Stat>
+          <Stat label="26 weeks"><Return v={s.return_26w} /></Stat>
+          <Stat label="52 weeks"><Return v={s.return_52w} /></Stat>
+          <Stat label="This year"><Return v={s.return_ytd} /></Stat>
+          <Stat label="Beta">{fixed(s.beta)}</Stat>
+          <Stat label="P/E">{fixed(s.pe_ttm)}</Stat>
+          <Stat label="Forward P/E">{fixed(s.forward_pe)}</Stat>
+          <Stat label="EPS (TTM)">{s.eps_ttm === null ? "—" : `$${fixed(s.eps_ttm)}`}</Stat>
+          <Stat label="Dividend yield">{plainPct(s.dividend_yield)}</Stat>
+          <Stat label="Net margin">{plainPct(s.net_margin)}</Stat>
+          <Stat label="Revenue growth"><Return v={s.revenue_growth} /></Stat>
+          <Stat label="Market cap">{bigMoney(s.market_cap)}</Stat>
+          <Stat label="Avg volume (10d)">{compact(s.avg_volume_10d)}</Stat>
+        </div>
+        <div className="stack" style={{ gap: 8 }}>
+          <span className="micro">Earnings per share, by quarter</span>
+          <EpsBars points={s.eps_quarterly} />
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+// ---------- analysts + earnings ----------
+
+function AnalystsCard({ ticker }: { ticker: string }) {
+  const q = useAnalysts(ticker);
+  const open = useCurrentWeek();
+  const running = useRunningWeek();
+  if (q.isPending) return <Card label="Analysts & earnings"><SkeletonRows n={4} /></Card>;
+  if (q.isError) return <Card label="Analysts & earnings"><ErrorNote error={q.error} retry={() => q.refetch()} /></Card>;
+  const a = q.data;
+  const next = a.next_earnings;
+  const runningWeek = running.data?.ended ? null : running.data?.week;
+  const flag = next
+    ? inWeek(next.date, runningWeek)
+      ? "During the running week"
+      : inWeek(next.date, open.data)
+        ? "In the week you're picking for"
+        : null
+    : null;
+  return (
+    <Card label="Analysts & earnings" right={<Fresh f={a.freshness} />}>
+      <div className="stack" style={{ gap: 20 }}>
+        <div className="stack" style={{ gap: 6 }}>
+          <span className="micro">Next earnings</span>
+          {next ? (
+            <>
+              <span className="strong">
+                {day(next.date)}
+                {earningsHour(next.hour) ? `, ${earningsHour(next.hour)}` : ""}
+              </span>
+              <div className="row-wrap">
+                {flag && <Badge kind="warn">{flag}</Badge>}
+                {next.eps_estimate && <span className="meta">EPS estimate ${fixed(next.eps_estimate)}</span>}
+              </div>
+            </>
+          ) : (
+            <span className="meta">No date announced in the next four months.</span>
+          )}
+        </div>
+        <div className="stack" style={{ gap: 8 }}>
+          <span className="micro">Analyst views</span>
+          {a.recommendations.length ? <RecBars months={a.recommendations} /> : <Empty>No analyst ratings.</Empty>}
+        </div>
+        <div className="stack" style={{ gap: 0 }}>
+          <span className="micro">Last reports</span>
+          {a.earnings.length === 0 ? (
+            <Empty>No past reports.</Empty>
+          ) : (
+            <div className="list">
+              {a.earnings.map((e) => (
+                <Row
+                  key={e.period}
+                  lead={<span className="monogram">{`Q${e.quarter || "?"}`}</span>}
+                  title={quarterLabel(e.year, e.quarter)}
+                  meta={`EPS $${fixed(e.actual)} vs $${fixed(e.estimate)} expected`}
+                  value={<Return v={e.surprise_pct} />}
+                  sub="surprise"
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+// ---------- news ----------
+
+function NewsCard({ ticker }: { ticker: string }) {
+  const q = useNews(ticker);
+  if (q.isPending) return <Card label="News this week"><SkeletonRows n={5} /></Card>;
+  if (q.isError) return <Card label="News this week"><ErrorNote error={q.error} retry={() => q.refetch()} /></Card>;
+  const items = q.data.items.filter((n) => safeUrl(n.url));
+  return (
+    <Card label="News this week" right={<Fresh f={q.data.freshness} />}>
+      {items.length === 0 ? (
+        <Empty>No news in the last 7 days.</Empty>
+      ) : (
+        <ShowMore items={items} n={6}>
+          {(n) => (
+            <Ext key={n.url} href={n.url} className="lrow news-row">
+              <div className="lrow-body">
+                <span className="lrow-title">{n.headline}</span>
+                <span className="meta">{[n.source, when(n.published_at)].filter(Boolean).join(" · ")}</span>
+              </div>
+            </Ext>
+          )}
+        </ShowMore>
+      )}
+    </Card>
+  );
+}
+
+// ---------- peers ----------
+
+function PeersCard({ ticker }: { ticker: string }) {
+  const q = usePeers(ticker);
+  if (q.isPending) return <Card label="Similar companies"><SkeletonRows n={4} /></Card>;
+  if (q.isError) return <Card label="Similar companies"><ErrorNote error={q.error} retry={() => q.refetch()} /></Card>;
+  return (
+    <Card label="Similar companies" right={<Fresh f={q.data.freshness} />}>
+      {q.data.peers.length === 0 ? (
+        <Empty>Finnhub lists no similar companies.</Empty>
+      ) : (
+        <ShowMore items={q.data.peers} n={6}>
+          {(p) => (
+            <Row
+              key={p.ticker}
+              href={`/research/${encodeURIComponent(p.ticker)}`}
+              lead={<Monogram ticker={p.ticker} />}
+              title={p.ticker}
+              meta={p.allowed ? (p.name ?? "Allowed in the game") : "Not allowed in the game"}
+            />
+          )}
+        </ShowMore>
+      )}
+    </Card>
+  );
+}
+
+// ---------- insiders + filings ----------
+
+function InsidersCard({ ticker }: { ticker: string }) {
+  const q = useInsiders(ticker);
+  if (q.isPending) return <Card label="Insider trades"><SkeletonRows n={4} /></Card>;
+  if (q.isError) return <Card label="Insider trades"><ErrorNote error={q.error} retry={() => q.refetch()} /></Card>;
+  return (
+    <Card label="Insider trades" right={<Fresh f={q.data.freshness} />}>
+      {q.data.trades.length === 0 ? (
+        <Empty>No insider trades reported lately.</Empty>
+      ) : (
+        <ShowMore items={q.data.trades} n={5}>
+          {(t) => (
+            <Row
+              key={`${t.name}-${t.transaction_date}-${t.shares}-${t.price}`}
+              lead={<span className={`monogram ${t.kind === "buy" ? "gain" : t.kind === "sell" ? "loss" : ""}`}>{t.code || "?"}</span>}
+              title={t.name}
+              meta={`${t.kind[0]!.toUpperCase()}${t.kind.slice(1)}${t.transaction_date ? ` · ${dateLong(t.transaction_date)}` : ""}`}
+              value={`${signedInt(t.shares)} sh`}
+              sub={t.price ? `at ${price(t.price)}` : undefined}
+            />
+          )}
+        </ShowMore>
+      )}
+    </Card>
+  );
+}
+
+function FilingsCard({ ticker }: { ticker: string }) {
+  const q = useFilings(ticker);
+  if (q.isPending) return <Card label="SEC filings"><SkeletonRows n={4} /></Card>;
+  if (q.isError) return <Card label="SEC filings"><ErrorNote error={q.error} retry={() => q.refetch()} /></Card>;
+  return (
+    <Card label="SEC filings" right={<Fresh f={q.data.freshness} />}>
+      {q.data.filings.length === 0 ? (
+        <Empty>No recent filings.</Empty>
+      ) : (
+        <ShowMore items={q.data.filings} n={5}>
+          {(f) => {
+            const url = safeUrl(f.url);
+            const body = (
+              <>
+                <span className="monogram">{f.form.slice(0, 4)}</span>
+                <div className="lrow-body">
+                  <span className="lrow-title">Form {f.form}</span>
+                  <span className="meta">{f.filed ? `Filed ${dateLong(f.filed)}` : "Filing date unknown"}</span>
+                </div>
+              </>
+            );
+            const key = `${f.form}-${f.filed}-${f.url}`;
+            return url ? <Ext key={key} href={url} className="lrow">{body}</Ext> : <div key={key} className="lrow">{body}</div>;
+          }}
+        </ShowMore>
+      )}
+    </Card>
+  );
+}

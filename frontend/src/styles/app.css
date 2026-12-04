@@ -145,7 +145,7 @@ input {
   bottom: 0;
   z-index: 10;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 4px;
   padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
   background: var(--surface);
@@ -775,4 +775,127 @@ a.lrow {
   .tabbar-rules {
     display: none;
   }
+}
+
+/* ---------- research (context/RESEARCH_PLAN.md) ---------- */
+
+.input.plain {
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.row-between {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.stock-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.logo {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-inner);
+  border: 1px solid var(--border);
+  object-fit: contain;
+  background: var(--surface);
+}
+
+.monogram.gain,
+.monogram.loss {
+  background: var(--divider);
+}
+
+.kv-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 12px;
+}
+
+@media (min-width: 768px) {
+  .kv-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.kv {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.range-track {
+  position: relative;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--divider);
+}
+
+.range-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: var(--radius-pill);
+  background: var(--accent-wash);
+}
+
+.range-mark {
+  position: absolute;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid var(--surface);
+  transform: translate(-50%, -50%);
+}
+
+.rec-row {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) 72px;
+  align-items: center;
+  gap: 10px;
+}
+
+.rec-bar {
+  display: flex;
+  height: 10px;
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+  background: var(--divider);
+}
+
+.rec-bar span {
+  display: block;
+  height: 100%;
+}
+
+.eps svg {
+  width: 100%;
+  height: 64px;
+  display: block;
+}
+
+.eps-labels {
+  display: grid;
+  gap: 2.5%;
+  margin-top: 4px;
+  text-align: center;
+}
+
+.eps-labels .meta {
+  font-size: 11px;
+}
+
+a.news-row:hover .lrow-title {
+  color: var(--accent);
+}
+
+.research-foot {
+  margin: 24px 0 0;
+  text-align: center;
 }
