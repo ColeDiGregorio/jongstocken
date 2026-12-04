@@ -12,7 +12,7 @@ import respx
 from fastapi.testclient import TestClient
 
 from app.api.deps import get_now
-from app.api.research import get_research
+from app.api.research import LiveTiming, get_live, get_live_timing, get_research
 from app.config import Settings, get_settings
 from app.db import repositories as repo
 from app.db.seed import seed_participants
@@ -20,6 +20,7 @@ from app.db.session import get_session
 from app.main import app
 from app.providers.finnhub import API_URL, FinnhubClient, WindowLimiter
 from app.services import research as svc
+from app.services.research_live import LiveTrade
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "finnhub"
 NOW = datetime(2026, 12, 4, 15, 0, tzinfo=UTC)  # 10:00 AM ET
@@ -343,3 +344,94 @@ def test_watchlist_works_without_a_key(client, clock):
     )
     assert client.put(f"{WATCH}/AAPL").status_code == 200
     assert [w["ticker"] for w in client.get(WATCH).json()] == ["AAPL"]
+
+
+# --- insider sentiment and financials (R7) ------------------------------------------------
+
+
+def test_insider_sentiment_json(client, api):
+    api.get(f"{API_URL}/stock/insider-sentiment").mock(
+        return_value=recorded("insider_sentiment_aapl.json")
+    )
+    body = client.get("/api/v1/research/stocks/AAPL/insider-sentiment").json()
+    assert body["ticker"] == "AAPL"
+    assert body["months"][-1] == {"month": "2026-11-01", "mspr": "-100", "change": -259594}
+
+
+def test_financials_json(client, api):
+    api.get(f"{API_URL}/stock/financials-reported").mock(
+        return_value=recorded("financials_annual_aapl.json")
+    )
+    body = client.get("/api/v1/research/stocks/AAPL/financials").json()
+    fy = body["years"][0]
+    assert (fy["year"], fy["form"], fy["end_date"]) == (2026, "10-K", "2026-09-26")
+    assert fy["eps_diluted"] == "8.98"
+    assert fy["free_cash_flow"] == "136056000000"
+
+
+# --- live prices (R7) ---------------------------------------------------------------------
+
+
+class FakeLive:
+    def __init__(self, trades=()):
+        self.trades = {t.ticker: t for t in trades}
+        self.joined: list[list[str]] = []
+        self.left: list[list[str]] = []
+
+    def join(self, tickers):
+        tickers = list(tickers)
+        self.joined.append(tickers)
+        return tickers
+
+    def leave(self, tickers):
+        self.left.append(list(tickers))
+
+    def latest(self, ticker):
+        return self.trades.get(ticker)
+
+
+@pytest.fixture
+def fake_live(client):
+    live = FakeLive(
+        [LiveTrade("AAPL", svc.Decimal("347.02"), datetime(2026, 12, 4, 15, 59, 35, tzinfo=UTC))]
+    )
+    app.dependency_overrides[get_live] = lambda: live
+    app.dependency_overrides[get_live_timing] = lambda: LiveTiming(
+        tick=0.01, heartbeat=0.05, max_seconds=0.2
+    )
+    return live
+
+
+def test_live_stream_sends_each_trade_once_then_ends(client, fake_live):
+    resp = client.get("/api/v1/research/live?tickers=AAPL,brk.b,AAPL")
+    assert resp.status_code == 200
+    assert resp.headers["content-type"].startswith("text/event-stream")
+    assert resp.headers["cache-control"] == "no-cache"
+    data = [json.loads(line[6:]) for line in resp.text.splitlines() if line.startswith("data: ")]
+    assert data == [[{"ticker": "AAPL", "price": "347.02", "at": "2026-12-04T10:59:35-05:00"}]]
+    assert ": ping" in resp.text  # heartbeats while nothing changes
+    assert fake_live.joined == [["AAPL", "BRK-B"]]
+    assert fake_live.left == [["AAPL", "BRK-B"]]  # always let go of the tickers
+
+
+def test_live_checks_tickers(client, fake_live):
+    resp = client.get("/api/v1/research/live?tickers=")
+    assert resp.status_code == 422 and resp.json()["code"] == "invalid_ticker"
+    resp = client.get("/api/v1/research/live?tickers=AAPL,$$$")
+    assert resp.status_code == 422 and resp.json()["code"] == "invalid_ticker"
+    many = ",".join(f"T{i}" for i in range(31))
+    resp = client.get(f"/api/v1/research/live?tickers={many}")
+    assert resp.status_code == 422 and resp.json()["code"] == "too_many_tickers"
+    assert fake_live.joined == []
+
+
+def test_live_without_a_key_503(client):
+    app.dependency_overrides[get_live] = lambda: None
+    resp = client.get("/api/v1/research/live?tickers=AAPL")
+    assert resp.status_code == 503 and resp.json()["code"] == "research_not_configured"
+
+
+def test_live_needs_a_known_player(client, fake_live):
+    resp = client.get("/api/v1/research/live?tickers=AAPL", headers=as_player("x@x.test"))
+    assert resp.status_code == 403
+    assert fake_live.joined == []

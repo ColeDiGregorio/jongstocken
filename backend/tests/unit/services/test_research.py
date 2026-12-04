@@ -303,6 +303,114 @@ def test_filings(api, research):
     assert f.filings[0].url.startswith("https://www.sec.gov/")
 
 
+def test_insider_sentiment_last_12_months_oldest_first(api, research):
+    route = api.get(f"{API_URL}/stock/insider-sentiment").mock(
+        return_value=recorded("insider_sentiment_aapl.json")
+    )
+    s = research.insider_sentiment("AAPL", TODAY)
+    assert route.calls.last.request.url.params["from"] == "2025-12-01"
+    assert route.calls.last.request.url.params["to"] == "2026-12-04"
+    months = [m.month for m in s.months]
+    assert months == sorted(months)
+    assert months[0] == date(2026, 2, 1)  # the fixture's 2025 months are older than a year
+    assert months[-1] == date(2026, 11, 1)
+    nov = s.months[-1]
+    assert nov.mspr == Decimal(-100) and nov.change == -259594
+
+
+def test_insider_sentiment_skips_bad_rows(api, research):
+    api.get(f"{API_URL}/stock/insider-sentiment").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "data": [
+                    {"year": 2026, "month": 13, "change": 1, "mspr": 5},
+                    {"year": 2026, "month": 6, "change": 1, "mspr": None},
+                    {"year": 2026, "month": 7, "change": None, "mspr": 12.5},
+                    "junk",
+                ]
+            },
+        )
+    )
+    s = research.insider_sentiment("AAPL", TODAY)
+    assert [(m.month, m.mspr, m.change) for m in s.months] == [
+        (date(2026, 7, 1), Decimal("12.5"), 0)
+    ]
+
+
+def test_financials_annual(api, research):
+    route = api.get(f"{API_URL}/stock/financials-reported").mock(
+        return_value=recorded("financials_annual_aapl.json")
+    )
+    f = research.financials("AAPL")
+    assert route.calls.last.request.url.params["freq"] == "annual"
+    assert [y.year for y in f.years] == [2026, 2025, 2024, 2023]
+    fy = f.years[0]
+    assert fy.form == "10-K" and fy.end_date == date(2026, 9, 26) and fy.filed == date(2026, 11, 3)
+    assert fy.revenue == Decimal("478834000000")  # "Net sales" (RevenueFromContract...)
+    assert fy.net_income == Decimal("132175000000")
+    assert fy.eps_diluted == Decimal("8.98")
+    assert fy.capex == Decimal("9041000000")
+    assert fy.free_cash_flow == Decimal("145097000000") - Decimal("9041000000")
+    research.financials("AAPL")
+    assert route.call_count == 1  # cached (as the picked-out lines, not the whole reports)
+
+
+@pytest.mark.parametrize(
+    ("path", "call"),
+    [
+        ("/stock/financials-reported", lambda r: r.financials("BRK-B")),
+        ("/stock/insider-sentiment", lambda r: r.insider_sentiment("BRK-B", TODAY)),
+        ("/stock/insider-transactions", lambda r: r.insiders("BRK-B")),
+        ("/stock/filings", lambda r: r.filings("BRK-B")),
+    ],
+)
+def test_sec_endpoints_use_the_dash_form(api, research, path, call):
+    route = api.get(f"{API_URL}{path}").mock(return_value=httpx.Response(200, json={"data": []}))
+    call(research)
+    assert route.calls.last.request.url.params["symbol"] == "BRK-B"  # BRK.B answers empty
+
+
+def _report(year, form="10-K", unit="usd", **lines):
+    return {
+        "year": year,
+        "form": form,
+        "endDate": f"{year}-12-31 00:00:00",
+        "filedDate": f"{year + 1}-02-01 00:00:00",
+        "report": {
+            "ic": [{"concept": c, "unit": unit, "value": v} for c, v in lines.items()],
+            "cf": [],
+            "bs": [],
+        },
+    }
+
+
+def test_financials_concept_order_units_and_forms(api, research):
+    body = {
+        "data": [
+            _report(2026, form="10-K/A", us_gaap_Revenues=1),  # amendment: skipped
+            _report(
+                2026,
+                **{
+                    "us-gaap_SalesRevenueNet": 5,
+                    "us-gaap_Revenues": 7,  # earlier in the list of names: wins
+                    "us-gaap_PaymentsToAcquireProductiveAssets": -2,  # sign varies: positive
+                    "us-gaap_NetCashProvidedByUsedInOperatingActivities": 10,
+                },
+            ),
+            _report(2025, unit="twd", **{"ifrs-full_Revenue": 100}),  # not dollars: skipped
+            _report(2024, **{"ifrs-full_Revenue": 3}),
+        ]
+    }
+    api.get(f"{API_URL}/stock/financials-reported").mock(
+        return_value=httpx.Response(200, json=body)
+    )
+    f = research.financials("TSM")
+    assert [(y.year, y.revenue) for y in f.years] == [(2026, 7), (2024, 3)]
+    assert f.years[0].capex == 2 and f.years[0].free_cash_flow == 8
+    assert f.years[1].free_cash_flow is None and f.years[1].net_income is None
+
+
 def test_market(api, research):
     api.get(f"{API_URL}/stock/market-status").mock(return_value=recorded("market_status.json"))
     api.get(f"{API_URL}/news").mock(return_value=recorded("market_news.json"))

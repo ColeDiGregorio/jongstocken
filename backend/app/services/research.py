@@ -49,6 +49,8 @@ TTL = {
     "news": 15 * MINUTE,
     "peers": 24 * HOUR,
     "insiders": 6 * HOUR,
+    "insider_sentiment": 24 * HOUR,
+    "financials": 24 * HOUR,
     "filings": 6 * HOUR,
     "market_status": MINUTE,
     "market_news": 10 * MINUTE,
@@ -66,6 +68,46 @@ MAX_CALENDAR_DAYS = 21
 CALENDAR_WEEKS = 3  # This week, Next week, Week after
 WATCHLIST_MAX = 25  # per player; each row costs a quote call when the list is shown
 MAX_NEWS_DAYS = 30
+
+SENTIMENT_MONTHS = 12
+FINANCIAL_YEARS = 4
+ANNUAL_FORMS = {"10-K", "20-F", "40-F"}  # amendments (10-K/A) are often partial: skipped
+
+# XBRL concepts per line, best first, without the taxonomy prefix (us-gaap_, ifrs-full_).
+# Companies name the same line differently; the first one a report has is used.
+CONCEPTS = {
+    "revenue": (
+        "Revenues",
+        "RevenueFromContractWithCustomerExcludingAssessedTax",
+        "RevenueFromContractWithCustomerIncludingAssessedTax",
+        "RevenuesNetOfInterestExpense",
+        "SalesRevenueNet",
+        "Revenue",
+    ),
+    "gross_profit": ("GrossProfit",),
+    "operating_income": ("OperatingIncomeLoss", "ProfitLossFromOperatingActivities"),
+    "net_income": (
+        "NetIncomeLoss",
+        "ProfitLossAttributableToOwnersOfParent",
+        "NetIncomeLossAvailableToCommonStockholdersBasic",
+        "ProfitLoss",
+    ),
+    "eps_diluted": (
+        "EarningsPerShareDiluted",
+        "EarningsPerShareBasicAndDiluted",
+        "DilutedEarningsLossPerShare",
+    ),
+    "operating_cash_flow": (
+        "NetCashProvidedByUsedInOperatingActivities",
+        "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations",
+        "CashFlowsFromUsedInOperatingActivities",
+    ),
+    "capex": (
+        "PaymentsToAcquirePropertyPlantAndEquipment",
+        "PaymentsToAcquireProductiveAssets",
+        "PurchaseOfPropertyPlantAndEquipmentClassifiedAsInvestingActivities",
+    ),
+}
 
 INSIDER_CODES = {
     "P": "buy",
@@ -292,6 +334,45 @@ class Insiders:
 
 
 @dataclass(frozen=True)
+class SentimentMonth:
+    month: date  # the first of the month
+    mspr: Decimal  # monthly share purchase ratio: -100 (only selling) to 100 (only buying)
+    change: int  # net shares insiders bought (+) or sold (-) that month
+
+
+@dataclass(frozen=True)
+class InsiderSentiment:
+    ticker: str
+    months: list[SentimentMonth]  # oldest first, months with trades in the last 12
+    freshness: Freshness
+
+
+@dataclass(frozen=True)
+class FiscalYear:
+    """One annual report as filed, in US dollars. Lines the report doesn't have are null."""
+
+    year: int  # the fiscal year, as Finnhub labels it
+    end_date: date  # when the fiscal year ended
+    filed: date | None
+    form: str  # 10-K, 20-F or 40-F
+    revenue: Decimal | None
+    gross_profit: Decimal | None
+    operating_income: Decimal | None
+    net_income: Decimal | None
+    eps_diluted: Decimal | None  # dollars per share
+    operating_cash_flow: Decimal | None
+    capex: Decimal | None  # spent on property and equipment, as a positive number
+    free_cash_flow: Decimal | None  # operating cash flow minus capex
+
+
+@dataclass(frozen=True)
+class Financials:
+    ticker: str
+    years: list[FiscalYear]  # newest first, up to 4
+    freshness: Freshness
+
+
+@dataclass(frozen=True)
 class Filing:
     form: str
     filed: date | None
@@ -491,6 +572,52 @@ def _check_range(first: date, last: date, max_days: int) -> None:
 _HOUR_ORDER = {"bmo": 0, "dmh": 1, "amc": 2}
 
 
+def _line(report: dict, names: tuple[str, ...], per_share: bool = False) -> Decimal | None:
+    """The first of `names` found in the income statement or cash flow, in US dollars."""
+    unit = "usd/share" if per_share else "usd"
+    found: dict[str, Decimal] = {}
+    for section in ("ic", "cf"):
+        for item in _list(report.get(section)):
+            concept = str(item.get("concept") or "").split("_", 1)[-1]
+            value = _num(item.get("value"))
+            if (
+                concept in names
+                and concept not in found
+                and value is not None
+                and str(item.get("unit") or "").lower() == unit
+            ):
+                found[concept] = value
+    return next((found[n] for n in names if n in found), None)
+
+
+def _fiscal_years(body: Any) -> list[FiscalYear]:
+    """The newest FINANCIAL_YEARS annual reports, picked down to the lines we show (so the
+    cache keeps a few numbers, not hundreds of line items per report)."""
+    years: dict[int, FiscalYear] = {}
+    for row in _list(_dict(body).get("data")):
+        form = _text(row.get("form")) or ""
+        year, end = _int(row.get("year")), _date(row.get("endDate"))
+        if form not in ANNUAL_FORMS or year is None or end is None or year in years:
+            continue
+        report = _dict(row.get("report"))
+        lines = {k: _line(report, names, k == "eps_diluted") for k, names in CONCEPTS.items()}
+        capex = lines.pop("capex")
+        capex = abs(capex) if capex is not None else None
+        ocf = lines["operating_cash_flow"]
+        if all(v is None for v in lines.values()):
+            continue  # not in US dollars, or nothing we know how to read
+        years[year] = FiscalYear(
+            year=year,
+            end_date=end,
+            filed=_date(row.get("filedDate")),
+            form=form,
+            capex=capex,
+            free_cash_flow=ocf - capex if ocf is not None and capex is not None else None,
+            **lines,
+        )
+    return sorted(years.values(), key=lambda y: y.end_date, reverse=True)[:FINANCIAL_YEARS]
+
+
 # --- the service --------------------------------------------------------------------------
 
 
@@ -682,6 +809,33 @@ class Research:
             )
         trades.sort(key=lambda t: t.transaction_date or date.min, reverse=True)
         return Insiders(ticker=ticker, trades=trades[:20], freshness=_freshness(cached))
+
+    def insider_sentiment(self, raw: str, today: date) -> InsiderSentiment:
+        ticker = _ticker(raw)
+        first = date(today.year - 1, today.month, 1)  # 12 full months back, plus this one
+        cached = self._fetch(
+            "insider_sentiment",
+            ticker,
+            first,
+            call=lambda c: c.insider_sentiment(ticker, first, today),
+        )
+        by_month: dict[date, SentimentMonth] = {}
+        for r in _list(_dict(cached.value).get("data")):
+            year, month, mspr = _int(r.get("year")), _int(r.get("month")), _num(r.get("mspr"))
+            if year is None or month is None or not 1 <= month <= 12 or mspr is None:
+                continue
+            m = date(year, month, 1)
+            if m >= first:
+                by_month[m] = SentimentMonth(month=m, mspr=mspr, change=_int(r.get("change")) or 0)
+        months = sorted(by_month.values(), key=lambda m: m.month)[-SENTIMENT_MONTHS:]
+        return InsiderSentiment(ticker=ticker, months=months, freshness=_freshness(cached))
+
+    def financials(self, raw: str) -> Financials:
+        ticker = _ticker(raw)
+        cached = self._fetch(
+            "financials", ticker, call=lambda c: _fiscal_years(c.financials_reported(ticker))
+        )
+        return Financials(ticker=ticker, years=cached.value, freshness=_freshness(cached))
 
     def filings(self, raw: str) -> Filings:
         ticker = _ticker(raw)

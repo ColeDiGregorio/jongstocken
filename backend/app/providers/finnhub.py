@@ -66,6 +66,12 @@ def finnhub_symbol(ticker: str) -> str:
     return ticker.strip().upper().replace("-", ".")
 
 
+def sec_symbol(ticker: str) -> str:
+    """Finnhub's SEC-based endpoints (filings, insiders, reported financials) want the dash
+    form, BRK-B: with BRK.B they answer empty (checked 2026-12-04)."""
+    return ticker.strip().upper()
+
+
 class FinnhubClient:
     def __init__(
         self,
@@ -126,10 +132,23 @@ class FinnhubClient:
         return self.get("/stock/peers", {"symbol": finnhub_symbol(ticker)})
 
     def insider_transactions(self, ticker: str) -> dict:
-        return self.get("/stock/insider-transactions", {"symbol": finnhub_symbol(ticker)})
+        return self.get("/stock/insider-transactions", {"symbol": sec_symbol(ticker)})
+
+    def insider_sentiment(self, ticker: str, first: date, last: date) -> dict:
+        return self.get(
+            "/stock/insider-sentiment",
+            {"symbol": sec_symbol(ticker), "from": first.isoformat(), "to": last.isoformat()},
+        )
+
+    def financials_reported(self, ticker: str) -> dict:
+        """Annual reports as filed (10-K, 20-F). Quarterly 10-Q figures are year to date, so
+        Research doesn't use them."""
+        return self.get(
+            "/stock/financials-reported", {"symbol": sec_symbol(ticker), "freq": "annual"}
+        )
 
     def filings(self, ticker: str) -> list:
-        return self.get("/stock/filings", {"symbol": finnhub_symbol(ticker)})
+        return self.get("/stock/filings", {"symbol": sec_symbol(ticker)})
 
     def market_status(self) -> dict:
         return self.get("/stock/market-status", {"exchange": "US"})

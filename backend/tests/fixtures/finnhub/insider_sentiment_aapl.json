@@ -1,0 +1,113 @@
+{
+  "status_code": 200,
+  "json": {
+    "data": [
+      {
+        "symbol": "AAPL",
+        "year": 2025,
+        "month": 2,
+        "change": 7127,
+        "mspr": 22.709747
+      },
+      {
+        "symbol": "AAPL",
+        "year": 2025,
+        "month": 4,
+        "change": -422128,
+        "mspr": -31.173235
+      },
+      {
+        "symbol": "AAPL",
+        "year": 2025,
+        "month": 5,
+        "change": -4486,
+        "mspr": -100
+      },
+      {
+        "symbol": "AAPL",
+        "year": 2025,
+        "month": 8,
+        "change": -125256,
+        "mspr": -100
+      },
+      {
+        "symbol": "AAPL",
+        "year": 2025,
+        "month": 9,
+        "change": 587183,
+        "mspr": 100
+      },
+      {
+        "symbol": "AAPL",
+        "year": 2025,
+        "month": 10,
+        "change": -527282,
+        "mspr": -31.315598
+      },
+      {
+        "symbol": "AAPL",
+        "year": 2025,
+        "month": 11,
+        "change": -7502,
+        "mspr": -100
+      },
+      {
+        "symbol": "AAPL",
+        "year": 2026,
+        "month": 2,
+        "change": 6732,
+        "mspr": 25.651577
+      },
+      {
+        "symbol": "AAPL",
+        "year": 2026,
+        "month": 3,
+        "change": -32528,
+        "mspr": -21.267916
+      },
+      {
+        "symbol": "AAPL",
+        "year": 2026,
+        "month": 4,
+        "change": -236429,
+        "mspr": -30.228514
+      },
+      {
+        "symbol": "AAPL",
+        "year": 2026,
+        "month": 5,
+        "change": -371274,
+        "mspr": -100
+      },
+      {
+        "symbol": "AAPL",
+        "year": 2026,
+        "month": 8,
+        "change": -2878,
+        "mspr": -100
+      },
+      {
+        "symbol": "AAPL",
+        "year": 2026,
+        "month": 9,
+        "change": 656705,
+        "mspr": 85.55358
+      },
+      {
+        "symbol": "AAPL",
+        "year": 2026,
+        "month": 10,
+        "change": -454154,
+        "mspr": -22.68207
+      },
+      {
+        "symbol": "AAPL",
+        "year": 2026,
+        "month": 11,
+        "change": -259594,
+        "mspr": -100
+      }
+    ],
+    "symbol": "AAPL"
+  }
+}

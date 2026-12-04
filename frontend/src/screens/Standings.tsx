@@ -5,6 +5,7 @@ import { hasResults, useMe, useStandings, useWeekly, useWeeks } from "../api/hoo
 import type { Standing, StandingsTable, WeekSummary } from "../api/types";
 import { Avatar, Badge, Card, Empty, ErrorNote, Return, Row, SkeletonRows, Tabs } from "../components/ui";
 import { day, money, monthName, pct, range } from "../lib/format";
+import { stockHref } from "../lib/research";
 
 type Period = "weekly" | "monthly" | "overall";
 type Metric = "sum" | "wins" | "value";
@@ -136,6 +137,7 @@ function WeeklyView({ weeks }: { weeks: WeekSummary[] }) {
             {q.data.results.map((r, i) => (
               <Row
                 key={r.participant.id}
+                href={r.missed || !r.ticker ? undefined : stockHref(r.ticker)}
                 lead={<><span className="rank">{i + 1}</span><Avatar p={r.participant} /></>}
                 title={<>{r.participant.display_name}{r.is_winner && <Badge kind="good">Winner</Badge>}{r.missed && <Badge kind="warn">Missing</Badge>}</>}
                 meta={[

@@ -7,6 +7,7 @@ import type { Participant, Portfolio, Position, Rollover, WeekSummary } from "..
 import { useWeeks } from "../api/hooks";
 import { Avatar, Badge, Card, Empty, ErrorNote, Modal, Monogram, Return, Row, Skeleton, SkeletonRows, Tabs, useToast } from "../components/ui";
 import { day, errorMessage, money, price, range } from "../lib/format";
+import { stockHref } from "../lib/research";
 
 type Who = string; // participant id as a string, or "shared"
 
@@ -72,6 +73,7 @@ function PortfolioView({ who, me, people }: { who: number | "shared"; me: Partic
             {p.not_yet_priced.map((n) => (
               <Row
                 key={`p-${n.week_id}-${n.participant.id}`}
+                href={stockHref(n.ticker)}
                 lead={<Monogram ticker={n.ticker} />}
                 title={<>{n.ticker}<Badge kind="warn">Awaiting prices</Badge></>}
                 meta={`${shared ? `${n.participant.display_name} · ` : ""}Bought at the open ${day(n.bought_on)} · priced after the close`}
@@ -134,6 +136,7 @@ function Holding({ pos, week, shared, mine }: { pos: Position; week: WeekSummary
   return (
     <>
       <Row
+        href={pos.status === "cash" ? undefined : stockHref(pos.holding.ticker)}
         lead={<Monogram ticker={pos.holding.ticker} />}
         title={<>{pos.holding.ticker}{badge}{pos.status === "cash" && mine && !shared && <button className="btn small" onClick={() => setRolling(true)}>Roll over</button>}</>}
         meta={meta}
