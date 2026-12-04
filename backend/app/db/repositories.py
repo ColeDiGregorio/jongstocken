@@ -123,6 +123,13 @@ def get_pick(session: Session, week_id: int, participant_id: int) -> Pick | None
     )
 
 
+def get_pick_for_security(session: Session, week_id: int, security_id: int) -> Pick | None:
+    """Who, if anyone, holds this stock in this week."""
+    return session.scalar(
+        select(Pick).where(Pick.week_id == week_id, Pick.security_id == security_id)
+    )
+
+
 def list_picks(session: Session, week_id: int) -> Sequence[Pick]:
     return session.scalars(
         select(Pick).where(Pick.week_id == week_id).order_by(Pick.participant_id)
