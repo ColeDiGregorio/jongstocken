@@ -12,12 +12,20 @@ Updated at the end of every phase. A phase is **done** only after its "Done when
 | 1 | Skeleton | Done (merged in PR #1, confirmed by Cole 2026-12-03) |
 | 2 | Trading calendar + weeks | Done (confirmed by Cole 2026-12-03) |
 | 3 | Database | Done (confirmed by Cole 2026-12-03; PR #3). Aditya's email still a placeholder |
-| 4 | Price provider | Built on branch phase-4-prices; done-when tests pass (2026-12-03). Waiting on Cole's decisions about the ticker filter (see CHANGELOG) |
+| 4 | Price provider | Built on branch phase-4-prices (PR #4); done-when tests pass; Cole's ticker decisions applied (2026-12-03). Awaiting Cole's confirmation |
 | 5 | Pick submission | Not started |
 | 6 | Scoring | Not started |
 | 7 | Jobs | Not started |
 | 8 | Standings + portfolios endpoints | Not started |
 | 9 | Deploy | Not started |
+
+## Handoff (where the build stands)
+
+Updated 2026-12-03. Open PRs are stacked; Cole merges in order: #2 (phase 2) → #3 (phase 3) → #4 (phase 4). After each merge, rebase the next branch onto main and retarget its PR to main.
+
+- Workflow with Cole: one branch per phase; commit locally; push and open the PR only when Cole says "push"; Cole merges; start the next phase only after he confirms.
+- Next: phase 5 (pick submission), once Cole confirms phase 4.
+- Local dev: Docker via OrbStack; `.env` exists (random DB password, Cole's Tiingo key, Cole's and Jon's emails; Aditya's email still a placeholder). Integration tests use the `jongstocken_test` database (README).
 
 ## Decisions made during the build
 
@@ -26,6 +34,9 @@ Decisions Cole made on problems the plan didn't foresee. Newest first; each also
 | Date | Phase | Decision |
 | --- | --- | --- |
 | 2026-12-03 | 3 | Players' Access emails live in `.env` (`PLAYER_EMAIL_COLE/_JON/_ADITYA`) and are synced into participants on api start; no real emails in Git. |
+| 2026-12-03 | 4 | Tiingo's "AMEX" counts as NYSE MKT (same exchange, NYSE American). BATS and NYSE ARCA stay excluded (their "stocks" are mostly mislabeled leveraged funds). |
+| 2026-12-03 | 4 | Only common stock: preferreds (-P), warrants (-WS, -W, NASDAQ 5th letter W), units (-U, -UN, NASDAQ U), rights (-R, -RT, NASDAQ R) and exchange test tickers are rejected by symbol pattern, even though Tiingo labels them "Stock". Class shares (BRK-B) are allowed. |
+| 2026-12-03 | 4 | Tiingo's stale bar after a stock stops trading (volume 0, repeats last close) is stored as returned. Phase 7 reconcile treats a volume-0 bar repeating the previous close as "did not trade" when flagging tickers to mark delisted. |
 | 2026-12-03 | 3 | No `submitted_by` tracking: players submit their own picks, so "records who submitted it" in the API table needs no extra column. |
 
 ## How Claude Code uses this plan

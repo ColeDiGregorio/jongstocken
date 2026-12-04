@@ -2,6 +2,14 @@
 
 Every change gets an entry: date, phase or branch, what changed, and the parts it touched. Newest first.
 
+## 2026-12-03 — Phase 4 decisions applied (branch phase-4-prices)
+
+- Cole chose all three recommendations: AMEX = NYSE MKT; reject non-common stock by symbol pattern (`domain/tickers.py: is_common_stock_symbol`, new reason `not_common_stock`); keep Tiingo's stale post-delisting bar and handle it in phase 7 reconcile.
+- Effect on the real list (2026-12-03): 6,262 allowed tickers (was 7,345 under the original rule).
+- Added a handoff section to context/PLAN.md for starting a new chat.
+
+**Parts touched:** backend/app/domain/tickers.py (core), backend/app/services/tickers.py, backend/tests/unit/domain/test_tickers.py, context/PLAN.md, context/CHANGELOG.md.
+
 ## 2026-12-03 — Phase 4: price provider (branch phase-4-prices)
 
 **What:** Price-source interface, Tiingo client, fake provider, ticker rules, price caching, rate limiter.
@@ -19,7 +27,7 @@ Every change gets an entry: date, phase or branch, what changed, and the parts i
 - Official free limits: 50 requests/hour, 1,000/day, 1 GB/month bandwidth ([Tiingo docs](https://api.tiingo.com/documentation)). No official monthly unique-ticker cap found; the 500/month figure only appears in older third-party posts.
 - Supported-tickers list: 109,483 rows. See the open questions below.
 
-**Open questions for Cole (found in the real data):**
+**Questions found in the real data (decided by Cole, see the entry above):**
 1. Tiingo labels preferred shares, warrants, units, rights and exchange test tickers as assetType "Stock". Under the plan's rule, 7,345 listings are allowed, of which about 1,260 are not common stock.
 2. Tiingo mostly calls NYSE MKT "AMEX" (242 current stocks, vs 50 labelled "NYSE MKT"). Same exchange (NYSE American).
 3. Tiingo adds one stale bar after a stock stops trading (TWTR: 2022-10-28, volume 0, open = close = last close). Prices are stored as returned for now; `DailyBar.volume` exposes it.

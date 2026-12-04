@@ -27,6 +27,7 @@ def allowed_listings(listings: Iterable[ListedTicker], as_of: date) -> list[List
     best: dict[str, ListedTicker] = {}
     for lst in listings:
         reason = rejection_reason(
+            ticker=lst.ticker,
             asset_type=lst.asset_type,
             price_currency=lst.price_currency,
             exchange=lst.exchange,

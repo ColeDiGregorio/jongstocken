@@ -31,6 +31,7 @@ def test_normalize_rejects_garbage(raw):
 
 def _reason(**overrides):
     listing = {
+        "ticker": "AAPL",
         "asset_type": "Stock",
         "price_currency": "USD",
         "exchange": "NASDAQ",
@@ -47,6 +48,9 @@ def _reason(**overrides):
         pytest.param({}, None, id="NASDAQ stock"),
         pytest.param({"exchange": "NYSE"}, None, id="NYSE stock"),
         pytest.param({"exchange": "NYSE MKT"}, None, id="NYSE MKT stock"),
+        pytest.param({"exchange": "AMEX"}, None, id="AMEX is NYSE MKT"),
+        pytest.param({"exchange": "BATS"}, "exchange_not_allowed", id="BATS rejected"),
+        pytest.param({"exchange": "NYSE ARCA"}, "exchange_not_allowed", id="ARCA rejected"),
         pytest.param({"asset_type": "ETF"}, "not_a_stock", id="ETF rejected"),
         pytest.param({"asset_type": "Mutual Fund"}, "not_a_stock", id="mutual fund rejected"),
         pytest.param({"exchange": "PINK"}, "exchange_not_allowed", id="OTC pink rejected"),
@@ -61,3 +65,30 @@ def _reason(**overrides):
 )
 def test_rejection_reason(overrides, reason):
     assert _reason(**overrides) == reason
+
+
+@pytest.mark.parametrize(
+    ("ticker", "exchange", "reason"),
+    [
+        ("BRK-B", "NYSE", None),
+        ("BF-A", "NYSE", None),
+        ("MKC-V", "NYSE", None),
+        ("GOOGL", "NASDAQ", None),
+        ("ACONW", "NYSE", None),  # 5-letter rule is NASDAQ-only
+        ("BAC-P-B", "NYSE", "not_common_stock"),
+        ("AXIA-P", "NYSE", "not_common_stock"),
+        ("AAC-WS", "NYSE", "not_common_stock"),
+        ("ABC-W", "NYSE", "not_common_stock"),
+        ("AAC-U", "NYSE", "not_common_stock"),
+        ("DGAC-UN", "NYSE", "not_common_stock"),
+        ("AIIA-R", "NYSE", "not_common_stock"),
+        ("XYZ-RT", "AMEX", "not_common_stock"),
+        ("ATEST-A", "NYSE", "not_common_stock"),
+        ("NTEST", "NASDAQ", "not_common_stock"),
+        ("ACONW", "NASDAQ", "not_common_stock"),
+        ("AACIU", "NASDAQ", "not_common_stock"),
+        ("ABCDR", "NASDAQ", "not_common_stock"),
+    ],
+)
+def test_non_common_symbols_rejected(ticker, exchange, reason):
+    assert _reason(ticker=ticker, exchange=exchange) == reason
