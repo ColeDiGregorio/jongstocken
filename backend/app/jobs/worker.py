@@ -23,8 +23,10 @@ import logging
 from apscheduler.schedulers.blocking import BlockingScheduler
 from apscheduler.triggers.cron import CronTrigger
 
+from app.config import get_settings
 from app.domain.calendar import EASTERN
 from app.jobs.runner import run_job
+from app.startup_check import check
 
 log = logging.getLogger("worker")
 
@@ -69,6 +71,8 @@ def main() -> None:
         level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
     )
     logging.getLogger("apscheduler").setLevel(logging.WARNING)
+    if not check(get_settings()):
+        raise SystemExit(1)
     for name in CATCH_UP:
         _safe(name)
     scheduler = build_scheduler()

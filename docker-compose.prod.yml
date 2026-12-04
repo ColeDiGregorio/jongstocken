@@ -1,0 +1,25 @@
+# Production overrides for the L480 (context/DEPLOY.md). The server's .env sets
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml
+# so a plain `docker compose up -d --build` there uses both files.
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  db:
+    # No host port: only the api and worker (same Compose network) reach the database.
+    # The server's own Postgres already uses 127.0.0.1:5432.
+    ports: !reset []
+    logging: *logging
+
+  api:
+    # cloudflared (a host service) reaches the api here; never bind it beyond 127.0.0.1.
+    ports: !override
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    logging: *logging
+
+  worker:
+    logging: *logging

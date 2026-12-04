@@ -69,7 +69,7 @@ Schema details worth knowing (`backend/app/db/models.py`, migration `0002`):
 ## API and picks (phase 5)
 
 - Routers in `api/` (`participants`, `weeks`, `picks`, `tickers`) are mounted under `/api/v1`; every one needs a known player. `/health` needs none.
-- **Identity** (`api/deps.py: current_player`): the `Cf-Access-Authenticated-User-Email` header, matched case-insensitively to an *active* participant. In dev, a request without the header acts as `DEV_USER_EMAIL` (the header still wins, so `curl -H` can act as another player); in prod it gets 401 `not_signed_in`. Unknown or inactive email: 403 `unknown_player`.
+- **Identity** (`api/deps.py: current_player`): an email matched case-insensitively to an *active* participant. With `CF_ACCESS_TEAM_DOMAIN` + `CF_ACCESS_AUD` set (always in prod, phase 9), the email comes from Access's signed JWT (`Cf-Access-Jwt-Assertion`, checked by `api/access.py`: RS256, the team's published keys, issuer, AUD tag, expiry); the plain email header is then ignored; missing token 401 `not_signed_in`, bad token 401 `invalid_access_token`. Without them (local dev), the `Cf-Access-Authenticated-User-Email` header, and a request without it acts as `DEV_USER_EMAIL`. Unknown or inactive email: 403 `unknown_player`.
 - **Errors** (`api/errors.py`): services raise `services/errors.py` kinds (not found 404, not allowed 403, conflict 409, invalid input 422), each with a code and message; the api turns them, validation errors and unknown routes into `{"code", "message"}`.
 - **Clock:** routes get "now" from the `get_now` dependency; services take `now` as an argument. Tests override it or use time-machine.
 - **Pick window** (`services/weeks.py: check_accepting_picks`): a week takes picks while it is `week_open_for_picks(now)` and its status is `open`. At or after `lock_at` (or once the lock job set another status): 409 `pick_locked`. Before the previous week's lock: 409 `week_not_open`.
@@ -115,3 +115,9 @@ Schema details worth knowing (`backend/app/db/models.py`, migration `0002`):
 - **Price provider:** implement the provider interface in `providers/`; select it with `PRICE_PROVIDER`.
 - **Tie rule** and **missed-pick penalty:** one small function each in `domain/`, each with its own tests.
 - **New feature:** new router in `api/`, new service in `services/`, new tests.
+
+## Deployment (phase 9)
+
+- Runbook: [DEPLOY.md](DEPLOY.md). The L480 runs the same `docker-compose.yml` plus `docker-compose.prod.yml` (no db port, api on 127.0.0.1 only, log rotation), chosen by `COMPOSE_FILE` in the server's `.env`.
+- `app/startup_check.py` runs first in the api container and when the worker starts: in prod it refuses to start without the Access settings, `PRICE_PROVIDER=tiingo` and a Tiingo key, and warns about placeholder player emails.
+- Backups: `deploy/backup.sh` (pg_dump custom format, keeps 14 days, optional rclone copy) on a systemd timer (`deploy/systemd/`). `deploy/check_access.sh HOST` checks from outside that every path asks for an Access login.

@@ -16,16 +16,16 @@ Updated at the end of every phase. A phase is **done** only after its "Done when
 | 5 | Pick submission | Done (confirmed by Cole 2026-12-03; on main via PR #6) |
 | 6 | Scoring | Done (confirmed by Cole 2026-12-03; PR #7) |
 | 7 | Jobs | Done (confirmed by Cole 2026-12-03; PR #8) |
-| 8 | Standings + portfolios endpoints | Built on branch phase-8-standings (off main; not pushed); done-when tests pass. Awaiting Cole's confirmation |
-| 9 | Deploy | Not started |
+| 8 | Standings + portfolios endpoints | Done (confirmed by Cole 2026-12-03; PR #9) |
+| 9 | Deploy | Repo side built on branch phase-9-deploy (Access JWT check, prod compose, backups, runbook context/DEPLOY.md). Server steps (domain, Access, tunnel) are Cole's; done when friends sign in from their phones and a stranger is blocked |
 
 ## Handoff (where the build stands)
 
-Updated 2026-12-03. Phases 0–7 are on main (PRs #1, #2, #6, #7, #8); phase 8 is on branch phase-8-standings, committed locally, not pushed. One phase branch off main, one PR into main.
+Updated 2026-12-03. Phases 0–8 are on main (PRs #1, #2, #6, #7, #8, #9); phase 9 is on branch phase-9-deploy. One phase branch off main, one PR into main.
 
 - Workflow with Cole: one branch per phase; commit locally; push and open the PR only when Cole says "push"; Cole merges; start the next phase only after he confirms.
-- Next: phase 9 (deploy to the L480 behind Cloudflare Tunnel + Access), once Cole confirms phase 8. The backend API is complete: standings (`services/standings.py`), portfolios (`services/portfolios.py`), rollovers (`services/rollovers.py`), all valued through `services/valuation.py`.
-- Phase 8 notes: values are measured at one close for everything in a response (`valued_as_of`): the latest trading day whose prices are all stored, so between the close and the evening fetch it is the day before. Rollovers are saved with `start_price` NULL and fetch_prices fills it in.
+- Now: phase 9. The repo side is built; the server side follows context/DEPLOY.md (buy jongstocken.com on Cloudflare Registrar, Access app + policy, clone to `~/docker/jongstocken` on `ssh homelab`, prod `.env`, tunnel ingress + DNS, backup timer). After phase 9: the frontend (separate plan).
+- Server facts (checked 2026-12-03): Ubuntu, Docker Compose, UTC clock; cloudflared is a systemd service reading `/etc/cloudflared/config.yml` (serves coledigregorio.com → :8080); another Postgres holds 127.0.0.1:5432, so jongstocken's db publishes no port in prod; no rclone or GitHub credentials yet.
 - Local dev: Docker via OrbStack (db, api, worker); `.env` exists (random DB password, Cole's Tiingo key, Cole's and Jon's emails; Aditya's email still a placeholder). Integration tests use the `jongstocken_test` database (README).
 - Before going live: Cole picks the first week and runs `python -m app.cli open-first-week DATE` in the worker container.
 
@@ -35,6 +35,8 @@ Decisions Cole made on problems the plan didn't foresee. Newest first; each also
 
 | Date | Phase | Decision |
 | --- | --- | --- |
+| 2026-12-03 | 9 | The api verifies Cloudflare Access's signed JWT (`Cf-Access-Jwt-Assertion`, settings `CF_ACCESS_TEAM_DOMAIN` + `CF_ACCESS_AUD`) and takes the player's email from it; the plain email header is ignored once configured. Prod refuses to start without it. New dependency: PyJWT[crypto]. |
+| 2026-12-03 | 9 | Hosting: the L480's existing cloudflared service (one more ingress rule), code in `~/docker/jongstocken`; domain jongstocken.com bought on Cloudflare Registrar. Backups: nightly `deploy/backup.sh` (systemd timer) to `~/jongstocken-backups`, copied off the machine with rclone. |
 | 2026-12-03 | 8 | A rollover is saved when asked for, bought at the next market open, with `rollovers.start_price` NULL until that open is stored; fetch_prices fills it in. Until then the position stays cash (migration 0004, core). |
 | 2026-12-03 | 7 | Live prices from snapshot_live go in a ninth table, `live_quotes` (one row per stock, overwritten every 15 minutes): a display cache, not a fact; scoring never reads it. |
 | 2026-12-03 | 7 | A pick whose stock stopped trading before the week started, and wasn't changed before the lock, counts as a missed pick (worst return, can't win, $1 credited in the worst pick). |
@@ -240,10 +242,11 @@ These settle the details a builder would otherwise have to guess.
 | TIINGO\_API\_KEY | Price data (production: Cole's key) |
 | PRICE\_PROVIDER | tiingo or fake; fake by default in tests and local dev |
 | DEV\_USER\_EMAIL | Local dev only: which player you are when there is no Access login |
-| ENV | dev or prod; in prod, a request without the Access email header is refused |
+| ENV | dev or prod; in prod, a request without a valid Access token is refused, and the api won't start without the CF\_ACCESS settings |
+| CF\_ACCESS\_TEAM\_DOMAIN, CF\_ACCESS\_AUD | Cloudflare Access team domain and application AUD tag; the api verifies Access's JWT with them (required in prod) |
 | TIINGO\_HOURLY\_CAP, TIINGO\_DAILY\_CAP | Rate limiter (defaults 40 and 900) |
 
-**Identity.** In prod the player comes from the Cf-Access-Authenticated-User-Email header, matched to participants.email (case-insensitive). The header can be trusted only because the api is reachable solely through the tunnel; never expose the api port directly.
+**Identity.** In prod the player comes from the email in Cloudflare Access's signed JWT (Cf-Access-Jwt-Assertion, verified against the team's keys and the app's AUD tag), matched to participants.email (case-insensitive). Without Access settings (local dev) it comes from the Cf-Access-Authenticated-User-Email header. Never expose the api port beyond 127.0.0.1 regardless.
 
 **Allowed tickers.** Load Tiingo's supported-tickers list into securities. Accept rows with assetType Stock, priceCurrency USD, a recent endDate, and exchange NYSE, NASDAQ or NYSE MKT; reject ETFs, funds and OTC. Normalize input to upper case and accept BRK.B or BRK/B for Tiingo's BRK-B. US-listed ADRs count as stocks unless Cole says otherwise.
 
@@ -256,7 +259,7 @@ These settle the details a builder would otherwise have to guess.
 - [ ] The three players' Access emails (phase 3)
 - [ ] Tiingo API key in the server .env (phase 4)
 - [ ] Date of the first week (before going live)
-- [ ] Domain and Cloudflare Access setup (phase 9)
+- [ ] Domain (jongstocken.com, decided 2026-12-03) and Cloudflare Access setup (phase 9; steps in context/DEPLOY.md)
 
 ## Build phases
 
@@ -282,7 +285,7 @@ After phase 9: frontend (separate plan), then optional extras such as accounts o
 It runs as three Docker containers on the ThinkPad L480, reachable only through Cloudflare Tunnel, matching the home lab's existing setup.
 
 - **Containers:** db (Postgres), api (FastAPI), worker (jobs), each restarting on boot.
-- **Network:** api and db bind to 127.0.0.1 only; the tunnel maps the new domain to the api, and Cloudflare Access lets in only the three of you (/docs included).
+- **Network:** the api binds to 127.0.0.1 only and the db publishes no port in prod (`docker-compose.prod.yml`); the tunnel maps jongstocken.com to the api, and Cloudflare Access lets in only the three of you (/docs included). Step-by-step: context/DEPLOY.md.
 - **Secrets:** Cole's Tiingo key and the database password live in a server-only `.env`, never in Git.
 - **Backups:** nightly `pg_dump`. Blocked until the external SSD works on the L480 (needs a powered USB hub); until then, keep dumps on the laptop's disk and copy them off the machine nightly (for example, a private cloud folder). Picks, rollovers and participants are the only data that can't be rebuilt from prices.
 - **Footprint:** about 300–500 MB of RAM for all three, comfortable on 8 GB alongside other services.
@@ -303,7 +306,7 @@ All open items were settled on Dec 3, 2026; the domain is deferred to phase 9.
 | Site access | Cloudflare Access for the three of you; keeps the free data license's internal-use rule, and your Access email identifies you (no PINs) |
 | Ticker changes | Position follows the stock to its new ticker |
 | Stock stops trading | Frozen as cash at last close; the picker may roll it into a new stock |
-| Domain | To be decided later; only needed at phase 9 |
+| Domain | jongstocken.com, on Cloudflare Registrar (decided 2026-12-03, phase 9) |
 | CI | GitHub Actions: lint + tests on every push |
 | Tiingo keys | Cole's key runs production; Jon and Aditya can use their own free keys for local testing |
 | AI tools | All three use Claude; CLAUDE.md is the entry point, AGENTS.md kept as a fallback |
