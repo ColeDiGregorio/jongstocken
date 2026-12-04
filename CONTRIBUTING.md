@@ -130,13 +130,13 @@ Claude gives you a link. Open it and wait a few minutes for the checks at the bo
 1. **Check it.** Open the link, look at "Files changed", make sure the checks are green. To have Claude review it, run `claude` in your jongstocken folder and say: *Review pull request #N for bugs and rule breaks.*
 2. **Try it** (optional): `gh pr checkout N`, then `docker compose up -d --build` and open http://127.0.0.1:8000. Go back after with `git checkout main`.
 3. **Merge it.** On the pull request page, press **Squash and merge**.
-4. **Put it on the site:**
+4. **Put it on the site**, from your Mac in the jongstocken folder:
 
    ```bash
-   ssh homelab
-   cd ~/docker/jongstocken && git pull && docker compose up -d --build
+   git checkout main && git pull
+   deploy/release.sh
    ```
 
-   Then open https://jongstocken.com and check it works.
+   It lists every commit the server doesn't have yet and deploys only if each one is a pull request **you** merged. Anything pushed to `main` directly is shown as NOT OK and nothing goes up (GitHub's free plan can't block such pushes on a private repo, so this is the check). Then open https://jongstocken.com and check it works.
 
 If an update breaks the site, run `claude` in your jongstocken folder, paste what you see, and ask it to help (the server steps are in context/DEPLOY.md).

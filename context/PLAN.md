@@ -37,6 +37,7 @@ Decisions Cole made on problems the plan didn't foresee. Newest first; each also
 
 | Date | Phase | Decision |
 | --- | --- | --- |
+| 2026-12-04 | deploy | Jon and Aditya have write access and GitHub's free plan can't protect `main`, so every deploy goes through `deploy/release.sh`: it deploys only commits that are PRs merged by Cole and refuses anything else (Cole chose this over GitHub Pro). |
 | 2026-12-04 | research | R7 (RESEARCH_PLAN.md): annual financials and insider sentiment on the stock page, live prices over Finnhub's websocket (D11: that socket takes the key in its URL, never logged), links from Portfolios and Standings. Merged and deployed by Cole (PR #21). |
 | 2026-12-04 | research | Watchlist per player (RESEARCH_PLAN.md R5): table `watchlist_items` (migration 0006), each player's own list, at most 25; display only, the game never reads it. Links from the game into Research and an earnings badge on picks (R4). No price chart. |
 | 2026-12-04 | research | `securities.name` is empty (Tiingo's ticker list has no names), so Research search can't match names. Option A: when the local search has fewer than 5 hits, Finnhub's symbol search adds name matches, allowed stocks only; nothing written to securities. |
