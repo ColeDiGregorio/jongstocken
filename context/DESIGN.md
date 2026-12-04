@@ -353,3 +353,14 @@ Cole asked for it after the polish pass (it was out of scope for v1). It follows
 - **Contrast** on the dark surface: text 14.8:1, muted 6.8, gain 10.2, loss 6.4, accent 7.0, badge text 10.5+. Player colors stay the same in both themes (white letters 5.0+; dots and bars 3.1-3.5:1 against the surface, above the 3:1 needed for graphics).
 - **Switch:** `ThemeSwitch` (components/ui) cycles System → Light → Dark, saved in localStorage (`jongstocken-theme`; System removes it). Desktop: at the bottom of the side nav, above "Signed in", with its label. Tablet: at the right of the top bar with its label. Phone: an icon-only 44px button in the top bar beside Rules.
 - **No flash:** a small inline script in index.html applies the saved choice and the phone's status-bar color (`theme-color`) before first paint; `lib/theme.ts` keeps `theme-color` in step afterwards, including when the system setting changes.
+
+## Market strip (Dec 4, 2026)
+
+Cole asked for index updates at the top of the site "kinda like the Wall Street Journal". `components/MarketStrip.tsx`, rendered by the layout on every page. No new tokens.
+
+- **Place:** a full-width bar under the top bar (phone, tablet) or across the top of the content beside the side nav (desktop). It scrolls with the page; it isn't sticky. `--surface-glass` with a bottom `--border`, like the top bar.
+- **Items:** S&P 500, Dow, Nasdaq, Crude oil, split by short hairlines, each on one line at every width: label (13px semibold), change (13px `Return`, arrow + sign, so it's never color-only), then the ETF and its price in muted 12px ("SPY $729.83", ticker in mono). A tooltip and the aria label say it's tracked by the ETF and the price is the ETF's.
+- **Ticker scroll** (Cole asked, so names aren't cut off): the items slide left slowly (about 25 px a second, 80 s per loop) and fade in and out at the bar's edges (a mask, not a cut). They're drawn four times and the track moves by half, so the loop has no seam or gap even at 1920 px. Hover or keyboard focus pauses it. Copies after the first are `aria-hidden` and `inert`. Under reduced motion it doesn't move: one copy, scrollable by hand.
+- **Status** at the right (tablet and up): a pulsing "Live" dot in the info color while trades come in, otherwise "As of 2:39 PM ET".
+- **Motion:** the bar fades in and scrolls; a live trade flashes the ETF price with `--accent-soft` for 0.9 s. All off under reduced motion.
+- **States:** skeleton bars while loading (same height, so nothing jumps); on any error the bar isn't rendered. Each item links to the ETF's stock page.

@@ -1,6 +1,6 @@
 # Research section — Build Plan v1
 
-Dec 4, 2026 · @Cole · Status: **R1–R7 done and live** (approved by Cole 2026-12-04: D1–D8, allowed-only earnings, shared recently viewed). No Research work in progress.
+Dec 4, 2026 · @Cole · Status: **R1–R7 done and live** (approved by Cole 2026-12-04: D1–D8, allowed-only earnings, shared recently viewed). In progress: the market strip (branch market-strip, D12).
 
 A separate part of the site for looking up stocks before you pick: company facts, news, analyst views, earnings dates. It sits beside the game and doesn't change it. Data comes from Finnhub's free API.
 
@@ -15,6 +15,7 @@ A separate part of the site for looking up stocks before you pick: company facts
 | R5 | Watchlist per player | Done (PR #19; deployed 2026-12-04, migration 0006 ran) |
 | R6 | Pick from your watchlist | Done (PR #20, merged 2026-12-04) |
 | R7 | Financials, insider sentiment, live prices, links from Portfolios and Standings | Done (PR #21; merged and deployed by Cole 2026-12-04) |
+| — | Market strip (S&P 500, Dow, Nasdaq, crude oil) at the top of every page | Built, waiting for Cole (branch market-strip) |
 
 Same workflow as the game: one phase at a time, each on its own branch, with a CHANGELOG entry and manual test steps, then stop for Cole's confirmation.
 
@@ -33,6 +34,8 @@ Same workflow as the game: one phase at a time, each on its own branch, with a C
 | D9 | **Recently viewed is shared** by the three players: table `research_views` (one row per ticker: name, last viewer, time; migration 0005). A display table like `live_quotes`; the game never reads it. Saving a view never calls Finnhub. | Cole's answer to open question 3. |
 | D10 | The **earnings calendar shows allowed stocks only.** | Cole's answer to open question 2. |
 | D11 | **Live prices (R7) use Finnhub's websocket, whose key goes in its URL**: Finnhub refuses the `X-Finnhub-Token` header there (401, checked 2026-12-04). An exception to D4, for this one outbound connection: the URL is never logged (the websockets library's logger stays at WARNING; errors are logged by class name). The browser still never talks to Finnhub. Shipped with R7 (PR #21, merged and deployed by Cole 2026-12-04). | It's the only way Finnhub serves live trades. |
+
+| D12 | **The market strip shows ETFs for the indices and crude oil**: S&P 500 = SPY, Dow = DIA, Nasdaq = QQQ, Crude oil = USO. The free key refuses the indices (`^GSPC`, `^DJI`, `^IXIC`: "Market data subscription required for CFD indices") and has no oil futures (`CL=F` answers zeros; OANDA oil is refused), checked 2026-12-04. The % change leads, since it follows the index closely; the price shown is the ETF's, labeled with its ticker, not the index level. Live trades with a 1-minute quote behind them. | Cole's choice 2026-12-04 (over ETF-only labels or a paid/third data source). |
 
 Touches core in `backend/app/config.py` (one new setting: `finnhub_api_key: SecretStr`), `backend/app/db/models.py` (`ResearchView`) and `backend/migrations/` (0005). Cole reviews those.
 
@@ -154,6 +157,16 @@ Frontend only; no game rule changes.
 - **Links:** Portfolios holdings (held, rolling, awaiting prices) and Standings' weekly results open the stock page. Frozen holdings (stopped trading, the row with Roll over) and missed picks don't link.
 
 **Done when:** at both widths, AAPL shows Financials and the insider chart, its price moves with a "Live" badge during market hours, the watchlist moves too, and Portfolios and Standings rows open the stock page.
+
+## Market strip (asked for by Cole 2026-12-04)
+
+A thin markets bar at the top of every page, like a newspaper's: S&P 500, Dow, Nasdaq and crude oil with today's change (D12).
+
+- `GET /research/indexes`: one quote per ETF (SPY, DIA, QQQ, USO) from the same 1-minute `quote` cache stock pages use. However many people have the site open, that's at most 4 Finnhub calls a minute out of the 50 our limiter allows, and opening SPY's page right after reuses the strip's quote. One ETF failing shows as "—"; all failing is the usual 503.
+- The page asks once a minute, only while the tab is visible, with no retries. Live trades come over the existing websocket (`/research/live`, 4 of its 50 symbols, no REST calls); the change is against the previous close, as on the stock page.
+- Each item opens the ETF's stock page. With Research off or Finnhub down, the strip just isn't there (game screens never show a Research error).
+
+**Done when:** at 375 px and 1280 px the strip shows all four with their change, moves with a "Live" dot during market hours, opens the ETF's page on a tap, and disappears without a key.
 
 ## Not in v1 (ideas for later, each needs Cole's OK)
 

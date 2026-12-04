@@ -172,6 +172,13 @@ def market(research: ResearchDep) -> svc.Market:
     return research.market()
 
 
+@router.get("/indexes", response_model=svc.Indexes)
+def indexes(research: ResearchDep) -> svc.Indexes:
+    """The market strip: S&P 500, Dow, Nasdaq and crude oil through the ETFs that track them
+    (SPY, DIA, QQQ, USO). Quotes are cached a minute and shared with stock pages."""
+    return research.indexes()
+
+
 @router.get("/calendar/weeks", response_model=list[svc.GameWeek])
 def calendar_weeks(now: NowDep) -> list:
     """This game week (Tue..Mon, containing today ET) and the two after it. Needs no key."""

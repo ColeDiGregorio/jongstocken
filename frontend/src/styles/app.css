@@ -1349,3 +1349,183 @@ a.news-row:hover .lrow-title {
   border-radius: 6px;
   box-shadow: 0 0 0 1px light-dark(transparent, var(--border-strong));
 }
+
+/* ---------- market strip (S&P 500, Dow, Nasdaq, crude oil) ---------- */
+
+/* A thin markets bar under the top bar (above the content on desktop), like a newspaper's.
+   The items scroll slowly as a ticker, so every name and price shows in full at any width:
+   the group is drawn four times and the track slides by exactly half (-50%), so it loops
+   without a seam and never shows a gap. Hover or keyboard focus pauses it. */
+.market-strip {
+  background: var(--surface-glass);
+  border-bottom: 1px solid var(--border);
+  animation: fade-in 420ms var(--ease-out) backwards;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.market-strip-inner {
+  display: flex;
+  align-items: center;
+  max-width: 1280px;
+  margin: 0 auto;
+  min-height: 40px;
+}
+
+.ms-viewport {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  /* Items fade in and out at the edges instead of being sliced. */
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 28px, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 28px, #000 calc(100% - 28px), transparent);
+}
+
+.ms-track {
+  display: flex;
+  width: max-content;
+  animation: ms-scroll 80s linear infinite; /* about 25 px a second */
+}
+
+.ms-viewport:hover .ms-track,
+.ms-viewport:focus-within .ms-track {
+  animation-play-state: paused;
+}
+
+@keyframes ms-scroll {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.ms-group {
+  display: flex;
+  flex: none;
+}
+
+.ms-item {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 0 18px;
+  line-height: 40px;
+  color: var(--text);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background var(--ease);
+}
+
+/* A short hairline before every item, the first included, so the loop's seam matches. */
+.ms-item::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 30%;
+  bottom: 30%;
+  border-left: 1px solid var(--border);
+}
+
+.ms-label {
+  font-size: 13px;
+  font-weight: 600;
+  transition: color var(--ease);
+}
+
+.ms-change {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ms-etf {
+  font-size: 12px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.ms-status {
+  display: none;
+}
+
+/* Loading: four still placeholders. */
+.ms-skeleton {
+  align-self: center;
+  flex: 1 1 0;
+  line-height: normal;
+}
+
+.ms-skeleton::before {
+  display: none;
+}
+
+/* The ETF price flashes softly when a live trade moves it. */
+.ms-tick {
+  border-radius: 4px;
+  animation: ms-tick 900ms var(--ease-out);
+}
+
+@keyframes ms-tick {
+  from {
+    background: var(--accent-soft);
+    color: var(--text);
+  }
+}
+
+.ms-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--badge-info-fg);
+  font-weight: 500;
+}
+
+.ms-live::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: pulse-dot 2s ease-in-out infinite;
+}
+
+@media (hover: hover) {
+  .ms-item:hover {
+    background: var(--divider);
+  }
+}
+
+/* Reduced motion: no scrolling; the row scrolls by hand instead, shown once. */
+@media (prefers-reduced-motion: reduce) {
+  .ms-viewport {
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .ms-group + .ms-group {
+    display: none;
+  }
+}
+
+@media (min-width: 768px) {
+  .market-strip-inner {
+    padding-right: 16px;
+  }
+  .ms-status {
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+    padding-left: 12px;
+    white-space: nowrap;
+  }
+}
+
+@media (min-width: 1024px) {
+  .market-strip {
+    margin-left: 232px;
+  }
+}

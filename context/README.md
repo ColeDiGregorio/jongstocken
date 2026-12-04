@@ -96,7 +96,7 @@ Tests never call Tiingo or Finnhub: they use recorded responses in `backend/test
 cd backend
 set -a; . ../.env; set +a
 PYTHONPATH=. uv run python scripts/record_tiingo_fixtures.py     # about 7 requests on your Tiingo key
-PYTHONPATH=. uv run python scripts/record_finnhub_fixtures.py    # about 21 requests; or name files to record just those
+PYTHONPATH=. uv run python scripts/record_finnhub_fixtures.py    # about 25 requests; or name files to record just those
 ```
 
 Research (the Finnhub part of the site) needs `FINNHUB_API_KEY` in `.env` (a free key from finnhub.io). Without it the site runs and the Research tabs say they're off. Live prices hold one Finnhub connection per key, so use your own key, not the server's.

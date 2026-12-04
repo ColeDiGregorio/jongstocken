@@ -506,3 +506,76 @@ def test_search_fills_missing_names_and_keeps_allowed_only(api, research, allowe
         ("AAPL", "Apple Inc."),  # name from Finnhub
         ("SUNE", "Pineapple Energy Inc"),
     ]
+
+
+# --- market strip (indexes through ETFs) --------------------------------------------------
+
+
+def mock_etf_quotes(api, failing: set[str] = frozenset()):
+    """/quote answered per symbol from the recorded SPY, DIA, QQQ and USO quotes."""
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        symbol = request.url.params["symbol"]
+        if symbol in failing:
+            return httpx.Response(500, text="oops")
+        return recorded(f"quote_{symbol.lower()}.json")
+
+    return api.get(f"{API_URL}/quote").mock(side_effect=answer)
+
+
+def test_indexes_fields(api, research):
+    mock_etf_quotes(api)
+    out = research.indexes()
+    assert [(i.key, i.label, i.ticker) for i in out.items] == [
+        ("sp500", "S&P 500", "SPY"),
+        ("dow", "Dow", "DIA"),
+        ("nasdaq", "Nasdaq", "QQQ"),
+        ("oil", "Crude oil", "USO"),
+    ]
+    spy = out.items[0]
+    assert spy.price == Decimal("729.81")
+    assert spy.change == Decimal("-9.37")
+    assert spy.change_pct == Decimal("-0.012676")  # Finnhub's -1.2676 %
+    assert spy.previous_close == Decimal("739.18")
+    assert spy.quote_time.utcoffset() == timedelta(hours=-5)  # shown in ET
+    assert out.freshness.stale is False
+
+
+def test_indexes_cached_a_minute(api, research, clock):
+    route = mock_etf_quotes(api)
+    research.indexes()
+    research.indexes()
+    assert route.call_count == 4  # one per ETF, however often it's asked
+    clock.now += timedelta(seconds=61)
+    research.indexes()
+    assert route.call_count == 8
+
+
+def test_indexes_share_the_stock_page_quote_cache(api, research, allowed):
+    route = mock_etf_quotes(api)
+    research.indexes()
+    api.get(f"{API_URL}/stock/profile2").mock(return_value=httpx.Response(200, json={}))
+    assert research.overview(None, "SPY").price == Decimal("729.81")
+    assert route.call_count == 4  # SPY's page reused the strip's quote
+
+
+def test_indexes_one_failing_shows_empty(api, research):
+    mock_etf_quotes(api, failing={"USO"})
+    out = research.indexes()
+    oil = out.items[3]
+    assert oil.ticker == "USO"
+    assert oil.price is None and oil.change_pct is None
+    assert out.items[0].price == Decimal("729.81")
+
+
+def test_indexes_all_failing_is_unavailable(api, research):
+    mock_etf_quotes(api, failing={"SPY", "DIA", "QQQ", "USO"})
+    with pytest.raises(UnavailableError) as err:
+        research.indexes()
+    assert err.value.code == "research_unavailable"
+
+
+def test_indexes_not_configured():
+    with pytest.raises(UnavailableError) as err:
+        svc.Research(client=None).indexes()
+    assert err.value.code == "research_not_configured"
