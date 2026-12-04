@@ -223,7 +223,7 @@ function NextPicks() {
             lead={<Avatar p={p} />}
             title={p.display_name}
             meta={[p.id === me.data?.id ? "You" : null, pick ? `Changed ${when(pick.updated_at)}` : null].filter(Boolean).join(" · ") || undefined}
-            value={pick ? pick.ticker : <Badge kind="warn">Missing</Badge>}
+            value={pick ? pick.ticker : w.accepting_picks ? <Badge kind="neutral">No pick yet</Badge> : <Badge kind="warn">Missing</Badge>}
           />
         ))}
       </div>

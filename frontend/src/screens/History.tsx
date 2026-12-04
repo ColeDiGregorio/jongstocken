@@ -42,6 +42,11 @@ export default function History() {
         <h1 className="page-title">History</h1>
       </div>
       <div className="grid">
+        {done.length === 0 && weeks.isSuccess && (
+          <Card label="Weekly returns">
+            <Empty>The chart starts once the first week's results are in.</Empty>
+          </Card>
+        )}
         {dots.length > 0 && (
           <Card label="Weekly returns">
             <WeeklyDots weeks={dots} />

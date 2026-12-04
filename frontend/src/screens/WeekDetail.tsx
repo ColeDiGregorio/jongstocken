@@ -9,6 +9,7 @@ export default function WeekDetail() {
   const week = useWeek(id);
   const done = week.data ? hasResults(week.data) : false;
   const results = useWeekly(done ? id : null);
+  const open = week.data?.accepting_picks ?? false;
 
   return (
     <>
@@ -20,7 +21,7 @@ export default function WeekDetail() {
       </div>
       <Card
         label={done ? "Results" : "Picks"}
-        right={results.data?.void ? <Badge kind="neutral">Void</Badge> : week.data && !done ? <span className="meta">Locks {whenLong(week.data.lock_at)}</span> : null}
+        right={results.data?.void ? <Badge kind="neutral">Void</Badge> : week.data && !done ? <span className="meta">{open ? "Locks" : "Locked"} {whenLong(week.data.lock_at)}</span> : null}
       >
         {week.isPending || (done && results.isPending) ? <SkeletonRows /> : week.isError ? <ErrorNote error={week.error} retry={() => week.refetch()} /> : results.isError ? (
           <ErrorNote error={results.error} retry={() => results.refetch()} />
@@ -36,15 +37,15 @@ export default function WeekDetail() {
               />
             ))}
           </div>
-        ) : week.data.picks.length === 0 ? (
-          <Empty>No picks yet.</Empty>
+        ) : week.data.picks.length === 0 && open ? (
+          <Empty>No picks yet. Picks lock {whenLong(week.data.lock_at)}.</Empty>
         ) : (
           <div className="list">
             {week.data.picks.map((p) => (
-              <Row key={p.participant.id} lead={<Avatar p={p.participant} />} title={p.participant.display_name} meta={`Changed ${when(p.updated_at)}`} value={p.ticker} />
+              <Row key={p.participant.id} lead={<Avatar p={p.participant} />} title={p.participant.display_name} meta={open ? `Changed ${when(p.updated_at)}` : "Results after the week ends"} value={p.ticker} />
             ))}
             {week.data.missing.map((p) => (
-              <Row key={p.id} lead={<Avatar p={p} />} title={p.display_name} value={<Badge kind="warn">Missing</Badge>} />
+              <Row key={p.id} lead={<Avatar p={p} />} title={p.display_name} meta={open ? undefined : "Missed: counts as the week's worst return"} value={open ? <Badge kind="neutral">No pick yet</Badge> : <Badge kind="warn">Missing</Badge>} />
             ))}
           </div>
         )}

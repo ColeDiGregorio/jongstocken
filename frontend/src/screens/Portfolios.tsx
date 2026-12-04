@@ -54,15 +54,16 @@ function PortfolioView({ who, me, people }: { who: number | "shared"; me: Partic
   if (q.isError) return <Card label="Value"><ErrorNote error={q.error} retry={() => q.refetch()} /></Card>;
   const p = q.data;
   const shared = who === "shared";
+  const count = p.positions.length + p.not_yet_priced.length;
   return (
     <div className="grid">
       <div className="grid split">
         <Hero p={p} shared={shared} />
         {!shared ? <Compared people={people} /> : <Card label="How it works"><p className="meta" style={{ margin: 0 }}>The real holdings: $1 from each of you (so $3) in every stock anyone picked, held forever.</p></Card>}
       </div>
-      <Card label="Holdings" right={<span className="meta">{p.positions.length} position{p.positions.length === 1 ? "" : "s"}</span>}>
+      <Card label="Holdings" right={<span className="meta">{count} position{count === 1 ? "" : "s"}</span>}>
         {p.positions.length === 0 && p.not_yet_priced.length === 0 ? (
-          <Empty>No positions yet. Every pick becomes a position once its week starts.</Empty>
+          <Empty>No stocks yet. Every pick becomes a position once its week starts.</Empty>
         ) : (
           <div className="list">
             {[...p.positions].reverse().map((pos) => (
@@ -84,8 +85,24 @@ function PortfolioView({ who, me, people }: { who: number | "shared"; me: Partic
 }
 
 function Hero({ p, shared }: { p: Portfolio; shared: boolean }) {
+  const label = shared ? "Shared portfolio" : `${p.participant?.display_name ?? ""}'s portfolio`;
+  if (Number(p.dollars_in) === 0) {
+    const waiting = p.not_yet_priced.length > 0;
+    return (
+      <Card label={label}>
+        <div className="stack" style={{ gap: 8 }}>
+          <span className="hero-num" style={{ fontSize: 24 }}>{waiting ? "Not priced yet" : "Nothing invested yet"}</span>
+          <span className="meta">
+            {waiting
+              ? "The first stocks were bought at the open. Values show after the close (about 6 PM ET)."
+              : "Every pick puts $1 into its stock at the open on the first day of its week."}
+          </span>
+        </div>
+      </Card>
+    );
+  }
   return (
-    <Card label={shared ? "Shared portfolio" : `${p.participant?.display_name ?? ""}'s portfolio`}>
+    <Card label={label}>
       <div className="stack" style={{ gap: 8 }}>
         <span className="hero-num">{money(p.value)}</span>
         <div className="row-wrap">
@@ -174,10 +191,10 @@ function RollModal({ pos, onClose }: { pos: Position; onClose: () => void }) {
 /** Players compared: each personal portfolio's value vs dollars put in. */
 function Compared({ people }: { people: Participant[] }) {
   const qs = usePortfolios(people.map((p) => p.id));
-  const data = qs.map((q) => q.data).filter((d): d is Portfolio => Boolean(d?.participant));
+  const data = qs.map((q) => q.data).filter((d): d is Portfolio => Boolean(d?.participant) && Number(d!.dollars_in) > 0);
   return (
     <Card label="Players compared">
-      {qs.some((q) => q.isPending) ? <SkeletonRows /> : data.length === 0 ? <Empty>Nothing yet.</Empty> : (
+      {qs.some((q) => q.isPending) ? <SkeletonRows /> : data.length === 0 ? <Empty>Nothing to compare until the first picks are priced.</Empty> : (
         <div className="list">
           {[...data].sort((a, b) => Number(b.value) - Number(a.value)).map((d) => (
             <Row key={d.participant!.id} lead={<Avatar p={d.participant!} />} title={d.participant!.display_name}

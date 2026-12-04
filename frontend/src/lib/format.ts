@@ -107,6 +107,10 @@ export const ERROR_MESSAGES: Record<string, string> = {
   position_not_frozen: "That stock is still trading, so it can't be rolled over.",
   rollover_conflict: "That position just changed. Reload and try again.",
   network: "Couldn't reach the server. Check your connection.",
+  week_not_found: "There's no such week.",
+  participant_not_found: "There's no such player.",
+  week_not_final: "Results come after the week's last close.",
+  prices_pending: "Waiting for the latest prices. Check back after 6 PM ET.",
 };
 
 export const errorMessage = (code: string | undefined) =>

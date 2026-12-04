@@ -2,6 +2,17 @@
 
 Every change gets an entry: date, phase or branch, what changed, and the parts it touched. Newest first.
 
+## 2026-12-03 — Frontend: empty states instead of errors (branch frontend-empty-states)
+
+**What:** Every screen checked at 375 px and 1280 px in four states (no weeks; week 1 open with no picks, the live site today; picks locked; a week running before any prices). Nothing showed an error, but several "no data yet" states looked like one. Now they say so in plain words:
+
+- Portfolios: "Nothing invested yet" / "Not priced yet" instead of $0.00 and 0.00%; "Players compared" says there's nothing to compare until the first picks are priced; the holdings count includes positions still waiting for prices.
+- This week and Week detail: before picks lock, a player without a pick shows a grey "No pick yet" (the orange "Missing" only appears after the lock, with "Missed: counts as the week's worst return"). Week detail says "Locked" for a past lock time.
+- History: the weekly-returns card says the chart starts once the first week's results are in.
+- Error notes: a 404/409 answer (no such week, results not final, prices pending) reads as plain text with the server's reason, not "Couldn't load."; other failures show a known message or "Couldn't load this. Try again in a minute." with Retry.
+
+**Parts touched:** frontend/src (screens: ThisWeek, WeekDetail, Portfolios, History; components/ui ErrorNote; lib/format messages), context/CHANGELOG. No backend changes.
+
 ## 2026-12-03 — Contributor guide (branch contributor-guide)
 
 **What:** `CONTRIBUTING.md`: plain steps for Jon (or any new contributor) to see the site, set up a local copy, add a feature with Claude, test it and open a pull request; plus Cole's review, merge and deploy steps. RULES: contributors never push to `main`; only Cole updates the server. context/README links the guide.
