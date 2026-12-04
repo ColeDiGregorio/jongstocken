@@ -125,7 +125,9 @@ function PickForm({ week, me, mine }: { week: Week; me: Participant; mine: Pick 
     },
   });
 
-  useEffect(() => setServerError(null), [raw]);
+  useEffect(() => {
+    setServerError(null);
+  }, [raw]);
 
   if (!editing && mine) {
     return (

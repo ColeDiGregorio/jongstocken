@@ -11,7 +11,9 @@ Every change gets an entry: date, phase or branch, what changed, and the parts i
 - History: the weekly-returns card says the chart starts once the first week's results are in.
 - Error notes: a 404/409 answer (no such week, results not final, prices pending) reads as plain text with the server's reason, not "Couldn't load."; other failures show a known message or "Couldn't load this. Try again in a minute." with Retry.
 
-**Parts touched:** frontend/src (screens: ThisWeek, WeekDetail, Portfolios, History; components/ui ErrorNote; lib/format messages), context/CHANGELOG. No backend changes.
+- **Bug fix:** leaving This week for any other tab crashed the app ("l is not a function"). Two effects returned a value (`useEffect(() => setServerError(null))` in ThisWeek, `useEffect(() => window.scrollTo(0, 0))` in App) and React called it as a clean-up on unmount. Both now have block bodies. Checked by clicking through every tab (and back) at 375 px and 1280 px. This bug is on the live site until this branch is deployed.
+
+**Parts touched:** frontend/src (App; screens: ThisWeek, WeekDetail, Portfolios, History; components/ui ErrorNote; lib/format messages), context/CHANGELOG. No backend changes.
 
 ## 2026-12-03 — Contributor guide (branch contributor-guide)
 
