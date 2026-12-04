@@ -2,10 +2,10 @@
 import { useState, type ReactNode } from "react";
 import { NavLink } from "react-router";
 
-import type { Freshness, NewsItem } from "../../api/research";
+import type { EarningsEvent, Freshness, NewsItem } from "../../api/research";
 import { Badge } from "../../components/ui";
-import { when } from "../../lib/format";
-import { safeUrl } from "../../lib/research";
+import { day, when } from "../../lib/format";
+import { earningsHour, safeUrl, weekdayShort } from "../../lib/research";
 
 /** Shown in a card's header when the server could only give its last answer. */
 export function Fresh({ f }: { f: Freshness | undefined }) {
@@ -70,6 +70,18 @@ export const NewsRow = ({ n }: { n: NewsItem }) => (
 
 /** Headlines with a safe http(s) link only. */
 export const linkable = (items: NewsItem[]) => items.filter((n) => safeUrl(n.url));
+
+/** "Earnings Thu" on a pick whose company reports during the week (game screens, R4). */
+export const EarningsBadge = ({ e }: { e: EarningsEvent | undefined }) =>
+  e ? (
+    <span title={`Reports ${day(e.date)}${earningsHour(e.hour) ? `, ${earningsHour(e.hour)}` : ""}`}>
+      <Badge kind="info">Earnings {weekdayShort(e.date)}</Badge>
+    </span>
+  ) : null;
+
+/** "Reports earnings Thu Dec 10, after the close" for a hint line. */
+export const earningsNote = (e: EarningsEvent) =>
+  `Reports earnings ${day(e.date)}${earningsHour(e.hour) ? `, ${earningsHour(e.hour)}` : ""}`;
 
 export const ResearchFooter = () => (
   <p className="meta research-foot">

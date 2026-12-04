@@ -83,3 +83,22 @@ export function groupEarnings(events: EarningsEvent[]) {
         .map(([hour, list]) => ({ hour: hour || null, events: list })),
     }));
 }
+
+type Span = Pick<WeekSummary, "start_date" | "end_date">;
+
+/** True when an earnings report can move a game week's return: between the first day's open
+ * (the start price) and the last day's close (the end price). Unknown hours count. */
+export function movesWeek(e: Pick<EarningsEvent, "date" | "hour">, w: Span): boolean {
+  if (e.date < w.start_date || e.date > w.end_date) return false;
+  if (e.date === w.start_date && e.hour === "bmo") return false; // already in the open
+  if (e.date === w.end_date && e.hour === "amc") return false; // after the close
+  return true;
+}
+
+const WEEKDAY = new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: "UTC" });
+
+/** "Thu" for 2026-12-10. */
+export const weekdayShort = (d: string) => {
+  const [y, m, day] = d.split("-").map(Number);
+  return WEEKDAY.format(new Date(Date.UTC(y ?? 1970, (m ?? 1) - 1, day ?? 1)));
+};

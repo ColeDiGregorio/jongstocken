@@ -1,8 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
+import { Link } from "react-router";
 
 import { ApiError, api } from "../api/client";
 import { useCurrentWeek, useMe, useRunningWeek } from "../api/hooks";
+import { useWeekEarnings, type EarningsEvent } from "../api/research";
 import type { Participant, Pick, TickerCheck, Week } from "../api/types";
 import { LiveBars } from "../components/charts/LiveBars";
 import {
@@ -21,6 +23,20 @@ import {
 } from "../components/ui";
 import { day, errorMessage, price, range, when, whenLong } from "../lib/format";
 import { playerColor } from "../lib/players";
+import { EarningsBadge, earningsNote } from "./research/parts";
+
+/** The Research page of a picked stock (R4). */
+const stockHref = (ticker: string) => `/research/${encodeURIComponent(ticker)}`;
+
+/** "Research AAPL", and when it reports earnings during the week. */
+function PickExtras({ ticker, e }: { ticker: string; e: EarningsEvent | undefined }) {
+  return (
+    <span className="meta">
+      {e && <>{earningsNote(e)} · </>}
+      <Link className="text-link" to={stockHref(ticker)}>Research {ticker}</Link>
+    </span>
+  );
+}
 
 export default function ThisWeek() {
   return (
@@ -44,6 +60,7 @@ export default function ThisWeek() {
 function YourPick() {
   const week = useCurrentWeek();
   const me = useMe();
+  const earnings = useWeekEarnings(week.data);
   if (week.isPending || me.isPending)
     return (
       <Card label="Your pick">
@@ -62,16 +79,21 @@ function YourPick() {
       label={`Your pick · week of ${range(w.start_date, w.end_date)}`}
       right={w.accepting_picks ? <Badge kind="info">Open</Badge> : <Badge kind="neutral">Locked</Badge>}
     >
-      {w.accepting_picks ? <PickForm week={w} me={me.data} mine={mine} /> : <LockedPick mine={mine} />}
+      {w.accepting_picks ? (
+        <PickForm week={w} me={me.data} mine={mine} earnings={earnings} />
+      ) : (
+        <LockedPick mine={mine} e={mine ? earnings.get(mine.ticker) : undefined} />
+      )}
     </Card>
   );
 }
 
-function LockedPick({ mine }: { mine: Pick | null }) {
+function LockedPick({ mine, e }: { mine: Pick | null; e: EarningsEvent | undefined }) {
   return (
     <div className="stack">
       <span className="hero-num">{mine ? mine.ticker : "No pick"}</span>
       <span className="meta">{mine ? "Locked in. Results after the week ends." : "Missed: counts as the week's worst return."}</span>
+      {mine && <PickExtras ticker={mine.ticker} e={e} />}
     </div>
   );
 }
@@ -102,7 +124,12 @@ function useTickerCheck(raw: string) {
   return state;
 }
 
-function PickForm({ week, me, mine }: { week: Week; me: Participant; mine: Pick | null }) {
+function PickForm({ week, me, mine, earnings }: {
+  week: Week;
+  me: Participant;
+  mine: Pick | null;
+  earnings: Map<string, EarningsEvent>;
+}) {
   const [editing, setEditing] = useState(mine === null);
   const [raw, setRaw] = useState("");
   const [serverError, setServerError] = useState<string | null>(null);
@@ -137,6 +164,7 @@ function PickForm({ week, me, mine }: { week: Week; me: Participant; mine: Pick 
           <span className="meta">
             Saved {when(mine.updated_at)} · <Countdown at={week.lock_at} />
           </span>
+          <PickExtras ticker={mine.ticker} e={earnings.get(mine.ticker)} />
         </div>
         <button className="btn" onClick={() => setEditing(true)}>Change</button>
       </div>
@@ -149,13 +177,20 @@ function PickForm({ week, me, mine }: { week: Week; me: Participant; mine: Pick 
   if (serverError) hint = { text: serverError, tone: "bad" };
   else if (check.busy) hint = { text: "Checking…", tone: "" };
   else if (taken) hint = { text: `${taken.participant.display_name} already picked ${taken.ticker}. Pick another.`, tone: "bad" };
-  else if (check.check?.allowed)
+  else if (check.check?.allowed) {
+    const reports = earnings.get(check.check.ticker);
     hint = {
-      text: check.check.name
-        ? `${check.check.name} · ${check.check.exchange ?? ""}`
-        : `${check.check.ticker}${check.check.exchange ? ` on ${check.check.exchange}` : ""} · allowed`,
+      text: [
+        check.check.name
+          ? `${check.check.name} · ${check.check.exchange ?? ""}`
+          : `${check.check.ticker}${check.check.exchange ? ` on ${check.check.exchange}` : ""} · allowed`,
+        reports ? earningsNote(reports) : null,
+      ]
+        .filter(Boolean)
+        .join(" · "),
       tone: "good",
     };
+  }
   else if (check.check) hint = { text: errorMessage(check.check.reason ?? undefined), tone: "bad" };
 
   const submit = (e: FormEvent) => {
@@ -207,6 +242,7 @@ function PickForm({ week, me, mine }: { week: Week; me: Participant; mine: Pick 
 function NextPicks() {
   const week = useCurrentWeek();
   const me = useMe();
+  const earnings = useWeekEarnings(week.data);
   const label = week.data ? `Picks · ${range(week.data.start_date, week.data.end_date)}` : "Picks";
   if (week.isPending) return <Card label="Picks"><SkeletonRows /></Card>;
   if (week.isError) return <Card label="Picks"><ErrorNote error={week.error} retry={() => week.refetch()} /></Card>;
@@ -222,8 +258,9 @@ function NextPicks() {
         {rows.map(({ p, pick }) => (
           <Row
             key={p.id}
+            href={pick ? stockHref(pick.ticker) : undefined}
             lead={<Avatar p={p} />}
-            title={p.display_name}
+            title={<>{p.display_name}{pick && <EarningsBadge e={earnings.get(pick.ticker)} />}</>}
             meta={[p.id === me.data?.id ? "You" : null, pick ? `Changed ${when(pick.updated_at)}` : null].filter(Boolean).join(" · ") || undefined}
             value={pick ? pick.ticker : w.accepting_picks ? <Badge kind="neutral">No pick yet</Badge> : <Badge kind="warn">Missing</Badge>}
           />
@@ -239,6 +276,7 @@ function RunningNow() {
   const running = useRunningWeek();
   const current = useCurrentWeek();
   const me = useMe();
+  const earnings = useWeekEarnings(running.data && !running.data.ended ? running.data.week : null);
   if (running.isPending) return <Card label="Running now"><SkeletonRows /></Card>;
   if (running.isError) return <Card label="Running now"><ErrorNote error={running.error} retry={() => running.refetch()} /></Card>;
   const r = running.data;
@@ -277,8 +315,9 @@ function RunningNow() {
         {r.picks.map((p) => (
           <Row
             key={p.participant.id}
+            href={stockHref(p.ticker)}
             lead={<Monogram ticker={p.ticker} />}
-            title={<>{p.ticker} <span className="meta" style={{ fontWeight: 400 }}>{p.participant.display_name}{p.participant.id === me.data?.id ? " (You)" : ""}</span></>}
+            title={<>{p.ticker} <span className="meta" style={{ fontWeight: 400 }}>{p.participant.display_name}{p.participant.id === me.data?.id ? " (You)" : ""}</span><EarningsBadge e={earnings.get(p.ticker)} /></>}
             meta={p.start_price ? `${price(p.start_price)} → ${price(p.latest_price)}` : p.latest_price ? `Now ${price(p.latest_price)} · start price after the close` : "Start price after the first close"}
             value={<Return v={p.return_pct} />}
           />

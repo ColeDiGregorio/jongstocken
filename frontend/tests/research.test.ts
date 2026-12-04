@@ -7,12 +7,14 @@ import {
   groupEarnings,
   inWeek,
   marketState,
+  movesWeek,
   quarterLabel,
   rangePosition,
   recShares,
   researchTab,
   safeUrl,
   siteLabel,
+  weekdayShort,
 } from "../src/lib/research";
 
 describe("research formatting", () => {
@@ -134,5 +136,23 @@ describe("market and calendar (R3)", () => {
       ["amc", ["AVGO"]],
       [null, ["X", "Y"]],
     ]);
+  });
+});
+
+describe("earnings on game screens (R4)", () => {
+  const w = { start_date: "2026-12-08", end_date: "2026-12-14" };
+  it("counts only reports between the first open and the last close", () => {
+    expect(movesWeek({ date: "2026-12-08", hour: "bmo" }, w)).toBe(false); // in the start price
+    expect(movesWeek({ date: "2026-12-08", hour: "amc" }, w)).toBe(true);
+    expect(movesWeek({ date: "2026-12-10", hour: null }, w)).toBe(true);
+    expect(movesWeek({ date: "2026-12-14", hour: "bmo" }, w)).toBe(true);
+    expect(movesWeek({ date: "2026-12-14", hour: "amc" }, w)).toBe(false); // after the end price
+    expect(movesWeek({ date: "2026-12-07", hour: "amc" }, w)).toBe(false);
+    expect(movesWeek({ date: "2026-12-15", hour: "bmo" }, w)).toBe(false);
+  });
+
+  it("weekday names", () => {
+    expect(weekdayShort("2026-12-10")).toBe("Thu");
+    expect(weekdayShort("2026-12-14")).toBe("Mon");
   });
 });
