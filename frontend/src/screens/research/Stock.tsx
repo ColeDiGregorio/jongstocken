@@ -25,6 +25,7 @@ import { ColumnBars, EpsBars, RangeBar, RecBars } from "../../components/charts/
 import {
   Badge,
   Card,
+  CountUp,
   Empty,
   ErrorNote,
   Monogram,
@@ -123,7 +124,7 @@ function Header({ ticker }: { ticker: string }) {
 
   if (q.isPending)
     return (
-      <Card>
+      <Card hero>
         <div className="stack" style={{ gap: 10 }}>
           <Skeleton h={22} w="40%" />
           <Skeleton h={32} w="25%" />
@@ -142,7 +143,7 @@ function Header({ ticker }: { ticker: string }) {
   const now = livePrice(o, live.get(o.ticker));
   const site = safeUrl(o.website);
   return (
-    <Card right={o.freshness.stale ? <Fresh f={o.freshness} /> : undefined}>
+    <Card hero right={o.freshness.stale ? <Fresh f={o.freshness} /> : undefined}>
       <div className="stock-head">
         <Logo o={o} />
         <div className="stack" style={{ gap: 2, minWidth: 0 }}>
@@ -153,10 +154,10 @@ function Header({ ticker }: { ticker: string }) {
       </div>
       <div className="stack" style={{ gap: 8, marginTop: 16 }}>
         <div className="row-wrap" style={{ gap: 12 }}>
-          <span className="hero-num">{price(now.price)}</span>
-          <Return v={now.change_pct} strong />
+          <span className="hero-num"><CountUp value={now.price} format={price} /></span>
+          <Return v={now.change_pct} strong animate />
           <span className="meta">{money(now.change, true)} today</span>
-          {now.live && <Badge kind="info">Live</Badge>}
+          {now.live && <Badge kind="info" pulse>Live</Badge>}
         </div>
         <div className="row-wrap">
           {o.allowed ? <Badge kind="good">Allowed in the game</Badge> : <Badge kind="neutral">Not allowed in the game</Badge>}

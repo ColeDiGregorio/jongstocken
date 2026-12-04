@@ -2,6 +2,21 @@
 
 Every change gets an entry: date, phase or branch, what changed, and the parts it touched. Newest first.
 
+## 2026-12-04 — UI polish pass and dark mode (branch ui-polish)
+
+**What:** Cole's brief: keep the calm look, add depth, motion and small details ("90% calm, 10% delightful"). Frontend only; no new screens, cards, data or game logic. Details and the new tokens in context/DESIGN.md "Polish pass", which replaces two earlier design rules (cards strictly flat; Inter only).
+
+- Depth: resting card shadow, 1px hover lift, hero-card accent glow, faint glow on the canvas, translucent blurred top bar / tab bar / modal backdrop.
+- Interaction: button press scale, primary-button gradient, sliding pill in Tabs and segmented controls, nav icon chips with an accent active state, row hover wash, pulsing "Live" badge.
+- Motion: staggered entrance per page, count-up hero numbers (`CountUp`, `lib/motion.ts`), charts that draw in, modal and toast transitions, shimmer skeletons. All off under reduced motion.
+- Type: heavier, larger page titles and hero numbers; system monospace for tickers and countdowns.
+- Empty states get a small icon mark. `Modal` renders through a portal (a lifted card would otherwise trap it).
+- **Dark mode** (Cole asked after testing the polish; it was out of scope for v1): every color token is now `light-dark(light, dark)`. By default it follows the device; a System / Light / Dark switch (side nav on desktop, top bar on tablet and phone) pins one, saved in the browser. An inline script in index.html applies the choice before first paint (no white flash) and sets the phone status-bar color. Company logos keep a light tile. Dark contrast checked: all text 6.4:1 or better; player colors unchanged. Details in context/DESIGN.md "Dark mode".
+- Tests: frontend 34 (2 new for the tween math, 2 for the theme choice). `npm run build` passes.
+- Checked in headless Chromium (Playwright) at 375 px and 1280 px on the local stack: This week, Standings, Portfolios, Research, a stock page (AAPL, live data) and Calendar, in light, and This week, Portfolios, History and AAPL in dark. The switch cycled System → Light → Dark → System with the page and status-bar colors following, and Light survived a reload.
+
+**Parts touched:** frontend/index.html, frontend/src (styles/tokens.css, styles/app.css, components/ui, components/charts/LiveBars, WeeklyDots, ResearchCharts, lib/motion new, lib/theme new, App.tsx, screens/ThisWeek, Portfolios, research/Stock), frontend/tests (motion, theme), context/ (DESIGN, CHANGELOG). No backend changes.
+
 ## 2026-12-04 — Docs and cleanup after R7 (branch docs-cleanup)
 
 **What:** Cole paused development; the docs now say where everything stands, and deploys now check who merged what. No app code changes.

@@ -44,14 +44,17 @@ export function WeeklyDots({ weeks }: { weeks: DotWeek[] }) {
         <line x1={x(0)} x2={x(0)} y1={TOP} y2={h - 22} stroke="var(--text-muted)" strokeOpacity="0.5" />
         {weeks.map((w, i) => {
           const y = TOP + i * ROW + ROW / 2;
+          // rows pop in top to bottom; past ~12 rows they all go together
+          const delay = { animationDelay: `${80 + Math.min(i, 12) * 40}ms` };
           return (
-            <g key={w.key}>
+            <g key={w.key} className="dot-row">
+              <rect className="dot-hit" x={0} y={y - ROW / 2 + 2} width={W} height={ROW - 4} rx={6} />
               <text x={0} y={y + 4} fontSize="11" fill="var(--text-muted)">{w.label}</text>
               {w.dots.map((d) => (
                 <g key={d.key}>
                   <title>{`${d.name} ${pct(d.value)}${d.winner ? " (won)" : ""}`}</title>
-                  {d.winner && <circle cx={x(d.value)} cy={y} r={8.5} fill="none" stroke={d.color} strokeWidth="1.5" />}
-                  <circle cx={x(d.value)} cy={y} r={5} fill={d.color} stroke="var(--surface)" strokeWidth="1.5" />
+                  {d.winner && <circle cx={x(d.value)} cy={y} r={8.5} fill="none" stroke={d.color} strokeWidth="1.5" style={delay} />}
+                  <circle cx={x(d.value)} cy={y} r={5} fill={d.color} stroke="var(--surface)" strokeWidth="1.5" style={delay} />
                 </g>
               ))}
             </g>

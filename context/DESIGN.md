@@ -276,7 +276,7 @@ These defaults were chosen so building can start; Cole can change any of them be
 - [ ] Light mode only for v1
 - [ ] Backend additions 1–7 get added to PLAN.md as a backend phase before frontend work starts
 
-**Out of scope for v1:** dark mode, accounts or settings pages, push notifications or reminders, chat or comments, editing past weeks from the UI, admin screens (admin stays in cli.py), and installing as a phone app.
+**Out of scope for v1:** ~~dark mode~~ (added Dec 4, 2026; see "Dark mode" below), accounts or settings pages, push notifications or reminders, chat or comments, editing past weeks from the UI, admin screens (admin stays in cli.py), and installing as a phone app.
 
 ## Quick v1 build (Dec 3, 2026)
 
@@ -320,3 +320,36 @@ Screens for context/RESEARCH_PLAN.md, built from the same tokens and components.
 - **R7, elsewhere:** watchlist rows follow live trades too; the card's right label reads "Live · 3 of 25". Portfolios holdings (not frozen ones) and Standings' weekly result rows (not missed picks) are links to the stock page, like This week's.
 - **Pick from your watchlist (R6):** below the pick form's hint, a micro label "From your watchlist" and a wrapping row of `.btn small` buttons ("NVDA · Earnings Wed"). Taken stocks and your current pick are disabled (the existing disabled style). Empty list: one meta line with a `.text-link` to Research.
 - **Liberties:** past earnings are rows (actual vs expected, surprise %) instead of the dot chart in the plan, because rows read better at 375 px. Outside links (news, filings, company site) open in a new tab, and only http(s) links are shown.
+
+## Polish pass (Dec 4, 2026)
+
+Cole asked for "90% calm, 10% delightful": keep the look, add depth, motion and small details to what already exists (no new cards or colors). This section **replaces two earlier rules**: cards are no longer strictly flat (they get a faint resting shadow and lift on hover), and Inter is no longer the only face (a system monospace for tickers and countdowns). Everything else above still holds.
+
+**New tokens** (tokens.css): `--border-strong` (hover borders), `--ink-raised` (top of the primary button's gradient), `--accent-soft` and `--accent-glow` (10% and 6% --accent, for icon chips and hero glows), `--canvas-glass` / `--surface-glass` (translucent bars), `--shadow-card`, `--shadow-card-hover`, `--shadow-button`, `--highlight-inset`, `--font-mono` (system stack, nothing downloaded), `--ease-out`, `--ease-press`.
+
+| Area | What changed |
+| --- | --- |
+| Depth | Cards: 1px border plus `--shadow-card`; on hover (mouse only) they rise 1px with `--shadow-card-hover`. A faint accent glow at the top of the canvas. |
+| Hero card | `Card hero` (This week's Your pick, a portfolio's value, a stock's header): a soft accent glow in the top-right corner. One per screen. |
+| Glass | Tablet top bar and phone tab bar are translucent with a blur; the modal backdrop blurs. Cards stay solid. |
+| Nav | Desktop nav icons sit in round chips; the active link is a raised white pill with its icon in --accent on --accent-soft. Phone tab bar: active icon in --accent. |
+| Buttons | Primary: subtle top-to-bottom gradient and inner highlight. Outlined: hairline shadow, darker border on hover. All press to 97% scale. |
+| Tabs | Tabs and the segmented control get a pill that slides to the selected option (falls back to the old per-button background). |
+| Numbers | `CountUp`: hero numbers (portfolio value, a stock's price, their returns) count up on load and glide when they change. The resting text is always the API value formatted as before; screen readers get only that. |
+| Type | Page title 600 weight (24px from 768px); hero number 32px, 40px from 768px. Monospace for ticker monograms, the ticker input and countdowns. |
+| Badges | Hairline inner ring in their own color. `Badge pulse` adds a slow dot (the stock page's "Live"). |
+| Rows | Linked rows get a soft wash on hover; their avatar or monogram grows slightly. Avatars have a white ring; monograms a hairline border. |
+| Motion | Page head and top-level blocks rise in with a 60ms stagger; modals slide up (phone) or pop in (desktop); toasts fade out. Charts draw in: live bars grow from the zero line, weekly dots pop in row by row (hovering a week highlights its row), EPS / revenue / insider columns grow, analyst and 52-week bars sweep in. |
+| Loading and empty | Skeletons shimmer instead of pulsing. Empty states show a small dashed ring with a spark icon beside the message. |
+
+Reduced motion turns all of it off (the existing `prefers-reduced-motion` rule), and `CountUp` shows the final number at once. `Modal` now renders into `<body>` through a portal, because a lifted card's transform would otherwise trap the fixed overlay.
+
+## Dark mode (Dec 4, 2026)
+
+Cole asked for it after the polish pass (it was out of scope for v1). It follows the device's setting by default, and a switch pins Light or Dark.
+
+- **Tokens:** every color token in tokens.css is `light-dark(light, dark)`, picked by `color-scheme`. `<html data-theme="light|dark">` pins one; no attribute follows the system. Components didn't change: they already used only tokens. New tokens: `--on-ink` (text on --ink, since the primary button flips to a light pill in dark), `--scrim` (modal backdrop), `--logo-bg` (company logos keep a light tile, since they're drawn for white), `--shadow-press`, `--shadow-inset`.
+- **Dark palette:** canvas #0B0D10, surface #15181D, border #262A31, divider #1D2127, active pill #242930, text #E8EAED, muted #9AA1AB, ink #EEF0F2; accent #60A5FA, gain #4ADE80, loss #F87171; badge backgrounds are 13-14% tints with light text (#7DD3FC info, #FDBA74 warn). In dark mode, cards also get a 4% white top highlight, and shadows are deeper.
+- **Contrast** on the dark surface: text 14.8:1, muted 6.8, gain 10.2, loss 6.4, accent 7.0, badge text 10.5+. Player colors stay the same in both themes (white letters 5.0+; dots and bars 3.1-3.5:1 against the surface, above the 3:1 needed for graphics).
+- **Switch:** `ThemeSwitch` (components/ui) cycles System → Light → Dark, saved in localStorage (`jongstocken-theme`; System removes it). Desktop: at the bottom of the side nav, above "Signed in", with its label. Tablet: at the right of the top bar with its label. Phone: an icon-only 44px button in the top bar beside Rules.
+- **No flash:** a small inline script in index.html applies the saved choice and the phone's status-bar color (`theme-color`) before first paint; `lib/theme.ts` keeps `theme-color` in step afterwards, including when the system setting changes.

@@ -101,6 +101,8 @@ export function ColumnBars({ columns, label, values = true, domain }: {
             height={Math.max(Math.abs(y(c.value) - y(0)), 0.8)}
             rx={1.2}
             fill={c.value < 0 ? "var(--loss)" : "var(--accent)"}
+            className={c.value < 0 ? "neg" : undefined}
+            style={{ animationDelay: `${60 + i * 50}ms` }}
           >
             <title>{`${c.label}: ${c.text}`}</title>
           </rect>

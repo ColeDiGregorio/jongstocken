@@ -5,7 +5,7 @@ import { ApiError, api } from "../api/client";
 import { useMe, useParticipants, usePortfolio, usePortfolios } from "../api/hooks";
 import type { Participant, Portfolio, Position, Rollover, WeekSummary } from "../api/types";
 import { useWeeks } from "../api/hooks";
-import { Avatar, Badge, Card, Empty, ErrorNote, Modal, Monogram, Return, Row, Skeleton, SkeletonRows, Tabs, useToast } from "../components/ui";
+import { Avatar, Badge, Card, CountUp, Empty, ErrorNote, Modal, Monogram, Return, Row, Skeleton, SkeletonRows, Tabs, useToast } from "../components/ui";
 import { day, errorMessage, money, price, range } from "../lib/format";
 import { stockHref } from "../lib/research";
 
@@ -51,7 +51,7 @@ function PortfolioView({ who, me, people }: { who: number | "shared"; me: Partic
   const q = usePortfolio(who);
   const weeks = useWeeks();
   const weekById = new Map((weeks.data ?? []).map((w) => [w.id, w]));
-  if (q.isPending) return <div className="grid"><Card label="Value"><Skeleton h={40} w="35%" /></Card><Card label="Holdings"><SkeletonRows /></Card></div>;
+  if (q.isPending) return <div className="grid"><Card hero label="Value"><Skeleton h={40} w="35%" /></Card><Card label="Holdings"><SkeletonRows /></Card></div>;
   if (q.isError) return <Card label="Value"><ErrorNote error={q.error} retry={() => q.refetch()} /></Card>;
   const p = q.data;
   const shared = who === "shared";
@@ -91,7 +91,7 @@ function Hero({ p, shared }: { p: Portfolio; shared: boolean }) {
   if (Number(p.dollars_in) === 0) {
     const waiting = p.not_yet_priced.length > 0;
     return (
-      <Card label={label}>
+      <Card hero label={label}>
         <div className="stack" style={{ gap: 8 }}>
           <span className="hero-num" style={{ fontSize: 24 }}>{waiting ? "Not priced yet" : "Nothing invested yet"}</span>
           <span className="meta">
@@ -104,11 +104,11 @@ function Hero({ p, shared }: { p: Portfolio; shared: boolean }) {
     );
   }
   return (
-    <Card label={label}>
+    <Card hero label={label}>
       <div className="stack" style={{ gap: 8 }}>
-        <span className="hero-num">{money(p.value)}</span>
+        <span className="hero-num"><CountUp value={p.value} format={money} /></span>
         <div className="row-wrap">
-          <Return v={ratio(p.gain, p.dollars_in)} strong />
+          <Return v={ratio(p.gain, p.dollars_in)} strong animate />
           <span className="meta">{money(p.gain, true)} on {money(p.dollars_in)} put in</span>
         </div>
         <span className="meta">
