@@ -11,8 +11,8 @@ Every change gets an entry: date, phase or branch, what changed, and the parts i
 - `services/research.py`: one function per section, in-memory TTL cache, stale answers when Finnhub fails; percentages → fractions, market cap → dollars, times in ET.
 - `api/research.py`: `/api/v1/research/` search, recent (GET/POST), stocks/{ticker} (+ stats, analysts, news, peers, insiders, filings), market, calendar/earnings (allowed stocks only), calendar/ipo.
 - New table `research_views` (migration 0005): shared recently viewed, one row per ticker. Not a game fact.
-- Recorded Finnhub fixtures and `scripts/record_finnhub_fixtures.py`; 52 new tests (unit + integration).
-- Found: `securities.name` is empty for every stock (Tiingo's list has no names), so search matches tickers only. Options in RESEARCH_PLAN.md, open question 1.
+- Recorded Finnhub fixtures and `scripts/record_finnhub_fixtures.py`; 58 new tests (unit + integration).
+- Found: `securities.name` is empty for every stock (Tiingo's list has no names). Cole chose option A: under 5 local hits, search adds Finnhub name matches (`/search`, cached 24 h), allowed stocks only; search still works if Finnhub is down.
 
 **Parts touched:** backend/app (config, startup_check, providers/finnhub, services/research, services/errors, api/research, api/errors, main, db/models, db/repositories), backend/migrations (0005), backend/tests, backend/scripts, .env.example, context/ (RESEARCH_PLAN new, PLAN decisions, ARCHITECTURE, README, CHANGELOG).
 

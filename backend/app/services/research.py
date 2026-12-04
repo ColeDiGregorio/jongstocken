@@ -49,7 +49,13 @@ TTL = {
     "market_news": 10 * MINUTE,
     "earnings_calendar": 6 * HOUR,
     "ipo_calendar": 6 * HOUR,
+    "symbol_search": 24 * HOUR,
 }
+
+SEARCH_LIMIT = 10
+# Below this many local hits, Finnhub's name search fills in (securities.name is empty:
+# Tiingo's ticker list has no names; option A, decided by Cole 2026-12-04).
+FINNHUB_SEARCH_BELOW = 5
 
 MAX_CALENDAR_DAYS = 21
 MAX_NEWS_DAYS = 30
@@ -736,6 +742,45 @@ class Research:
         ipos.sort(key=lambda i: (i.date, i.name))
         return IpoCalendar(first=first, last=last, ipos=ipos, freshness=_freshness(cached))
 
+    # --- search ---------------------------------------------------------------------------
+
+    def search(self, session: Session, query: str) -> list[SearchHit]:
+        """Allowed stocks only. Our own list first (ticker prefix, or name where we have one);
+        with few hits and a query of 2+ characters, Finnhub's symbol search adds name
+        matches, kept only when the stock is allowed. If Finnhub can't answer, the local
+        hits alone are returned: search never fails because of Finnhub."""
+        query = query.strip()[:50]
+        hits = [
+            SearchHit(ticker=s.ticker, name=s.name, exchange=s.exchange)
+            for s in repo.search_active_securities(session, query, limit=SEARCH_LIMIT)
+        ]
+        if len(hits) >= FINNHUB_SEARCH_BELOW or len(query) < 2 or self.client is None:
+            return hits
+        q = query.lower()
+        try:
+            cached = self._fetch("symbol_search", q, call=lambda c: c.symbol_search(q))
+        except UnavailableError:
+            return hits
+        found: dict[str, str | None] = {}
+        for row in _list(_dict(cached.value).get("result")):
+            if _text(row.get("type")) != "Common Stock":
+                continue
+            try:
+                t = normalize_ticker(str(row.get("symbol") or ""))
+            except InvalidTickerError:
+                continue
+            found.setdefault(t, _text(row.get("description")))
+        known = repo.active_securities_by_ticker(session, found)
+        names = {h.ticker: h for h in hits}
+        merged = [
+            SearchHit(ticker=h.ticker, name=h.name or found.get(h.ticker), exchange=h.exchange)
+            for h in hits
+        ]
+        for t, name in found.items():
+            if t in known and t not in names and len(merged) < SEARCH_LIMIT:
+                merged.append(SearchHit(ticker=t, name=name, exchange=known[t].exchange))
+        return merged
+
     # --- shared recently viewed (research_views) ------------------------------------------
 
     def record_view(
@@ -752,13 +797,6 @@ class Research:
             session, ticker=ticker, name=name, participant_id=player.id, viewed_at=now
         )
         return RecentView(ticker=ticker, name=name, viewed_by=player.id, viewed_at=to_eastern(now))
-
-
-def search(session: Session, query: str) -> list[SearchHit]:
-    return [
-        SearchHit(ticker=s.ticker, name=s.name, exchange=s.exchange)
-        for s in repo.search_active_securities(session, query[:50])
-    ]
 
 
 def recent_views(session: Session) -> list[RecentView]:

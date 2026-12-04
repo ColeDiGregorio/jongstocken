@@ -117,7 +117,8 @@ Schema details worth knowing (`backend/app/db/models.py`, migration `0002`):
 - `providers/finnhub.py`: `FinnhubClient` (key in the `X-Finnhub-Token` header, Decimal JSON, 30 s timeout) and `WindowLimiter` (50 calls a minute, 20 a second, in memory). Not a `PriceProvider`.
 - `services/research.py`: `Research` = client + `TtlCache` (per endpoint TTLs, `TTL`); on a Finnhub failure or our cap, the last answer is served with `freshness.stale = true`, otherwise 503 (`research_busy`, `research_unavailable`). No key → 503 `research_not_configured`; prod only warns at start. Finnhub percentages become fractions; market caps become dollars; times are ET.
 - `api/research.py`: `/api/v1/research/...` (search, recent, stocks/{ticker} + stats, analysts, news, peers, insiders, filings, market, calendar/earnings, calendar/ipo). `get_research` gives one `Research` per process; tests override it.
-- Tests: recorded responses in `tests/fixtures/finnhub/` (re-record with `scripts/record_finnhub_fixtures.py`, about 18 calls).
+- Search: our `securities` first (ticker prefix; names are empty since Tiingo's list has none); under 5 hits, Finnhub's `/search` adds name matches for allowed stocks. A Finnhub failure never fails search.
+- Tests: recorded responses in `tests/fixtures/finnhub/` (re-record with `scripts/record_finnhub_fixtures.py`, about 19 calls).
 
 ## Extension points
 

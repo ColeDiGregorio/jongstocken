@@ -67,7 +67,11 @@ def allowed(monkeypatch):
         return SimpleNamespace(ticker=t, name=known[t]) if t in known else None
 
     def by_ticker(_session, tickers):
-        return {t: SimpleNamespace(ticker=t, name=known[t]) for t in tickers if t in known}
+        return {
+            t: SimpleNamespace(ticker=t, name=known[t], exchange="NYSE")
+            for t in tickers
+            if t in known
+        }
 
     monkeypatch.setattr(svc.repo, "get_active_security", get_active)
     monkeypatch.setattr(svc.repo, "active_securities_by_ticker", by_ticker)
@@ -345,3 +349,34 @@ def test_ipo_calendar(api, research):
     assert first.price == "10.00"
     assert first.shares == 10_000_000
     assert [i.date for i in cal.ipos] == sorted(i.date for i in cal.ipos)
+
+
+# --- search -------------------------------------------------------------------------------
+
+
+def local_hits(monkeypatch, rows):
+    monkeypatch.setattr(
+        svc.repo,
+        "search_active_securities",
+        lambda _session, _q, limit=10: [
+            SimpleNamespace(ticker=t, name=n, exchange="NYSE") for t, n in rows
+        ],
+    )
+
+
+def test_search_enough_local_hits_skips_finnhub(api, research, monkeypatch):
+    route = api.get(f"{API_URL}/search")
+    local_hits(monkeypatch, [(f"A{i}", None) for i in range(5)])
+    assert len(research.search(None, "a1")) == 5
+    assert route.call_count == 0
+
+
+def test_search_fills_missing_names_and_keeps_allowed_only(api, research, allowed, monkeypatch):
+    api.get(f"{API_URL}/search").mock(return_value=recorded("search_apple.json"))
+    local_hits(monkeypatch, [("AAPL", None)])
+    allowed.update({"AAPL": None, "SUNE": None})
+    hits = research.search(None, "apple")
+    assert [(h.ticker, h.name) for h in hits] == [
+        ("AAPL", "Apple Inc."),  # name from Finnhub
+        ("SUNE", "Pineapple Energy Inc"),
+    ]

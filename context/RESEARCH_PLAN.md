@@ -56,7 +56,7 @@ Limits: about 60 calls a minute (plus a per-second cap). The free plan is for pe
 
 | Endpoint | Finnhub calls | Cache | Returns |
 | --- | --- | --- | --- |
-| `GET /research/search?q=` | none (local `securities`) | none | Up to 10 allowed stocks by ticker prefix or name match |
+| `GET /research/search?q=` | local `securities`; `/search` when fewer than 5 hits | 24 h | Up to 10 allowed stocks: ticker prefix first, then Finnhub name matches (allowed only) |
 | `GET /research/stocks/{ticker}` | profile2 + quote | 24 h / 60 s | Name, logo, industry, exchange, market cap, IPO date, website; price, day change, day high/low, previous close; `allowed` badge |
 | `GET /research/stocks/{ticker}/stats` | metric | 6 h | 52-week high/low (+ dates), 5D/13W/26W/52W return, beta, P/E, forward P/E, EPS TTM, dividend yield, profit margin, revenue growth; quarterly EPS series for a small chart |
 | `GET /research/stocks/{ticker}/analysts` | recommendation + earnings | 24 h | Buy/hold/sell counts for the last 4 months; last 4 quarters EPS estimate vs actual and surprise %; next earnings date (from the earnings calendar cache) |
@@ -115,7 +115,4 @@ Errors use the usual `{code, message}`: 503 `research_not_configured`, `research
 
 ## Open questions for Cole
 
-1. **Company names (found in R1).** `securities.name` is empty for every stock: Tiingo's supported-tickers list has no names, so sync never fills them. Search therefore only matches tickers ("AAP" finds AAPL; "apple" finds nothing), and peers and earnings rows have no name. Options:
-   - **A (recommended):** when the local ticker search has few hits, also ask Finnhub's `/search` (free, one call, cached 24 h) and keep only allowed stocks. Names on peers and calendar rows stay empty (ticker only); the stock page itself has the name from its profile. No game change.
-   - B: fill `securities.name` from Finnhub profiles in a one-off CLI job (about 6,300 calls, about 2 hours under the cap). Writes a game table, so it's a core change.
-   - C: leave it: ticker-only search.
+None open. Answered: company names (found in R1: `securities.name` is empty, since Tiingo's ticker list has no names). Cole chose **A** (2026-12-04): when the local search has fewer than 5 hits, Finnhub's `/search` (cached 24 h) adds name matches, kept only for allowed stocks; it also fills in names for local hits. If Finnhub can't answer, search returns the local hits. Peers and earnings rows stay ticker-only when we have no name.

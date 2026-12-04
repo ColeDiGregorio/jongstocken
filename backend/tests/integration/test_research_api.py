@@ -57,6 +57,7 @@ def stocks(db):
         ("AVGO", "Broadcom Inc", "NASDAQ"),
         ("COST", "Costco Wholesale Corp", "NASDAQ"),
         ("APPX", "Gone Apple Co", "NASDAQ"),
+        ("MLP", None, "NYSE"),  # like prod: Tiingo's list has no names
     ]:
         rows[ticker] = repo.add_security(
             db, ticker=ticker, exchange=exchange, asset_type="Stock", name=name
@@ -70,6 +71,14 @@ def stocks(db):
 def api():
     with respx.mock(assert_all_called=False) as router:
         yield router
+
+
+@pytest.fixture(autouse=True)
+def finnhub_search(api):
+    """Finnhub's symbol search; finds nothing unless a test says otherwise."""
+    return api.get(f"{API_URL}/search").mock(
+        return_value=httpx.Response(200, json={"count": 0, "result": []})
+    )
 
 
 @pytest.fixture
@@ -120,9 +129,41 @@ def test_search_class_share_forms(client):
         assert hits[0]["ticker"] == "BRK-B"
 
 
-def test_search_empty_and_wildcards(client):
+def test_search_empty_and_wildcards(client, finnhub_search):
     assert client.get("/api/v1/research/search").json() == []
     assert client.get("/api/v1/research/search", params={"q": "%"}).json() == []
+    assert finnhub_search.call_count == 0  # under 2 characters: local only
+
+
+def test_search_adds_allowed_finnhub_name_matches(client, finnhub_search):
+    finnhub_search.return_value = recorded("search_apple.json")
+    hits = client.get("/api/v1/research/search", params={"q": "Apple"}).json()
+    assert finnhub_search.calls.last.request.url.params["q"] == "apple"
+    assert hits == [
+        {"ticker": "AAPL", "name": "Apple Inc", "exchange": "NASDAQ"},  # local first
+        {"ticker": "APLE", "name": "Apple Hospitality REIT Inc", "exchange": "NYSE"},
+        # from Finnhub, allowed here; PTIV, SUNE, PNPL... aren't securities, so left out
+        {"ticker": "MLP", "name": "Maui Land & Pineapple Company Inc", "exchange": "NYSE"},
+    ]
+
+
+def test_search_cached(client, finnhub_search):
+    for _ in range(2):
+        client.get("/api/v1/research/search", params={"q": "apple"})
+    assert finnhub_search.call_count == 1
+
+
+def test_search_survives_finnhub_failure(client, finnhub_search):
+    finnhub_search.return_value = httpx.Response(500, text="down")
+    resp = client.get("/api/v1/research/search", params={"q": "apple"})
+    assert resp.status_code == 200
+    assert {h["ticker"] for h in resp.json()} == {"AAPL", "APLE"}
+
+
+def test_search_without_key_is_local_only(client):
+    app.dependency_overrides[get_research] = lambda: svc.Research(client=None)
+    hits = client.get("/api/v1/research/search", params={"q": "apple"}).json()
+    assert {h["ticker"] for h in hits} == {"AAPL", "APLE"}
 
 
 # --- stock page ---------------------------------------------------------------------------

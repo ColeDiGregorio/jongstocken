@@ -34,9 +34,12 @@ def _today(now) -> date:
 
 
 @router.get("/search", response_model=list[svc.SearchHit])
-def search(session: SessionDep, q: Annotated[str, Query(max_length=50)] = "") -> list:
-    """Allowed stocks by ticker prefix or name, from our own list (no Finnhub call)."""
-    return svc.search(session, q)
+def search(
+    session: SessionDep, research: ResearchDep, q: Annotated[str, Query(max_length=50)] = ""
+) -> list:
+    """Allowed stocks by ticker prefix, plus Finnhub name matches when there are few hits
+    (filtered to allowed stocks). Never fails because of Finnhub."""
+    return research.search(session, q)
 
 
 @router.get("/recent", response_model=list[svc.RecentView])

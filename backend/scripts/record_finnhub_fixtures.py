@@ -1,7 +1,7 @@
 """Record real Finnhub responses as test fixtures (tests never call Finnhub).
 
 Run by hand, rarely: `uv run python scripts/record_finnhub_fixtures.py`
-Uses FINNHUB_API_KEY from .env and about 17 requests (a second apart). The key goes in a
+Uses FINNHUB_API_KEY from .env and about 19 requests (a second apart). The key goes in a
 header and responses contain no key. Long lists are cut to keep the fixtures small.
 """
 
@@ -35,6 +35,7 @@ REQUESTS = {
     "market_news.json": "/news?category=general",
     "earnings_calendar.json": "/calendar/earnings?from=2026-12-08&to=2026-12-14",
     "ipo_calendar.json": "/calendar/ipo?from=2026-12-01&to=2026-12-21",
+    "search_apple.json": "/search?q=apple&exchange=US",
     "candle_forbidden.json": "/stock/candle?symbol=AAPL&resolution=D&from=1764000000&to=1764800000",
 }
 

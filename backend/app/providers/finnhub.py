@@ -143,5 +143,8 @@ class FinnhubClient:
             params["symbol"] = finnhub_symbol(ticker)
         return self.get("/calendar/earnings", params)
 
+    def symbol_search(self, query: str) -> dict:
+        return self.get("/search", {"q": query, "exchange": "US"})
+
     def ipo_calendar(self, first: date, last: date) -> dict:
         return self.get("/calendar/ipo", {"from": first.isoformat(), "to": last.isoformat()})
