@@ -1,6 +1,6 @@
 # The Wheel — Build Plan v1
 
-Dec 4, 2026 · @Cole · Status: **Plan approved by Cole 2026-12-04 (W-D1–W-D11).** W1 built on branch `wheel-w1`, waiting for Cole's confirmation.
+Dec 4, 2026 · @Cole · Status: **Plan approved by Cole 2026-12-04 (W-D1–W-D11).** W1 done (PR #26). W2 built on branch `wheel-w2`, waiting for Cole.
 
 A benchmark that doesn't think: every week the Wheel "picks" one stock at random. It never wins a week and never takes a rank, but every week each player either **beat the Wheel** or **lost to it**, and that record is tracked. The question it answers: **are we better than random?**
 
@@ -10,8 +10,8 @@ The game itself doesn't change: winners, standings, the missed-pick penalty and 
 
 | # | Phase | Status |
 | --- | --- | --- |
-| W1 | The spin, the Wheel's results and prices (backend) | Built (branch `wheel-w1`), waiting for Cole |
-| W2 | API: the Wheel in week views, "vs the Wheel" scoreboard, its portfolio (backend) | Not started |
+| W1 | The spin, the Wheel's results and prices (backend) | Done (PR #26, merged by Cole 2026-12-04) |
+| W2 | API: the Wheel in week views, "vs the Wheel" scoreboard, its portfolio (backend) | Built (branch `wheel-w2`), waiting for Cole |
 | W3 | Frontend basics | Not started |
 
 Same workflow as the game: one phase at a time, each on its own branch, with a CHANGELOG entry and manual test steps, then stop for Cole's confirmation.
@@ -66,13 +66,16 @@ Idempotent: a week that already has a row is skipped. A week that is already fin
 
 ## Phase W2 — API (backend)
 
-- Week views (`/weeks/{id}`, `/weeks/current`, `/weeks/running`, `/standings/weekly/{week_id}`): a `wheel` block: `status` (`waiting` = spins at `lock_at` / `spun` / `no_spin`), and once spun the ticker, `pool_size`, `spun_at`, its return (so far in a running week, from the latest close and live quote like the players'), and each player's `vs_wheel` (beat / lost / tied / none) once final.
-- New router `api/wheel.py`:
-  - `GET /api/v1/wheel/scoreboard?scope=overall|YYYY-MM`: per player, weeks beat / lost / tied vs the Wheel, sum of weekly % minus the Wheel's over the same weeks; plus the Wheel's own sum of weekly % and the group line "weeks at least one of us beat the Wheel" and "weeks the Wheel beat all of us".
-  - `GET /api/v1/wheel/portfolio`: the Wheel's $1-per-spin portfolio, same shape as a personal portfolio (W-D10).
-- Tests: scoreboard on a seeded history with hand-checked numbers, including a void week, a no-spin week, a missed pick, and a tie.
+All read-only, computed on request (`services/wheel_board.py`, pure comparison in `domain/wheel.py`); nothing stored. Existing fields are unchanged; the Wheel is only added.
 
-**Done when** a seeded 5-week history returns the expected scoreboard and every existing endpoint's tests still pass unchanged.
+- Week views (`/weeks/current`, `/weeks/{id}`, `/standings/weekly/{week_id}`): a `wheel` block: `status` (`waiting` = not spun yet, spins at `spins_at`; `spun`; `sat_out` = its stock stopped before the week; `no_spin` = the week went final without one), `ticker`, `pool_size`, `spun_at`, and the official `start_price`, `end_price`, `return_pct` once scored.
+- `/weeks/running`: the same block plus its return so far (`latest_price`, `return_so_far`, `as_of`, `source`), worked out like the players' (latest close, moved by a newer live quote).
+- `/standings/weekly/{week_id}`: each result gets `vs_wheel` (`beat` / `lost` / `tied`; null in a void week or without a Wheel result). It compares the effective return, so a missed pick is compared with its penalty. Winners are unchanged: the Wheel never wins.
+- New router `api/wheel.py`:
+  - `GET /api/v1/wheel/scoreboard?scope=overall|YYYY-MM`: per player (biggest edge first), weeks compared, beat / lost / tied, their sum of weekly %, the Wheel's over the same weeks, and the edge (the difference); the Wheel's sum over all compared weeks; `weeks_any_beat` (at least one of us beat it) and `weeks_wheel_beat_all`. `not_compared` lists the finalized weeks left out, with why: `void`, `no_spin`, `sat_out` or `not_scored`. Bad scope: 422 `invalid_scope`.
+  - `GET /api/v1/wheel/portfolio`: $1 in every stock it landed on (locked, final and void weeks), valued like the players' portfolios (`services/valuation.py` now values anything with a key and legs); status `held` or `cash`. Never in Shared.
+
+**Done when** a seeded 5-week history with the Wheel returns the expected scoreboard and every existing endpoint's tests still pass unchanged.
 
 ## Phase W3 — Frontend basics
 

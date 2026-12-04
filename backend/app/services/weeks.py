@@ -10,6 +10,7 @@ from app.db import repositories as repo
 from app.db.models import Participant, Pick, Security, Week
 from app.domain.calendar import previous_week, to_eastern, week_containing, week_open_for_picks
 from app.services.errors import ConflictError, NotFoundError
+from app.services.wheel_board import WheelWeekView, wheel_week
 
 
 @dataclass(frozen=True)
@@ -27,6 +28,7 @@ class WeekView:
     accepting_picks: bool
     picks: list[PickView]
     missing: list[Participant]  # active players without a pick
+    wheel: WheelWeekView  # the Wheel's stock, once spun (context/WHEEL_PLAN.md)
 
 
 def picks_open_at(week: Week) -> datetime:
@@ -102,4 +104,5 @@ def week_view(session: Session, week: Week, now: datetime) -> WeekView:
         accepting_picks=accepting_picks(week, now),
         picks=picks,
         missing=missing,
+        wheel=wheel_week(session, week),
     )

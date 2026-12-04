@@ -10,7 +10,7 @@ from pydantic import BaseModel
 
 from app.api.deps import NowDep, SessionDep
 from app.api.errors import ApiError
-from app.api.schemas import ParticipantOut, WeekOut, WeekSummaryOut
+from app.api.schemas import ParticipantOut, WeekOut, WeekSummaryOut, WheelWeekOut
 from app.domain.calendar import to_eastern
 from app.services import weeks as svc
 from app.services.running import running
@@ -34,12 +34,22 @@ class LivePickOut(BaseModel):
     source: Literal["live", "close"] | None
 
 
+class RunningWheelOut(WheelWeekOut):
+    """The Wheel's stock this week with its return so far, like a pick's."""
+
+    latest_price: Decimal | None
+    return_so_far: Decimal | None  # provisional, like the picks' return_pct
+    as_of: datetime | None
+    source: Literal["live", "close"] | None
+
+
 class RunningWeekOut(BaseModel):
     week: WeekSummaryOut
     started: bool
     ended: bool  # past its last close; official results once finalize_week runs
     picks: list[LivePickOut]  # best return so far first
     missing: list[ParticipantOut]
+    wheel: RunningWheelOut
 
 
 # Declared before /weeks/{week_id} so "running" isn't read as an id.
@@ -51,13 +61,17 @@ def running_week(session: SessionDep, now: NowDep) -> RunningWeekOut:
     view = running(session, now)
     if view is None:
         raise ApiError(status.HTTP_404_NOT_FOUND, "no_running_week", "No week is running yet.")
+    live = view.wheel_row
+    wheel = WheelWeekOut.of(view.wheel).model_dump()
+    if live is not None and wheel["start_price"] is None:
+        wheel["start_price"] = live.start_price
     return RunningWeekOut(
         week=WeekSummaryOut.of(view.week),
         started=view.started,
         ended=view.ended,
         picks=[
             LivePickOut(
-                participant=ParticipantOut.of(r.participant),
+                participant=ParticipantOut.of(r.participant),  # type: ignore[arg-type]
                 ticker=r.ticker,
                 start_price=r.start_price,
                 latest_price=r.latest_price,
@@ -68,6 +82,13 @@ def running_week(session: SessionDep, now: NowDep) -> RunningWeekOut:
             for r in view.rows
         ],
         missing=[ParticipantOut.of(p) for p in view.missing],
+        wheel=RunningWheelOut(
+            **wheel,
+            latest_price=live.latest_price if live else None,
+            return_so_far=live.return_pct if live else None,
+            as_of=to_eastern(live.as_of) if live and live.as_of else None,
+            source=live.source if live else None,  # type: ignore[arg-type]
+        ),
     )
 
 

@@ -6,12 +6,13 @@ Returns and dollar values are decimal strings (never floats): returns are fracti
 
 from datetime import date
 from decimal import Decimal
+from typing import Literal
 
 from fastapi import APIRouter
 from pydantic import BaseModel
 
 from app.api.deps import NowDep, SessionDep
-from app.api.schemas import ParticipantOut, WeekSummaryOut
+from app.api.schemas import ParticipantOut, WeekSummaryOut, WheelWeekOut
 from app.db.models import Participant
 from app.domain.standings import Ranked
 from app.services import standings as svc
@@ -29,6 +30,7 @@ class WeeklyResultOut(BaseModel):
     effective_return_pct: Decimal | None  # after the missed-pick rule; null in a void week
     is_winner: bool
     credited_from: ParticipantOut | None  # missed: picks-value $1 is credited in their pick
+    vs_wheel: Literal["beat", "lost", "tied"] | None  # null: void, or no Wheel result
 
 
 class WeeklyStandingsOut(BaseModel):
@@ -37,6 +39,7 @@ class WeeklyStandingsOut(BaseModel):
     winners: list[ParticipantOut]
     missed: list[ParticipantOut]
     results: list[WeeklyResultOut]  # best effective return first
+    wheel: WheelWeekOut  # a benchmark beside the results; never a winner
 
     @classmethod
     def of(cls, s: svc.WeeklyStandings) -> "WeeklyStandingsOut":
@@ -64,9 +67,11 @@ class WeeklyStandingsOut(BaseModel):
                     effective_return_pct=r.result.effective_return_pct,
                     is_winner=r.result.is_winner,
                     credited_from=ParticipantOut.of(r.credited_from) if r.credited_from else None,
+                    vs_wheel=r.vs_wheel,
                 )
                 for r in rows
             ],
+            wheel=WheelWeekOut.of(s.wheel),
         )
 
 
