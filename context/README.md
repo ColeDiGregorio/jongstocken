@@ -23,3 +23,32 @@ uv run ruff format .         # format (CI runs `ruff format --check`)
 ```
 
 Before you start: copy `.env.example` to `.env` at the repo root and fill in your own values. Never commit `.env`.
+
+## Running with Docker
+
+From the repo root (needs Docker running):
+
+```bash
+docker compose up -d --build     # db + api; migrations run on api start
+curl http://127.0.0.1:8000/health   # {"status":"ok","database":"ok"}
+open http://127.0.0.1:8000/docs     # interactive API docs
+docker compose logs -f api
+docker compose down              # stop (data kept in the pgdata volume)
+```
+
+## Integration tests (real Postgres)
+
+Tests in `backend/tests/integration/` skip unless `TEST_DATABASE_URL` is set, and refuse any database whose name doesn't end in `_test` (they drop and rebuild the schema). CI runs them against its own Postgres.
+
+One-time local setup, with `docker compose up -d db` running:
+
+```bash
+set -a; . ./.env; set +a
+docker compose exec db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "CREATE DATABASE jongstocken_test"
+```
+
+Then from `backend/`:
+
+```bash
+TEST_DATABASE_URL="postgresql+psycopg://$POSTGRES_USER:$POSTGRES_PASSWORD@localhost:5432/jongstocken_test" uv run pytest
+```
