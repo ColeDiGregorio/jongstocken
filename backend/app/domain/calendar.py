@@ -58,6 +58,7 @@ def trading_days(first: date, last: date) -> tuple[date, ...]:
     """NYSE sessions from first to last, both inclusive."""
     _check_range(first)
     _check_range(last)
+    first = max(first, _nyse().first_session.date())  # CALENDAR_START may be a holiday
     if last < first:
         return ()
     return tuple(ts.date() for ts in _nyse().sessions_in_range(first, last))

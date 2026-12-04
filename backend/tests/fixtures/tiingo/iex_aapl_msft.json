@@ -1,0 +1,43 @@
+{
+  "status_code": 200,
+  "json": [
+    {
+      "ticker": "MSFT",
+      "timestamp": "2026-12-03T21:00:00+00:00",
+      "lastSaleTimestamp": null,
+      "quoteTimestamp": null,
+      "open": 470.31,
+      "high": 470.31,
+      "low": 465.51,
+      "mid": null,
+      "tngoLast": 467.11,
+      "last": null,
+      "lastSize": null,
+      "bidSize": null,
+      "bidPrice": null,
+      "askPrice": null,
+      "askSize": null,
+      "volume": 20082298,
+      "prevClose": 476.54
+    },
+    {
+      "ticker": "AAPL",
+      "timestamp": "2026-12-03T21:00:00+00:00",
+      "lastSaleTimestamp": null,
+      "quoteTimestamp": null,
+      "open": 349.485,
+      "high": 349.485,
+      "low": 343.72,
+      "mid": null,
+      "tngoLast": 346.85,
+      "last": null,
+      "lastSize": null,
+      "bidSize": null,
+      "bidPrice": null,
+      "askPrice": null,
+      "askSize": null,
+      "volume": 33008361,
+      "prevClose": 350.95
+    }
+  ]
+}
