@@ -2,6 +2,20 @@
 
 Every change gets an entry: date, phase or branch, what changed, and the parts it touched. Newest first.
 
+## 2026-12-04 — The Wheel W1: spin, results and prices (branch wheel-w1)
+
+**What:** Phase W1 of context/WHEEL_PLAN.md (decisions W-D1–W-D11, approved by Cole). The Wheel spins a random stock for every locked week and gets its own weekly return; the game's results never change.
+
+- New fact table `wheel_picks` (migration 0007, core): week, stock, pool size, tries, spun time; plus derived start/end price and return (NULL until scored).
+- `domain/wheel.py` (pure): `spin(pool, rng)`.
+- `services/wheel.py`: `spin_due_weeks` (pool = every pickable stock minus the week's picks; the drawn stock must have traded on each of the 5 trading days before the lock day, one Tiingo request, else draw again, at most 5 per run), `spin_by_hand`, `score_wheel` (only once the game's week is final or void; the game never waits), `rescore_all`.
+- New jobs `spin_wheel` (hourly at :05) and `score_wheel` (hourly at :10), both also run on worker start. CLI: `spin WEEK_ID`; `recompute` also rebuilds the Wheel.
+- The Wheel's stocks join `price_needs` (running, then held forever) and live quotes. Cost: one more stock a week, at most 5 extra requests per spin.
+- Week 1: deployed before it goes final (Mon Dec 14, 7:00 PM ET), the job spins it on its own; after that, `cli.py spin 1`.
+- Tests: 471 passing (25 new: spin fairness, check window incl. Thanksgiving week, pool, retries, give-up, provider errors, scoring incl. split, stopped mid-week, stopped before the week, void, missing price, rescore, CLI). The full fake week now includes the Wheel, with the players' results unchanged.
+
+**Parts touched:** backend/app (db/models, db/repositories, domain/wheel new, services/wheel new, services/fetching, services/live, jobs/runner, jobs/worker, cli), backend/migrations (0007 new), backend/tests (unit/domain/test_wheel_spin new, integration/test_wheel_jobs new, integration/test_jobs_full_week, integration/test_migrations), context/ (WHEEL_PLAN, ARCHITECTURE, README, CHANGELOG).
+
 ## 2026-12-04 — Plan: the Wheel, a random-stock benchmark (branch docs-market-strip-done)
 
 **What:** Cole asked to plan a weekly random stock pick, to answer "are we better than random?". New context/WHEEL_PLAN.md: three phases (W1 spin, the Wheel's results and prices; W2 API and a "vs the Wheel" scoreboard; W3 frontend basics). Cole confirmed W-D1–W-D8: a benchmark that never wins or ranks, but each player's beat/lost/tied vs it is tracked; spins right after the lock from any stock the players can pick, minus the week's picks; missed-pick penalty and void weeks unchanged; a stopped stock stays cash; no spin = sits the week out; starts with week 1. Then W-D9–W-D11: its own table `wheel_picks` (not a participant row), its own $1-per-spin portfolio (not in Shared), named "The Wheel" with the site's display name changeable later. Plan approved; nothing built.

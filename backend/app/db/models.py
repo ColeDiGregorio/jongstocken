@@ -1,5 +1,6 @@
-"""The eight fact tables (context/PLAN.md, "Data model"), plus two display tables:
-live_quotes (game) and research_views (Research section).
+"""The eight fact tables (context/PLAN.md, "Data model"), the Wheel's table (wheel_picks,
+context/WHEEL_PLAN.md), plus display tables: live_quotes (game), research_views and
+watchlist_items (Research section).
 
 Portfolios and standings are computed from the facts, never stored by hand.
 Prices are NUMERIC(14,4), returns NUMERIC(12,8); timestamps are timestamptz (UTC).
@@ -15,6 +16,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Index,
+    Integer,
     Numeric,
     String,
     Text,
@@ -182,6 +184,36 @@ class WeekResult(Base):
             "missed OR (start_price IS NOT NULL AND end_price IS NOT NULL"
             " AND return_pct IS NOT NULL)",
             name="picked_has_prices",
+        ),
+    )
+
+
+class WheelPick(Base):
+    """The Wheel's stock for a week: a random allowed stock nobody picked, drawn right after
+    the lock (context/WHEEL_PLAN.md, approved by Cole 2026-12-04). A benchmark only: the
+    game's scoring, standings and portfolios never read this table.
+
+    The spin is a fact. The prices and return are derived (filled by score_wheel once the
+    week is final, rebuilt by recompute), like week_results; NULL until then."""
+
+    __tablename__ = "wheel_picks"
+
+    week_id: Mapped[int] = mapped_column(ForeignKey("weeks.id"), primary_key=True)
+    security_id: Mapped[int] = mapped_column(ForeignKey("securities.id"))
+    pool_size: Mapped[int] = mapped_column(Integer)  # stocks it could have landed on
+    tries: Mapped[int] = mapped_column(Integer)  # draws until one passed the 5-day check
+    spun_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    start_price: Mapped[Decimal | None] = mapped_column(PRICE)
+    end_price: Mapped[Decimal | None] = mapped_column(PRICE)
+    return_pct: Mapped[Decimal | None] = mapped_column(RETURN)
+
+    __table_args__ = (
+        CheckConstraint("pool_size > 0", name="pool_size_positive"),
+        CheckConstraint("tries > 0", name="tries_positive"),
+        CheckConstraint(
+            "(start_price IS NULL) = (end_price IS NULL)"
+            " AND (start_price IS NULL) = (return_pct IS NULL)",
+            name="scored_together",
         ),
     )
 

@@ -11,8 +11,11 @@ schedule here, and a job that runs late or twice changes nothing.
 | fetch_prices  | 6:00 PM, then batches at 7:30-10:30 PM, Mon-Fri |
 | reconcile     | 6:30 PM, Mon-Fri                              |
 | finalize_week | every hour on the hour (acts from 7:00 PM on a week's last day) |
+| spin_wheel    | every hour at :05 (acts on a locked week the Wheel hasn't spun) |
+| score_wheel   | every hour at :10 (acts once the week is final)               |
 
-On start, lock_week and finalize_week run once to catch up on anything missed while down.
+spin_wheel at :05 runs just after each lock (1:00 PM or 4:00 PM). On start, lock_week,
+finalize_week, spin_wheel and score_wheel run once to catch up on anything missed while down.
 
 Run: python -m app.jobs.worker
 """
@@ -39,9 +42,11 @@ SCHEDULE: dict[str, list[dict]] = {
     ],
     "reconcile": [dict(day_of_week="mon-fri", hour=18, minute=30)],
     "finalize_week": [dict(minute=0)],
+    "spin_wheel": [dict(minute=5)],
+    "score_wheel": [dict(minute=10)],
 }
 
-CATCH_UP = ("lock_week", "finalize_week")
+CATCH_UP = ("lock_week", "finalize_week", "spin_wheel", "score_wheel")
 
 
 def _safe(name: str) -> None:

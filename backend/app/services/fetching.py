@@ -4,6 +4,8 @@ What needs prices:
 - Running picks (locked weeks): every trading day of the week so far. Fetched first.
 - Held positions (every pick of a locked or final week, held forever): each stock the
   position has held (the pick's stock, then each rollover), from the day it was bought.
+- The Wheel's stocks (context/WHEEL_PLAN.md): its running stock with the running picks,
+  then every stock it has landed on, held forever like a pick.
 
 Rollovers waiting for their buy-day open get their start price once it is stored.
 
@@ -69,6 +71,10 @@ def price_needs(session: Session) -> list[Need]:
         add(session.get_one(Security, pick.security_id), week.start_date, week.status == "locked")
         for rollover in repo.list_rollovers(session, pick.id):
             add(session.get_one(Security, rollover.to_security_id), rollover.rolled_on, False)
+    wheel_weeks = {w.id: w for w in repo.list_weeks_by_status(session, "locked", "final", "void")}
+    for spun in repo.list_wheel_picks(session, wheel_weeks):
+        week = wheel_weeks[spun.week_id]
+        add(session.get_one(Security, spun.security_id), week.start_date, week.status == "locked")
     return sorted(needs.values(), key=lambda n: (not n.running, n.security.ticker))
 
 

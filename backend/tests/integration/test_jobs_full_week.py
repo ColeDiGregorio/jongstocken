@@ -8,10 +8,19 @@ Hand-checked results:
 - Jon, MSFT: open 200, 2-for-1 split on Dec 10, close 95 on Dec 14 → 95 × 2 / 200 − 1 = −5%.
 - Aditya: no pick → missed, gets the worst submitted return (−5%), can't win.
 Cole wins.
+
+The Wheel (context/WHEEL_PLAN.md) spins at the lock. The fake lists only AAPL, MSFT and
+NVDA, so with AAPL and MSFT picked it can only land on NVDA (a pool of 1):
+- NVDA: open 50 on Dec 8, close 52 on Dec 14 → 52 / 50 − 1 = +4%. Never changes the game's
+  results: Cole beat it, Jon and Aditya lost to it (that comparison is W2's).
+The test's wheel always takes the lowest id left, so week 2 (locked Dec 14, nobody picked)
+tries AAPL and MSFT first: neither has a bar on Dec 7, so both fail the 5-day check and it
+lands on NVDA on its third try.
 """
 
 from datetime import date, datetime, timedelta
 from decimal import Decimal
+from random import Random
 
 import pytest
 import time_machine
@@ -20,12 +29,13 @@ from sqlalchemy import select
 from app import cli
 from app.config import Settings
 from app.db import repositories as repo
-from app.db.models import DailyPrice, LiveQuote, Week, WeekResult
+from app.db.models import DailyPrice, LiveQuote, Week, WeekResult, WheelPick
 from app.db.seed import seed_participants
 from app.domain.calendar import EASTERN, trading_days
 from app.jobs.runner import JOBS, run_job
 from app.providers.base import DailyBar
-from app.providers.fake import FakeProvider
+from app.providers.fake import FakeProvider, _listing
+from app.services import wheel
 from app.services.picks import submit_pick
 
 
@@ -58,13 +68,43 @@ MSFT = bars(
         (14, "100", "95", "1"),
     ]
 )
+NVDA = [
+    DailyBar(date(2026, 11, 30), Decimal("48"), Decimal("49"), Decimal("1"), 500_000),
+    *bars(
+        [
+            (1, "49", "48", "1"),
+            (2, "48", "49", "1"),
+            (3, "49", "50", "1"),
+            (4, "50", "49", "1"),
+            (7, "49", "50", "1"),
+            (8, "50", "51", "1"),
+            (9, "51", "53", "1"),
+            (10, "53", "52", "1"),
+            (11, "52", "51", "1"),
+            (14, "51", "52", "1"),
+        ]
+    ),
+]
+
+
+class LowestFirst(Random):
+    """A wheel that always lands on the lowest id left (the pool comes sorted)."""
+
+    def choice(self, seq):
+        return seq[0]
+
+
+@pytest.fixture(autouse=True)
+def predictable_wheel(monkeypatch):
+    monkeypatch.setattr(wheel, "RNG", LowestFirst())
 
 
 @pytest.fixture
 def fake():
     return FakeProvider(
-        bars={"AAPL": AAPL, "MSFT": MSFT},
-        quotes={"AAPL": Decimal("103.25"), "MSFT": Decimal("207.5")},
+        bars={"AAPL": AAPL, "MSFT": MSFT, "NVDA": NVDA},
+        listings=[_listing("AAPL"), _listing("MSFT"), _listing("NVDA")],
+        quotes={"AAPL": Decimal("103.25"), "MSFT": Decimal("207.5"), "NVDA": Decimal("52.5")},
     )
 
 
@@ -97,6 +137,10 @@ def state(db) -> dict:
             for p in db.scalars(select(DailyPrice).order_by("security_id", "trade_date"))
         ],
         "quotes": [(q.security_id, q.price) for q in db.scalars(select(LiveQuote))],
+        "wheel": [
+            (w.week_id, w.security_id, w.pool_size, w.tries, w.start_price, w.return_pct)
+            for w in db.scalars(select(WheelPick).order_by(WheelPick.week_id))
+        ],
     }
 
 
@@ -144,6 +188,10 @@ def test_full_fake_week(db, fake, players, capsys):
             (date(2026, 12, 8), ["aditya"])
         ]
         assert result.opened == [date(2026, 12, 15)]
+        # 4:05 PM: the Wheel spins (one request: NVDA traded on Nov 30 .. Dec 4).
+        spun = run_job("spin_wheel", session=db, provider=fake)
+        assert str(spun) == f"week {week.id}: the Wheel landed on NVDA"
+        assert fake.calls[-1] == ("daily_bars", "NVDA", "2026-11-30", "2026-12-04")
         locked = state(db)
         run_all(db, fake)
         assert state(db) == locked
@@ -151,8 +199,12 @@ def test_full_fake_week(db, fake, players, capsys):
 
     # Wed Dec 9, 11:00 AM: live prices for the running picks (display only).
     with time_machine.travel(et(12, 9, 11), tick=False):
-        assert str(run_job("snapshot_live", session=db, provider=fake)) == "2 of 2 quote(s) stored"
-    assert sorted(q[1] for q in state(db)["quotes"]) == [Decimal("103.25"), Decimal("207.5")]
+        assert str(run_job("snapshot_live", session=db, provider=fake)) == "3 of 3 quote(s) stored"
+    assert sorted(q[1] for q in state(db)["quotes"]) == [
+        Decimal("52.5"),
+        Decimal("103.25"),
+        Decimal("207.5"),
+    ]
 
     # Each trading day: fetch at 6:00 PM, reconcile at 6:30 PM, each run twice.
     for day in trading_days(date(2026, 12, 8), date(2026, 12, 14)):
@@ -163,9 +215,10 @@ def test_full_fake_week(db, fake, players, capsys):
                 run_all(db, fake)
                 assert state(db) == after_first
         stored = [p[1] for p in state(db)["prices"]]
-        assert stored.count(day) == 2  # both stocks have the day's bar
-    # One request per stock per day; reruns and reconcile found nothing missing.
-    assert price_requests(fake) == 2 * 5
+        assert stored.count(day) == 3  # both picks and the Wheel's stock have the day's bar
+    # One request per stock per day, plus one check for week 1's spin and three for week 2's
+    # (locked at Dec 14's 6:00 PM run); reruns and reconcile found nothing missing.
+    assert price_requests(fake) == 3 * 5 + 1 + 3
 
     # Mon Dec 14, 4:00 PM: the next week locks (nobody picked it).
     with time_machine.travel(et(12, 14, 16), tick=False):
@@ -174,13 +227,16 @@ def test_full_fake_week(db, fake, players, capsys):
     with time_machine.travel(et(12, 14, 19), tick=False):
         result = run_job("finalize_week", session=db, provider=fake)
         assert result.finalized == [(week.id, "final")]
+        # 7:10 PM: the Wheel's result, after the game's.
+        scored = run_job("score_wheel", session=db, provider=fake)
+        assert str(scored) == f"week {week.id}: the Wheel returned 0.04000000"
 
         final = state(db)
         calls = len(fake.calls)
         run_all(db, fake)
         run_all(db, fake)
         assert state(db) == final
-        assert price_requests(fake) == 2 * 5
+        assert price_requests(fake) == 3 * 5 + 1 + 3
         assert len(fake.calls) == calls
 
     assert [w for w in final["weeks"]] == [
@@ -207,11 +263,18 @@ def test_full_fake_week(db, fake, players, capsys):
         False,
     )
     assert r[aditya.id][2:] == (None, None, None, True, Decimal("-0.05000000"), False)
+    nvda = repo.get_active_security(db, "NVDA")
+    assert final["wheel"] == [
+        (week.id, nvda.id, 1, 1, Decimal("50.0000"), Decimal("0.04000000")),
+        (week.id + 1, nvda.id, 3, 3, None, None),  # running; scored once final
+    ]
 
     # cli.py recompute rebuilds the same results.
     with time_machine.travel(et(12, 14, 20), tick=False):
         assert cli.main(["recompute"], session=db, provider=fake) == 0
-    assert "changed: none" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "rebuilt 1 week(s); changed: none" in out
+    assert "the Wheel: rebuilt 1 week(s); changed: none" in out
     assert state(db) == final
 
 

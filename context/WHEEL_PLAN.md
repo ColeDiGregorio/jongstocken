@@ -1,6 +1,6 @@
 # The Wheel — Build Plan v1
 
-Dec 4, 2026 · @Cole · Status: **Plan approved by Cole 2026-12-04 (W-D1–W-D11).** Nothing built yet; W1 is next.
+Dec 4, 2026 · @Cole · Status: **Plan approved by Cole 2026-12-04 (W-D1–W-D11).** W1 built on branch `wheel-w1`, waiting for Cole's confirmation.
 
 A benchmark that doesn't think: every week the Wheel "picks" one stock at random. It never wins a week and never takes a rank, but every week each player either **beat the Wheel** or **lost to it**, and that record is tracked. The question it answers: **are we better than random?**
 
@@ -10,7 +10,7 @@ The game itself doesn't change: winners, standings, the missed-pick penalty and 
 
 | # | Phase | Status |
 | --- | --- | --- |
-| W1 | The spin, the Wheel's results and prices (backend) | Not started |
+| W1 | The spin, the Wheel's results and prices (backend) | Built (branch `wheel-w1`), waiting for Cole |
 | W2 | API: the Wheel in week views, "vs the Wheel" scoreboard, its portfolio (backend) | Not started |
 | W3 | Frontend basics | Not started |
 
@@ -22,28 +22,28 @@ Same workflow as the game: one phase at a time, each on its own branch, with a C
 | --- | --- | --- |
 | W-D1 | **A benchmark, not a competitor.** The Wheel never wins or shares a week and has no rank in standings. Each week every player gets a result **vs the Wheel**: beat, lost or tied (by effective return, rounded to 8 places like every result). Those records are tracked weekly, monthly and overall. | Cole: "more like a benchmark, but we want to track if we lost to it." |
 | W-D2 | **It spins right after the week locks** (normally Monday 4:00 PM ET), from stocks nobody picked that week, and buys at the same first open as everyone. | Picks are final by then: the Wheel can't take a stock someone wanted, and nobody can react to it. |
-| W-D3 | **It can land on any stock the players can pick** (an active allowed security), minus that week's picks. To keep a stock with no trades from blocking the Wheel's result, a drawn stock must have a Tiingo bar on each of the 5 trading days before the lock; if not, it spins again (at most 5 tries). No price floor and no index list. | Same menu as the players. The 5-day check is a data-safety check, not a choice of stocks. |
+| W-D3 | **It can land on any stock the players can pick** (an active allowed security), minus that week's picks. To keep a stock with no trades from blocking the Wheel's result, a drawn stock must have traded (a Tiingo bar with volume) on each of the 5 trading days before the lock day; if not, it spins again (at most 5 tries). No price floor and no index list. | Same menu as the players. The 5-day check is a data-safety check, not a choice of stocks. |
 | W-D4 | **A missed pick is unchanged:** the worst *player's* return; the Wheel's return never counts, and nobody is credited $1 in a Wheel stock. A missed player still gets a result vs the Wheel, from that effective return. | Cole: yes. Follows from W-D1 too: the Wheel isn't in the game's scoring. |
 | W-D5 | **A void week stays void** (all three players missed). The Wheel's return is still recorded, but nobody has a result vs it that week. | Cole: yes. |
 | W-D6 | **Its stock stops trading → it stays cash** at its last close (no rollover). | Cole: yes. Nobody decides for the Wheel. |
 | W-D7 | **No spin that week** (Tiingo down all evening, worker down) → **the Wheel sits the week out**, shown as "no spin". Nobody has a result vs it that week. The game's finalize never waits for the Wheel. | Cole: yes. |
-| W-D8 | **It starts with the first week** (week 1, Dec 8–14, locks Mon Dec 7, 4:00 PM ET). If W1 isn't deployed by then, Cole spins week 1 once with `cli.py spin 1` after deploying: the same draw and same 5-day check as of that week's lock, bought at that week's first open. | Cole: "first week starts with us." The draw uses only randomness, never prices after the lock, so a late spin is just as fair. |
+| W-D8 | **It starts with the first week** (week 1, Dec 8–14, locks Mon Dec 7, 4:00 PM ET). If W1 is deployed after that lock but before week 1 goes final (Mon Dec 14, 7:00 PM ET), the hourly job spins it on its own; after that, Cole spins it once with `cli.py spin 1`. Either way: the same pool and 5-day check as of that week's lock, bought at that week's first open. | Cole: "first week starts with us." The draw uses only randomness, never prices after the lock, so a late spin is just as fair. |
 | W-D9 | **Its own tables, not a participant.** One new fact table `wheel_picks` (week_id PK → weeks, security_id → securities, pool_size, tries, spun_at) plus a derived column `return_pct` (NULL until scored; rebuilt by `recompute`, like week_results). Migration 0007. | Players, standings and the game's scoring can't pick it up by accident. A participant row would mean skipping it everywhere players are listed, ranked or scored. |
 | W-D10 | **The Wheel has its own portfolio:** $1 in every stock it lands on, held forever, cash when a stock stops. Never part of Shared. | The long-run answer to "are we better than random". Nobody puts real money in it. |
 | W-D11 | **Name: "The Wheel"** in code and API (`wheel`). The name shown on the site is one frontend constant, so a nickname later is a one-line change. | Cole: the frontend name may get a nickname later. |
 
 ## How it works
 
-**The spin** (W1). A new job `spin_wheel` runs just after each lock (1:05 PM and 4:05 PM Mon–Fri, like lock_week's 1 PM and 4 PM) and then hourly. For every **locked** week without a `wheel_picks` row:
+**The spin** (W1). A new job `spin_wheel` runs every hour at :05, so just after each lock (lock_week runs at 1:00 and 4:00 PM), and once when the worker starts. For every **locked** week without a `wheel_picks` row (even mid-week: a late spin is just as fair, W-D8):
 
 1. Pool = active allowed securities, minus that week's picks, minus stocks with `last_trade_date` set.
 2. Draw one with `secrets.SystemRandom` (the OS's randomness, unseeded, so nobody can predict it).
-3. Check it: a stored or fetched bar for each of the 5 trading days before the lock (`ensure_daily_prices`, one Tiingo request). If any is missing, draw again; after 5 tries, retry next run.
+3. Check it: one Tiingo request for the 5 trading days before the lock day (the lock day's own bar isn't published yet at 4:05 PM); every day needs a bar with volume. Nothing is stored. If it fails, or Tiingo doesn't know the ticker, draw again; after 5 tries, retry next run. A rate limit or Tiingo error stops the run and saves nothing.
 4. Save the `wheel_picks` row.
 
 Idempotent: a week that already has a row is skipped. A week that is already final is never spun by the job, only by `cli.py spin WEEK_ID` (W-D7, W-D8). The draw (`spin(pool, rng)`) is pure, in `domain/wheel.py`; tests pass a seeded `random.Random`.
 
-**The Wheel's result** (W1). Its return uses the same formula as a pick (`domain.scoring.pick_return`: first open to last close, splits applied, a stopped stock ends at its last close). It's scored by a new step `score_wheel` that runs inside the hourly finalize job, **after** the game's finalize and independently of it: the game's week goes final without waiting for the Wheel, and if the Wheel's price is missing it simply retries next hour. `recompute` rebuilds it too.
+**The Wheel's result** (W1). Its return uses the same formula as a pick (`domain.scoring.pick_return`: first open to last close, splits applied, a stopped stock ends at its last close). It's scored by its own job `score_wheel` (every hour at :10, after finalize_week at :00), only once the game's week is final or void: the game's week goes final without waiting for the Wheel, and if the Wheel's price is missing it simply retries next hour. `recompute` rebuilds it too.
 
 **Vs the Wheel** (W2). Pure `domain/wheel.py: versus(player_returns, wheel_return)` → beat / lost / tied per player for one week, from `week_results.effective_return_pct` and `wheel_picks.return_pct`. No result when the week is void, the Wheel didn't spin, or its return isn't scored yet. Records are computed on request, never stored.
 
@@ -57,9 +57,9 @@ Idempotent: a week that already has a row is skipped. A week that is already fin
 
 - Migration `0007` + `models.py` (core, Cole reviews): table `wheel_picks` (W-D9).
 - `domain/wheel.py`: `spin(pool, rng)`. Tests: seeded draws, empty pool.
-- `services/wheel.py`: `spin_due_weeks(session, provider, now)` (pool, 5-day check, save) and `spin_week(session, provider, week_id)` for the CLI; `score_wheel(session, now)`.
+- `services/wheel.py`: `spin_due_weeks` (job), `spin_by_hand` (CLI), `score_wheel` (job), `rescore_all` (recompute).
 - `services/prices.py` / `services/fetching.py`: Wheel picks in `price_needs`. `services/live.py`: the running Wheel stock. `services/results.py`: `recompute_all` also rescores the Wheel.
-- `jobs/worker.py`: job `spin_wheel`; `score_wheel` after finalize. `cli.py`: `run spin_wheel`, `spin WEEK_ID`.
+- `jobs/`: jobs `spin_wheel` (hourly at :05) and `score_wheel` (hourly at :10), both also on worker start. `cli.py`: `run spin_wheel`, `run score_wheel`, `spin WEEK_ID`; `recompute` also rebuilds the Wheel.
 - Tests (fake provider only, no Tiingo): pool excludes the week's picks and stopped stocks; 5-day check retries and gives up after 5; rerun spins nothing new; a final week isn't spun by the job but is by the CLI; the Wheel's return with a split and with a stock that stops mid-week; the game's finalize doesn't wait for it; the game's week results are identical with and without the Wheel.
 
 **Done when** a frozen-time fake week runs end to end: lock → spin → prices → finalize → score_wheel; the Wheel has a return; the players' `week_results` are byte-for-byte what they'd be without it; rerunning every job changes nothing.
