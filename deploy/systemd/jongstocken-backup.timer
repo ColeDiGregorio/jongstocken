@@ -1,0 +1,12 @@
+[Unit]
+Description=Run the jongstocken database backup nightly
+
+[Timer]
+# 08:00 UTC = 3 AM EST / 4 AM EDT: after the last evening price batch (10:30 PM ET),
+# long before the next open. (The L480's clock is UTC.)
+OnCalendar=*-*-* 08:00:00 UTC
+Persistent=true
+RandomizedDelaySec=5m
+
+[Install]
+WantedBy=timers.target

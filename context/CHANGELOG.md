@@ -2,6 +2,24 @@
 
 Every change gets an entry: date, phase or branch, what changed, and the parts it touched. Newest first.
 
+## 2026-12-03 — Phase 9: deploy (branch phase-9-deploy)
+
+**What:** Everything the repo needs to run on the L480 behind Cloudflare Tunnel + Access at jongstocken.com, and the runbook for the server steps.
+
+- `api/access.py` (new): verifies Cloudflare Access's signed JWT (`Cf-Access-Jwt-Assertion`): RS256 against the team's published keys (cached, refetched on an unknown key), issuer, the app's AUD tag, expiry. `api/deps.py: current_player` takes the email from the token once `CF_ACCESS_TEAM_DOMAIN` and `CF_ACCESS_AUD` are set and ignores the plain email header; new error 401 `invalid_access_token`. Local dev without those settings works as before.
+- `app/startup_check.py` (new): in prod the api (before migrations) and the worker refuse to start without the Access settings, `PRICE_PROVIDER=tiingo` and a Tiingo key; placeholder player emails log a warning.
+- `docker-compose.prod.yml` (new): db publishes no port (the server's other Postgres holds 5432), api on 127.0.0.1 only, log rotation. The server's `.env` selects it with `COMPOSE_FILE`.
+- `deploy/backup.sh` (new) + `deploy/systemd/jongstocken-backup.{service,timer}`: nightly pg_dump (custom format) to `~/jongstocken-backups`, 14 days kept, copied off the machine with rclone when `BACKUP_RCLONE_REMOTE` is set; 08:00 UTC. `deploy/check_access.sh HOST`: from outside, every path must redirect to the Access login.
+- `context/DEPLOY.md` (new): buying jongstocken.com, the Access app and policy, deploy key + clone to `~/docker/jongstocken`, the prod `.env`, tunnel ingress + DNS record, the phase 9 checks, backups and restore, updates.
+- Core change for Cole's review: `config.py` (`CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD`, `prod_problems`). New dependency: PyJWT[crypto] 2.15.
+- Phase 8 marked Done in context/PLAN.md.
+- Tests (21 new, 339 total): `tests/unit/test_access_jwt.py` (a local RSA key stands in for Cloudflare's: valid token; wrong app, wrong team, expired, no expiry, no email, wrong key, HMAC and unsigned tokens refused; a forged email header without a token refused; the token's email wins over the header; /health and /docs need no token) and `tests/unit/test_startup_check.py`.
+- Checked by hand: the merged prod Compose config (api 127.0.0.1:8000, no db port); `backup.sh` against the local stack, restored into a scratch database (3 participants, schema 0004); the rebuilt image refuses `ENV=prod` without the settings and starts with them.
+
+**Decisions (Cole, 2026-12-03):** verify the Access JWT (not just trust the header); use the server's existing cloudflared service; domain jongstocken.com; backups to a local folder plus an rclone copy.
+
+**Parts touched:** backend/app/api/ (access — new; deps), backend/app/startup_check.py (new), backend/app/config.py (core), backend/app/jobs/worker.py, backend/Dockerfile, backend/pyproject.toml + uv.lock, backend/tests/unit/ (test_access_jwt, test_startup_check — new), docker-compose.prod.yml (new), deploy/ (new), .env.example, context/ (DEPLOY — new; PLAN, ARCHITECTURE, README, CHANGELOG).
+
 ## 2026-12-03 — Phase 8: standings + portfolios endpoints (branch phase-8-standings)
 
 **What:** The rest of API v1: weekly, monthly and overall standings, personal and shared portfolios, and rollovers.

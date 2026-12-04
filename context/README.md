@@ -9,6 +9,7 @@ Read in this order:
 3. **[ARCHITECTURE.md](ARCHITECTURE.md)** — layers, data model, extension points.
 4. **[DOS_AND_DONTS.md](DOS_AND_DONTS.md)** — quick checklist.
 5. **[CHANGELOG.md](CHANGELOG.md)** — what changed recently and which parts it touched.
+6. **[DEPLOY.md](DEPLOY.md)** — running it on the L480 behind Cloudflare Tunnel + Access, backups, updates.
 
 ## Everyday commands
 
