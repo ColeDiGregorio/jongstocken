@@ -161,6 +161,59 @@ export interface Filings {
   freshness: Freshness;
 }
 
+export interface MarketStatus {
+  is_open: boolean;
+  session: string | null; // "pre-market", "regular", "post-market", or null when closed
+  holiday: string | null;
+}
+
+export interface Market {
+  status: MarketStatus;
+  news: NewsItem[];
+  freshness: Freshness;
+}
+
+/** A game week's Tue..Mon span (first..last) and its first and last trading day. */
+export interface GameWeek {
+  first: string;
+  last: string;
+  start_date: string;
+  end_date: string;
+}
+
+export interface EarningsEvent {
+  ticker: string;
+  name: string | null;
+  date: string;
+  hour: string | null; // bmo, amc, dmh, or null
+  eps_estimate: Dec | null;
+  revenue_estimate: Dec | null;
+}
+
+export interface EarningsCalendar {
+  first: string;
+  last: string;
+  events: EarningsEvent[]; // allowed stocks only, by date then hour
+  freshness: Freshness;
+}
+
+export interface Ipo {
+  date: string;
+  name: string;
+  ticker: string | null;
+  exchange: string | null;
+  price: string | null; // "10.00" or a range "15.00-17.00"
+  shares: number | null;
+  status: string | null;
+}
+
+export interface IpoCalendar {
+  first: string;
+  last: string;
+  ipos: Ipo[];
+  freshness: Freshness;
+}
+
 const HOUR = 60 * 60_000;
 const path = (ticker: string, section = "") =>
   `/research/stocks/${encodeURIComponent(ticker)}${section ? `/${section}` : ""}`;
@@ -207,3 +260,32 @@ export const useInsiders = (t: string) =>
 
 export const useFilings = (t: string) =>
   useQuery({ queryKey: ["research", t, "filings"], queryFn: () => api<Filings>(path(t, "filings")), staleTime: HOUR });
+
+export const useMarket = () =>
+  useQuery({
+    queryKey: ["research", "market"],
+    queryFn: () => api<Market>("/research/market"),
+    staleTime: 60_000,
+    refetchInterval: 60_000,
+  });
+
+export const useGameWeeks = () =>
+  useQuery({ queryKey: ["research", "weeks"], queryFn: () => api<GameWeek[]>("/research/calendar/weeks"), staleTime: HOUR });
+
+const span = (w: GameWeek) => `from=${w.first}&to=${w.last}`;
+
+export const useEarningsCalendar = (w: GameWeek | undefined) =>
+  useQuery({
+    queryKey: ["research", "calendar", "earnings", w?.first],
+    queryFn: () => api<EarningsCalendar>(`/research/calendar/earnings?${span(w!)}`),
+    enabled: Boolean(w),
+    staleTime: HOUR,
+  });
+
+export const useIpoCalendar = (w: GameWeek | undefined) =>
+  useQuery({
+    queryKey: ["research", "calendar", "ipo", w?.first],
+    queryFn: () => api<IpoCalendar>(`/research/calendar/ipo?${span(w!)}`),
+    enabled: Boolean(w),
+    staleTime: HOUR,
+  });

@@ -2,6 +2,21 @@
 
 Every change gets an entry: date, phase or branch, what changed, and the parts it touched. Newest first.
 
+## 2026-12-04 — Research R3: Market and Calendar tabs (branch research-market-calendar)
+
+**What:** The last two Research tabs (context/RESEARCH_PLAN.md R3, context/DESIGN.md "Research section").
+
+- `/research/market`: US market status (Open, Pre-market, After hours, Closed, Holiday) and the top 20 headlines.
+- `/research/calendar`: Earnings | IPOs for This week, Next week and Week after. Earnings are allowed stocks only, grouped by day and then before the open / during the day / after the close, each row linking to the stock page with its EPS and revenue estimates. Shows "Running now" / "Picks open" on the matching game week.
+- Backend: `GET /research/calendar/weeks`, the game week containing today (ET) and the two after it, as Tue..Mon spans from `domain/calendar`. Needs no key or database. 3 new tests.
+- Nav: Market and Calendar in the desktop Research group (with two new icons); Stocks / Market / Calendar pills at the top of the Research pages below 1024 px. Stocks is lit on stock pages only.
+- Shared bits moved to `screens/research/parts.tsx` (`NewsRow`, `linkable`, `ResearchTabs`); the stock page's news card uses them. "Show all" no longer stretches inside a column.
+- DEPLOY.md: `FINNHUB_API_KEY` in the server `.env` table, and how to add it to a running server.
+- Tests: 3 frontend (research tab from the path, market status words, earnings grouping); 20 frontend in all. Backend 413 passing.
+- Checked in headless Chrome at 375 px and 1280 px against the local stack with live Finnhub data (market, IPOs). The local database has 9 stocks and none report in these three weeks, so the filled-in earnings layout was checked with the recorded fixture served to the browser.
+
+**Parts touched:** backend/app (services/research, api/research), backend/tests, frontend/src (App, api/research, components/ui icons, lib/research, screens/research: Market and Calendar new, parts, ResearchHome, Stock, styles/app.css), frontend/tests, context/ (DEPLOY, DESIGN, ARCHITECTURE, RESEARCH_PLAN, CHANGELOG).
+
 ## 2026-12-04 — Research R2: Stocks tab (branch research-stocks)
 
 **What:** The Research section's first screens (context/RESEARCH_PLAN.md R2, context/DESIGN.md "Research section").

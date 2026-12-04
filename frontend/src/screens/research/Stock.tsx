@@ -30,7 +30,7 @@ import {
   when,
 } from "../../lib/format";
 import { earningsHour, inWeek, quarterLabel, safeUrl, siteLabel } from "../../lib/research";
-import { Ext, Fresh, ResearchFooter, ShowMore } from "./parts";
+import { Ext, Fresh, linkable, NewsRow, ResearchFooter, ShowMore } from "./parts";
 
 export default function Stock() {
   const ticker = decodeURIComponent(useParams().ticker ?? "").toUpperCase();
@@ -261,21 +261,14 @@ function NewsCard({ ticker }: { ticker: string }) {
   const q = useNews(ticker);
   if (q.isPending) return <Card label="News this week"><SkeletonRows n={5} /></Card>;
   if (q.isError) return <Card label="News this week"><ErrorNote error={q.error} retry={() => q.refetch()} /></Card>;
-  const items = q.data.items.filter((n) => safeUrl(n.url));
+  const items = linkable(q.data.items);
   return (
     <Card label="News this week" right={<Fresh f={q.data.freshness} />}>
       {items.length === 0 ? (
         <Empty>No news in the last 7 days.</Empty>
       ) : (
         <ShowMore items={items} n={6}>
-          {(n) => (
-            <Ext key={n.url} href={n.url} className="lrow news-row">
-              <div className="lrow-body">
-                <span className="lrow-title">{n.headline}</span>
-                <span className="meta">{[n.source, when(n.published_at)].filter(Boolean).join(" · ")}</span>
-              </div>
-            </Ext>
-          )}
+          {(n) => <NewsRow key={n.url} n={n} />}
         </ShowMore>
       )}
     </Card>

@@ -1,9 +1,11 @@
 // Pieces shared by the Research screens.
 import { useState, type ReactNode } from "react";
+import { NavLink } from "react-router";
 
-import type { Freshness } from "../../api/research";
+import type { Freshness, NewsItem } from "../../api/research";
 import { Badge } from "../../components/ui";
 import { when } from "../../lib/format";
+import { safeUrl } from "../../lib/research";
 
 /** Shown in a card's header when the server could only give its last answer. */
 export function Fresh({ f }: { f: Freshness | undefined }) {
@@ -24,7 +26,7 @@ export function ShowMore<T>({ items, n, children }: { items: T[]; n: number; chi
     <>
       <div className="list">{shown.map(children)}</div>
       {items.length > n && (
-        <button type="button" className="btn small" style={{ marginTop: 12 }} onClick={() => setAll(!all)}>
+        <button type="button" className="btn small" style={{ marginTop: 12, alignSelf: "flex-start" }} onClick={() => setAll(!all)}>
           {all ? "Show fewer" : `Show all ${items.length}`}
         </button>
       )}
@@ -38,6 +40,36 @@ export const Ext = ({ href, children, className }: { href: string; children: Rea
     {children}
   </a>
 );
+
+export const RESEARCH_TABS = [
+  { to: "/research", label: "Stocks", end: true },
+  { to: "/research/market", label: "Market", end: false },
+  { to: "/research/calendar", label: "Calendar", end: false },
+];
+
+/** Stocks / Market / Calendar pills, for widths without the side nav (styled like Tabs). */
+export const ResearchTabs = () => (
+  <nav className="tabs research-tabs" aria-label="Research">
+    {RESEARCH_TABS.map((t) => (
+      <NavLink key={t.to} to={t.to} end={t.end}>
+        {t.label}
+      </NavLink>
+    ))}
+  </nav>
+);
+
+/** A headline that opens in a new tab: source and time underneath. */
+export const NewsRow = ({ n }: { n: NewsItem }) => (
+  <Ext href={n.url} className="lrow news-row">
+    <div className="lrow-body">
+      <span className="lrow-title">{n.headline}</span>
+      <span className="meta">{[n.source, when(n.published_at)].filter(Boolean).join(" · ")}</span>
+    </div>
+  </Ext>
+);
+
+/** Headlines with a safe http(s) link only. */
+export const linkable = (items: NewsItem[]) => items.filter((n) => safeUrl(n.url));
 
 export const ResearchFooter = () => (
   <p className="meta research-foot">

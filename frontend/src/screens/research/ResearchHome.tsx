@@ -6,11 +6,12 @@ import { useMe, useParticipants } from "../../api/hooks";
 import { useRecent, useSearch } from "../../api/research";
 import { Card, Empty, ErrorNote, Monogram, Row, SkeletonRows } from "../../components/ui";
 import { when } from "../../lib/format";
-import { ResearchFooter } from "./parts";
+import { ResearchFooter, ResearchTabs } from "./parts";
 
 export default function ResearchHome() {
   return (
     <>
+      <ResearchTabs />
       <div className="page-head">
         <h1 className="page-title">Research</h1>
       </div>

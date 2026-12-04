@@ -110,6 +110,12 @@ def market(research: ResearchDep) -> svc.Market:
     return research.market()
 
 
+@router.get("/calendar/weeks", response_model=list[svc.GameWeek])
+def calendar_weeks(now: NowDep) -> list:
+    """This game week (Tue..Mon, containing today ET) and the two after it. Needs no key."""
+    return svc.game_weeks(_today(now))
+
+
 @router.get("/calendar/earnings", response_model=svc.EarningsCalendar)
 def earnings_calendar(
     session: SessionDep,

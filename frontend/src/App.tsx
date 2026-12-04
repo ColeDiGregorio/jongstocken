@@ -4,6 +4,9 @@ import { useEffect } from "react";
 import { useMe } from "./api/hooks";
 import { Avatar, Icons } from "./components/ui";
 import History from "./screens/History";
+import { researchTab } from "./lib/research";
+import Calendar from "./screens/research/Calendar";
+import Market from "./screens/research/Market";
 import ResearchHome from "./screens/research/ResearchHome";
 import Stock from "./screens/research/Stock";
 import Portfolios from "./screens/Portfolios";
@@ -20,7 +23,12 @@ const NAV = [
 ];
 
 // The Research section sits apart from the game (context/RESEARCH_PLAN.md).
-const RESEARCH = [{ to: "/research", label: "Stocks", icon: Icons.research }];
+// Stocks covers /research and every stock page, so its active state comes from researchTab.
+const RESEARCH = [
+  { to: "/research", tab: "stocks", label: "Stocks", icon: Icons.research },
+  { to: "/research/market", tab: "market", label: "Market", icon: Icons.market },
+  { to: "/research/calendar", tab: "calendar", label: "Calendar", icon: Icons.calendar },
+] as const;
 
 const Brand = () => (
   <span className="brand">
@@ -52,7 +60,7 @@ function Layout() {
         <div className="navgroup">
           <span className="micro">Research</span>
           {RESEARCH.map((n) => (
-            <NavLink key={n.to} to={n.to} className={cls}>
+            <NavLink key={n.to} to={n.to} className={() => (researchTab(pathname) === n.tab ? "active" : "")}>
               {n.icon}
               {n.label}
             </NavLink>
@@ -124,6 +132,8 @@ export const router = createBrowserRouter([
       { path: "/history", element: <History /> },
       { path: "/history/:weekId", element: <WeekDetail /> },
       { path: "/research", element: <ResearchHome /> },
+      { path: "/research/market", element: <Market /> },
+      { path: "/research/calendar", element: <Calendar /> },
       { path: "/research/:ticker", element: <Stock /> },
       { path: "/rules", element: <Rules /> },
       { path: "*", element: <NotFound /> },

@@ -229,6 +229,16 @@ def test_earnings_calendar_allowed_only(client, api):
     assert all(e["name"] for e in body["events"])
 
 
+def test_calendar_weeks_from_today_et(client):
+    body = client.get("/api/v1/research/calendar/weeks").json()  # NOW is Friday 2026-12-04
+    assert [(w["first"], w["last"]) for w in body] == [
+        ("2026-12-01", "2026-12-07"),
+        ("2026-12-08", "2026-12-14"),
+        ("2026-12-15", "2026-12-21"),
+    ]
+    assert body[0]["start_date"] == "2026-12-01" and body[0]["end_date"] == "2026-12-07"
+
+
 def test_calendar_range_422(client):
     resp = client.get(
         "/api/v1/research/calendar/ipo", params={"from": "2026-12-01", "to": "2027-01-31"}

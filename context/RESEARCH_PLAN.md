@@ -10,7 +10,7 @@ A separate part of the site for looking up stocks before you pick: company facts
 | --- | --- | --- |
 | R1 | Finnhub client + research API (backend only) | Done (confirmed by Cole 2026-12-04; PR #15) |
 | R2 | Stock page (frontend) | Done (confirmed by Cole 2026-12-04; PR #16; FINNHUB_API_KEY added to the server `.env`) |
-| R3 | Market and Calendar tabs | Next: branch `research-market-calendar` |
+| R3 | Market and Calendar tabs | Built on branch `research-market-calendar`, waiting for Cole |
 
 Same workflow as the game: one phase at a time, each on its own branch, with a CHANGELOG entry and manual test steps, then stop for Cole's confirmation.
 

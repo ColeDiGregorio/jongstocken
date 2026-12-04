@@ -224,4 +224,6 @@ export const Icons = {
   history: icon(<><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></>),
   rules: icon(<><path d="M6 4h9l3 3v13H6z" /><path d="M9 11h6M9 15h6" /></>),
   research: icon(<><circle cx="10.5" cy="10.5" r="6" /><path d="M15 15l5 5" /></>),
+  market: icon(<path d="M3 12h4l2.5-6 5 12 2.5-6h4" />),
+  calendar: icon(<><rect x="3.5" y="5" width="17" height="15" rx="3" /><path d="M3.5 10h17M8 3v4M16 3v4" /><circle cx="12" cy="15" r="1.5" /></>),
 };

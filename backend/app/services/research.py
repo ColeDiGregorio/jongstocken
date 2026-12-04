@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 
 from app.db import repositories as repo
 from app.db.models import Participant
-from app.domain.calendar import to_eastern
+from app.domain.calendar import next_week, to_eastern, week_containing
 from app.domain.tickers import InvalidTickerError, normalize_ticker
 from app.providers.base import ProviderError, RateLimitedError
 from app.providers.finnhub import FinnhubClient, FinnhubForbiddenError, WindowLimiter
@@ -58,6 +58,7 @@ SEARCH_LIMIT = 10
 FINNHUB_SEARCH_BELOW = 5
 
 MAX_CALENDAR_DAYS = 21
+CALENDAR_WEEKS = 3  # This week, Next week, Week after
 MAX_NEWS_DAYS = 30
 
 INSIDER_CODES = {
@@ -347,6 +348,16 @@ class IpoCalendar:
     last: date
     ipos: list[Ipo]
     freshness: Freshness
+
+
+@dataclass(frozen=True)
+class GameWeek:
+    """A game week's Tue..Mon calendar span (domain/calendar), for the Research calendar."""
+
+    first: date  # the anchor Tuesday
+    last: date  # the Monday after
+    start_date: date  # first trading day
+    end_date: date  # last trading day
 
 
 @dataclass(frozen=True)
@@ -797,6 +808,24 @@ class Research:
             session, ticker=ticker, name=name, participant_id=player.id, viewed_at=now
         )
         return RecentView(ticker=ticker, name=name, viewed_by=player.id, viewed_at=to_eastern(now))
+
+
+def game_weeks(today: date, count: int = CALENDAR_WEEKS) -> list[GameWeek]:
+    """The game week containing `today` (ET) and the ones after it. Pure date math: works
+    before any week is set up in the database, so "this week" means the same as in the game."""
+    week = week_containing(today)
+    out = []
+    for _ in range(count):
+        out.append(
+            GameWeek(
+                first=week.anchor,
+                last=week.anchor + timedelta(days=6),
+                start_date=week.start_date,
+                end_date=week.end_date,
+            )
+        )
+        week = next_week(week)
+    return out
 
 
 def recent_views(session: Session) -> list[RecentView]:
