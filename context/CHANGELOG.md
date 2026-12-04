@@ -2,6 +2,21 @@
 
 Every change gets an entry: date, phase or branch, what changed, and the parts it touched. Newest first.
 
+## 2026-12-04 — Research R7: financials, insider sentiment, live prices, links from Portfolios and Standings (branch research-more)
+
+**What:** The three remaining ideas, in one merge as Cole asked (context/RESEARCH_PLAN.md R7).
+
+- **Financials card** on the stock page: the last 4 annual reports (revenue and its growth, net income and its growth, gross, operating and net margin, diluted EPS, operating cash flow, capital spending, free cash flow), one pill tab per fiscal year, and revenue by year as columns. Backend `GET /research/stocks/{ticker}/financials` (Finnhub reported financials, cached 24 h, US-dollar 10-K/20-F/40-F only).
+- **Insider sentiment** at the top of the Insiders card: monthly buying vs selling over 12 months (MSPR, fixed −100..100 scale) and the net shares. Backend `GET /research/stocks/{ticker}/insider-sentiment`.
+- **Live prices:** the stock page's price and the watchlist move with live trades during market hours ("Live" badge; "Last trade" time). Backend: one Finnhub websocket per process (`services/research_live.py`), relayed by `GET /research/live` as Server-Sent Events. The websocket needs the key in its URL (Finnhub refuses the header); it's never logged (new decision D11, needs Cole's OK).
+- **Links:** Portfolios holdings and Standings' weekly results open the stock page (frozen holdings and missed picks don't). `stockHref` moved to `lib/research.ts`.
+- **Fix:** Finnhub's SEC-based endpoints (filings, insider trades, sentiment, financials) got `BRK.B` and answered empty; they now get `BRK-B`.
+- New dependency: `websockets` (it was already installed through `uvicorn[standard]`; now listed directly). `ColumnBars` generalizes the EPS column chart. Fixture recorder: two new fixtures, and it can record named files only.
+- Tests: backend 439 passing (21 new: sentiment, financials, symbol forms, the websocket hub against a fake socket, the event stream); frontend 30 (6 new).
+- Checked on the local stack with live Finnhub data in headless Chrome at 375 px and 1280 px: AAPL's Financials and insider chart, live price with the badge, watchlist "Live · 3 of 25"; Portfolios and Standings links with sample data served to the browser. `curl -N /api/v1/research/live?tickers=AAPL,JPM` streamed trades about once a second. No BRK-B trades came over the websocket in either symbol form, so class shares show the quote.
+
+**Parts touched:** backend/app (providers/finnhub, services/research, services/research_live new, api/research), backend/pyproject.toml + uv.lock, backend/scripts/record_finnhub_fixtures.py, backend/tests (+2 fixtures), frontend/src (api/research, lib/research, components/charts/ResearchCharts, screens/research/Stock, screens/research/ResearchHome, screens/Portfolios, screens/Standings, screens/ThisWeek), frontend/tests, context/ (RESEARCH_PLAN, ARCHITECTURE, DESIGN, CHANGELOG).
+
 ## 2026-12-04 — Research R6: pick from your watchlist (branch research-watchlist-picks)
 
 **What:** Cole's pick for the next phase (context/RESEARCH_PLAN.md R6). Frontend only.

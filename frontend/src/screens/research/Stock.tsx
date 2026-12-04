@@ -7,7 +7,10 @@ import { useCurrentWeek, useRunningWeek } from "../../api/hooks";
 import {
   useAnalysts,
   useFilings,
+  useFinancials,
+  useInsiderSentiment,
   useInsiders,
+  useLivePrices,
   useNews,
   useOverview,
   usePeers,
@@ -15,9 +18,10 @@ import {
   useStats,
   useWatchlist,
   useWatchToggle,
+  type FiscalYear,
   type Overview,
 } from "../../api/research";
-import { EpsBars, RangeBar, RecBars } from "../../components/charts/ResearchCharts";
+import { ColumnBars, EpsBars, RangeBar, RecBars } from "../../components/charts/ResearchCharts";
 import {
   Badge,
   Card,
@@ -28,6 +32,7 @@ import {
   Row,
   Skeleton,
   SkeletonRows,
+  Tabs,
   useToast,
 } from "../../components/ui";
 import {
@@ -43,7 +48,17 @@ import {
   signedInt,
   when,
 } from "../../lib/format";
-import { earningsHour, inWeek, quarterLabel, safeUrl, siteLabel } from "../../lib/research";
+import {
+  earningsHour,
+  growth,
+  inWeek,
+  livePrice,
+  margin,
+  quarterLabel,
+  safeUrl,
+  sentimentSummary,
+  siteLabel,
+} from "../../lib/research";
 import { Ext, Fresh, linkable, NewsRow, ResearchFooter, ShowMore } from "./parts";
 
 export default function Stock() {
@@ -72,6 +87,7 @@ function StockBody({ ticker }: { ticker: string }) {
           <StatsCard ticker={ticker} />
           <AnalystsCard ticker={ticker} />
         </div>
+        <FinancialsCard ticker={ticker} />
         <div className="grid split">
           <NewsCard ticker={ticker} />
           <PeersCard ticker={ticker} />
@@ -97,6 +113,7 @@ function Logo({ o }: { o: Overview }) {
 
 function Header({ ticker }: { ticker: string }) {
   const q = useOverview(ticker);
+  const live = useLivePrices(q.data ? [q.data.ticker] : []);
   const record = useRecordView();
   const seen = q.data?.ticker;
   const { mutate } = record;
@@ -122,6 +139,7 @@ function Header({ ticker }: { ticker: string }) {
       </Card>
     );
   const o = q.data;
+  const now = livePrice(o, live.get(o.ticker));
   const site = safeUrl(o.website);
   return (
     <Card right={o.freshness.stale ? <Fresh f={o.freshness} /> : undefined}>
@@ -135,9 +153,10 @@ function Header({ ticker }: { ticker: string }) {
       </div>
       <div className="stack" style={{ gap: 8, marginTop: 16 }}>
         <div className="row-wrap" style={{ gap: 12 }}>
-          <span className="hero-num">{price(o.price)}</span>
-          <Return v={o.change_pct} strong />
-          <span className="meta">{money(o.change, true)} today</span>
+          <span className="hero-num">{price(now.price)}</span>
+          <Return v={now.change_pct} strong />
+          <span className="meta">{money(now.change, true)} today</span>
+          {now.live && <Badge kind="info">Live</Badge>}
         </div>
         <div className="row-wrap">
           {o.allowed ? <Badge kind="good">Allowed in the game</Badge> : <Badge kind="neutral">Not allowed in the game</Badge>}
@@ -148,7 +167,7 @@ function Header({ ticker }: { ticker: string }) {
         </div>
         <span className="meta">
           Open {price(o.open)} · High {price(o.high)} · Low {price(o.low)} · Prev close {price(o.previous_close)}
-          {o.quote_time ? ` · Quote ${when(o.quote_time)} ET` : ""}
+          {now.at ? ` · ${now.live ? "Last trade" : "Quote"} ${when(now.at)} ET` : ""}
         </span>
       </div>
     </Card>
@@ -225,6 +244,69 @@ function StatsCard({ ticker }: { ticker: string }) {
           <span className="micro">Earnings per share, by quarter</span>
           <EpsBars points={s.eps_quarterly} />
         </div>
+      </div>
+    </Card>
+  );
+}
+
+// ---------- financials (annual reports) ----------
+
+const fyShort = (y: FiscalYear) => `FY${String(y.year).slice(2)}`;
+
+function FinancialsCard({ ticker }: { ticker: string }) {
+  const q = useFinancials(ticker);
+  const [picked, setPicked] = useState<number | null>(null);
+  if (q.isPending) return <Card label="Financials"><Skeleton h={120} /></Card>;
+  if (q.isError) return <Card label="Financials"><ErrorNote error={q.error} retry={() => q.refetch()} /></Card>;
+  const years = q.data.years;
+  if (years.length === 0)
+    return (
+      <Card label="Financials" right={<Fresh f={q.data.freshness} />}>
+        <Empty>Finnhub has no annual reports in US dollars for this stock.</Empty>
+      </Card>
+    );
+  const i = Math.max(0, years.findIndex((y) => y.year === picked));
+  const y = years[i]!;
+  const prev = years[i + 1];
+  const withRevenue = years.filter((r) => r.revenue !== null).reverse(); // oldest first
+  return (
+    <Card label="Financials" right={<Fresh f={q.data.freshness} />}>
+      <div className="stack" style={{ gap: 20 }}>
+        {years.length > 1 && (
+          <Tabs
+            label="Fiscal year"
+            value={String(y.year)}
+            onChange={(v) => setPicked(Number(v))}
+            options={years.map((r) => ({ value: String(r.year), label: fyShort(r) }))}
+          />
+        )}
+        <div className="kv-grid">
+          <Stat label="Revenue">{bigMoney(y.revenue)}</Stat>
+          <Stat label="Revenue growth"><Return v={growth(y.revenue, prev?.revenue ?? null)} /></Stat>
+          <Stat label="Net income">{bigMoney(y.net_income)}</Stat>
+          <Stat label="Net income growth"><Return v={growth(y.net_income, prev?.net_income ?? null)} /></Stat>
+          <Stat label="Gross margin">{plainPct(margin(y.gross_profit, y))}</Stat>
+          <Stat label="Operating margin">{plainPct(margin(y.operating_income, y))}</Stat>
+          <Stat label="Net margin">{plainPct(margin(y.net_income, y))}</Stat>
+          <Stat label="EPS (diluted)">{y.eps_diluted === null ? "—" : `$${fixed(y.eps_diluted)}`}</Stat>
+          <Stat label="Operating cash flow">{bigMoney(y.operating_cash_flow)}</Stat>
+          <Stat label="Capital spending">{bigMoney(y.capex)}</Stat>
+          <Stat label="Free cash flow">{bigMoney(y.free_cash_flow)}</Stat>
+        </div>
+        {withRevenue.length > 1 && (
+          <div className="stack" style={{ gap: 8 }}>
+            <span className="micro">Revenue by fiscal year</span>
+            <ColumnBars
+              label="Revenue by fiscal year"
+              columns={withRevenue.map((r) => ({ key: String(r.year), label: fyShort(r), value: Number(r.revenue), text: bigMoney(r.revenue) }))}
+            />
+          </div>
+        )}
+        <span className="meta">
+          Fiscal year ended {dateLong(y.end_date)}, from the {y.form}
+          {y.filed ? ` filed ${dateLong(y.filed)}` : ""}. Numbers are as filed: EPS isn't adjusted for later
+          stock splits.
+        </span>
       </div>
     </Card>
   );
@@ -345,12 +427,64 @@ function PeersCard({ ticker }: { ticker: string }) {
 
 // ---------- insiders + filings ----------
 
+const monthShort = (m: string) =>
+  new Intl.DateTimeFormat("en-US", { month: "short", timeZone: "UTC" }).format(new Date(`${m}T00:00:00Z`));
+const monthYear = (m: string) =>
+  new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${m}T00:00:00Z`));
+
+/** Insiders' monthly buying vs selling over the last 12 months (Finnhub's MSPR). */
+function Sentiment({ ticker }: { ticker: string }) {
+  const q = useInsiderSentiment(ticker);
+  if (q.isPending) return <Skeleton h={64} />;
+  if (q.isError) return <ErrorNote error={q.error} retry={() => q.refetch()} />;
+  const months = q.data.months;
+  if (months.length === 0) return <span className="meta">No insider buying or selling in the last 12 months.</span>;
+  const s = sentimentSummary(months);
+  return (
+    <div className="stack" style={{ gap: 8 }}>
+      <ColumnBars
+        label="Insider buying versus selling by month, from −100 (only selling) to 100 (only buying)"
+        values={false}
+        domain={[-100, 100]}
+        columns={months.map((m) => ({
+          key: m.month,
+          label: monthShort(m.month),
+          value: Number(m.mspr),
+          text: `${monthYear(m.month)} ${fixed(m.mspr, 0)}, net ${signedInt(m.change)} shares`,
+        }))}
+      />
+      <span className="meta">
+        {s.net === 0 ? "No net change" : `Net ${s.net > 0 ? "bought" : "sold"} ${compact(Math.abs(s.net))} shares`} over
+        12 months: {s.buying} {s.buying === 1 ? "month" : "months"} mostly buying, {s.selling} mostly selling.
+        Bars run from −100 (only selling) to +100 (only buying).
+      </span>
+    </div>
+  );
+}
+
 function InsidersCard({ ticker }: { ticker: string }) {
   const q = useInsiders(ticker);
-  if (q.isPending) return <Card label="Insider trades"><SkeletonRows n={4} /></Card>;
-  if (q.isError) return <Card label="Insider trades"><ErrorNote error={q.error} retry={() => q.refetch()} /></Card>;
   return (
-    <Card label="Insider trades" right={<Fresh f={q.data.freshness} />}>
+    <Card label="Insiders" right={q.data ? <Fresh f={q.data.freshness} /> : undefined}>
+      <div className="stack" style={{ gap: 20 }}>
+        <div className="stack" style={{ gap: 8 }}>
+          <span className="micro">Buying vs selling, by month</span>
+          <Sentiment ticker={ticker} />
+        </div>
+        <div className="stack" style={{ gap: 0 }}>
+          <span className="micro">Latest trades</span>
+          <Trades q={q} />
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+function Trades({ q }: { q: ReturnType<typeof useInsiders> }) {
+  if (q.isPending) return <SkeletonRows n={4} />;
+  if (q.isError) return <ErrorNote error={q.error} retry={() => q.refetch()} />;
+  return (
+    <>
       {q.data.trades.length === 0 ? (
         <Empty>No insider trades reported lately.</Empty>
       ) : (
@@ -367,7 +501,7 @@ function InsidersCard({ ticker }: { ticker: string }) {
           )}
         </ShowMore>
       )}
-    </Card>
+    </>
   );
 }
 

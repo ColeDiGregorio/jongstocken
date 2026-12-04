@@ -4,6 +4,11 @@ import { bigMoney, compact, dateLong, errorMessage, fixed, plainPct, signedInt }
 import type { EarningsEvent } from "../src/api/research";
 import {
   earningsHour,
+  growth,
+  livePrice,
+  margin,
+  sentimentSummary,
+  stockHref,
   groupEarnings,
   inWeek,
   marketState,
@@ -154,5 +159,65 @@ describe("earnings on game screens (R4)", () => {
   it("weekday names", () => {
     expect(weekdayShort("2026-12-10")).toBe("Thu");
     expect(weekdayShort("2026-12-14")).toBe("Mon");
+  });
+});
+
+describe("livePrice", () => {
+  const quote = {
+    price: "100.00",
+    change: "2.00",
+    change_pct: "0.0204",
+    previous_close: "98.00",
+    quote_time: "2026-12-04T10:58:00-05:00",
+  };
+
+  it("keeps the quote without a newer trade", () => {
+    expect(livePrice(quote, undefined)).toMatchObject({ price: "100.00", change_pct: "0.0204", live: false });
+    const older = { ticker: "AAPL", price: "90.00", at: "2026-12-04T10:57:00-05:00" };
+    expect(livePrice(quote, older).live).toBe(false);
+  });
+
+  it("uses a newer trade, with the change against the previous close", () => {
+    const t = { ticker: "AAPL", price: "102.90", at: "2026-12-04T10:59:35-05:00" };
+    const r = livePrice(quote, t);
+    expect(r.live).toBe(true);
+    expect(r.price).toBe("102.90");
+    expect(r.at).toBe(t.at);
+    expect(Number(r.change)).toBeCloseTo(4.9);
+    expect(Number(r.change_pct)).toBeCloseTo(0.05);
+  });
+
+  it("has no change without a previous close", () => {
+    const t = { ticker: "X", price: "5", at: "2026-12-04T11:00:00-05:00" };
+    expect(livePrice({ ...quote, previous_close: null, quote_time: null }, t)).toMatchObject({ price: "5", change: null, change_pct: null, live: true });
+  });
+});
+
+describe("financials helpers", () => {
+  it("growth and margin", () => {
+    expect(growth("110", "100")).toBeCloseTo(0.1);
+    expect(growth("5", null)).toBeNull();
+    expect(growth("5", "-2")).toBeNull(); // from a loss: not a growth rate
+    expect(margin("25", { revenue: "100" })).toBeCloseTo(0.25);
+    expect(margin(null, { revenue: "100" })).toBeNull();
+    expect(margin("1", { revenue: null })).toBeNull();
+  });
+});
+
+describe("sentimentSummary", () => {
+  it("adds up net shares and counts buying and selling months", () => {
+    const s = sentimentSummary([
+      { month: "2026-09-01", mspr: "85.5", change: 656705 },
+      { month: "2026-10-01", mspr: "-22.7", change: -454154 },
+      { month: "2026-11-01", mspr: "-100", change: -259594 },
+    ]);
+    expect(s).toEqual({ net: -57043, buying: 1, selling: 2 });
+  });
+});
+
+describe("stockHref", () => {
+  it("encodes the ticker", () => {
+    expect(stockHref("BRK-B")).toBe("/research/BRK-B");
+    expect(stockHref("A/B")).toBe("/research/A%2FB");
   });
 });

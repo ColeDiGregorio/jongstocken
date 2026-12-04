@@ -7,16 +7,19 @@ import { useMe, useParticipants } from "../../api/hooks";
 import {
   WATCHLIST_MAX,
   useGameWeeks,
+  useLivePrices,
   useOverview,
   useRecent,
   useSearch,
   useWatchlist,
   useWeekEarnings,
   type EarningsEvent,
+  type LiveTrade,
   type WatchItem,
 } from "../../api/research";
 import { Card, Empty, ErrorNote, Monogram, Return, Row, Skeleton, SkeletonRows } from "../../components/ui";
 import { price, when } from "../../lib/format";
+import { livePrice } from "../../lib/research";
 import { EarningsBadge, ResearchFooter, ResearchTabs } from "./parts";
 
 export default function ResearchHome() {
@@ -110,9 +113,13 @@ function WatchlistCard() {
   const list = useWatchlist();
   const week = useGameWeeks().data?.[0]; // the game week containing today
   const earnings = useWeekEarnings(week);
+  const live = useLivePrices(list.data?.map((w) => w.ticker) ?? []);
   const n = list.data?.length ?? 0;
   return (
-    <Card label="Your watchlist" right={n > 0 ? <span className="meta">{n} of {WATCHLIST_MAX}</span> : undefined}>
+    <Card
+      label="Your watchlist"
+      right={n > 0 ? <span className="meta">{live.size > 0 ? "Live · " : ""}{n} of {WATCHLIST_MAX}</span> : undefined}
+    >
       {list.isPending ? (
         <SkeletonRows n={3} />
       ) : list.isError ? (
@@ -122,7 +129,7 @@ function WatchlistCard() {
       ) : (
         <div className="list">
           {list.data.map((w) => (
-            <WatchRow key={w.ticker} w={w} e={earnings.get(w.ticker)} />
+            <WatchRow key={w.ticker} w={w} e={earnings.get(w.ticker)} t={live.get(w.ticker)} />
           ))}
         </div>
       )}
@@ -130,17 +137,19 @@ function WatchlistCard() {
   );
 }
 
-/** One watched stock with today's price and change (its cached overview). */
-function WatchRow({ w, e }: { w: WatchItem; e: EarningsEvent | undefined }) {
+/** One watched stock with today's price and change: its cached overview, moved by live
+ * trades while the market trades. */
+function WatchRow({ w, e, t }: { w: WatchItem; e: EarningsEvent | undefined; t: LiveTrade | undefined }) {
   const o = useOverview(w.ticker);
+  const now = o.data ? livePrice(o.data, t) : null;
   return (
     <Row
       href={`/research/${encodeURIComponent(w.ticker)}`}
       lead={<Monogram ticker={w.ticker} />}
       title={<>{w.ticker}<EarningsBadge e={e} /></>}
       meta={o.data?.name ?? w.name ?? undefined}
-      value={o.isPending ? <Skeleton h={14} w={56} /> : price(o.data?.price ?? null)}
-      sub={o.data ? <Return v={o.data.change_pct} /> : undefined}
+      value={o.isPending ? <Skeleton h={14} w={56} /> : price(now?.price ?? null)}
+      sub={now ? <Return v={now.change_pct} /> : undefined}
     />
   );
 }

@@ -1,7 +1,18 @@
 // Small display helpers for the Research screens. No game logic: nothing here touches picks,
 // returns or standings.
-import type { EarningsEvent, MarketStatus, RecommendationMonth } from "../api/research";
+import type {
+  EarningsEvent,
+  FiscalYear,
+  LiveTrade,
+  MarketStatus,
+  Overview,
+  RecommendationMonth,
+  SentimentMonth,
+} from "../api/research";
 import type { WeekSummary } from "../api/types";
+
+/** The Research page for a ticker (links from game screens; display only). */
+export const stockHref = (ticker: string) => `/research/${encodeURIComponent(ticker)}`;
 
 /** Where `price` sits between the 52-week low and high, 0..1 (clamped), or null. */
 export function rangePosition(low: string | null, high: string | null, price: string | null): number | null {
@@ -102,3 +113,43 @@ export const weekdayShort = (d: string) => {
   const [y, m, day] = d.split("-").map(Number);
   return WEEKDAY.format(new Date(Date.UTC(y ?? 1970, (m ?? 1) - 1, day ?? 1)));
 };
+
+/** Today's price and change: the live trade when it's newer than the quote, else the quote.
+ * The change is against the previous close, like the quote's own. */
+export function livePrice(
+  o: Pick<Overview, "price" | "change" | "change_pct" | "previous_close" | "quote_time">,
+  t: LiveTrade | undefined,
+): { price: string | null; change: number | string | null; change_pct: number | string | null; at: string | null; live: boolean } {
+  const tradeAt = t ? Date.parse(t.at) : NaN;
+  const quoteAt = o.quote_time ? Date.parse(o.quote_time) : -Infinity;
+  if (!t || !(tradeAt > quoteAt)) return { price: o.price, change: o.change, change_pct: o.change_pct, at: o.quote_time, live: false };
+  const prev = o.previous_close ? Number(o.previous_close) : NaN;
+  const p = Number(t.price);
+  const ok = Number.isFinite(prev) && prev > 0;
+  return { price: t.price, change: ok ? p - prev : null, change_pct: ok ? (p - prev) / prev : null, at: t.at, live: true };
+}
+
+/** Year-over-year growth of one line between two reports, or null. */
+export function growth(cur: string | null, prev: string | null): number | null {
+  if (cur === null || prev === null) return null;
+  const c = Number(cur);
+  const p = Number(prev);
+  if (!Number.isFinite(c) || !Number.isFinite(p) || p <= 0) return null;
+  return (c - p) / p;
+}
+
+/** A line as a share of revenue (margins), or null. */
+export function margin(line: string | null, y: Pick<FiscalYear, "revenue">): number | null {
+  if (line === null || y.revenue === null || Number(y.revenue) <= 0) return null;
+  return Number(line) / Number(y.revenue);
+}
+
+/** Net shares insiders bought (+) or sold (−) over the months given, and how many months
+ * were net buying vs net selling. */
+export function sentimentSummary(months: SentimentMonth[]) {
+  return {
+    net: months.reduce((sum, m) => sum + m.change, 0),
+    buying: months.filter((m) => Number(m.mspr) > 0).length,
+    selling: months.filter((m) => Number(m.mspr) < 0).length,
+  };
+}

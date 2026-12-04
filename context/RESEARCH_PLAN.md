@@ -13,7 +13,8 @@ A separate part of the site for looking up stocks before you pick: company facts
 | R3 | Market and Calendar tabs | Done (confirmed by Cole 2026-12-04; PR #17; deployed) |
 | R4 | Links from the game into Research | Done (confirmed by Cole 2026-12-04; PR #18) |
 | R5 | Watchlist per player | Done (PR #19; deployed 2026-12-04, migration 0006 ran) |
-| R6 | Pick from your watchlist | Built on branch `research-watchlist-picks`, waiting for Cole |
+| R6 | Pick from your watchlist | Done (PR #20, merged 2026-12-04) |
+| R7 | Financials, insider sentiment, live prices, links from Portfolios and Standings | Built on branch `research-more`, waiting for Cole |
 
 Same workflow as the game: one phase at a time, each on its own branch, with a CHANGELOG entry and manual test steps, then stop for Cole's confirmation.
 
@@ -31,6 +32,7 @@ Same workflow as the game: one phase at a time, each on its own branch, with a C
 | D8 | New nav group **Research** with three tabs: **Stocks**, **Market**, **Calendar**. | What Cole asked for: more tabs, separate from Game. |
 | D9 | **Recently viewed is shared** by the three players: table `research_views` (one row per ticker: name, last viewer, time; migration 0005). A display table like `live_quotes`; the game never reads it. Saving a view never calls Finnhub. | Cole's answer to open question 3. |
 | D10 | The **earnings calendar shows allowed stocks only.** | Cole's answer to open question 2. |
+| D11 | **Live prices (R7) use Finnhub's websocket, whose key goes in its URL**: Finnhub refuses the `X-Finnhub-Token` header there (401, checked 2026-12-04). An exception to D4, for this one outbound connection: the URL is never logged (the websockets library's logger stays at WARNING; errors are logged by class name). The browser still never talks to Finnhub. **Needs Cole's OK.** | It's the only way Finnhub serves live trades. |
 
 Touches core in `backend/app/config.py` (one new setting: `finnhub_api_key: SecretStr`), `backend/app/db/models.py` (`ResearchView`) and `backend/migrations/` (0005). Cole reviews those.
 
@@ -141,10 +143,21 @@ Frontend only; no game rule changes.
 
 **Done when:** at both widths, tapping a watched stock fills the box and shows the check, and taken stocks can't be tapped.
 
+## Phase R7 — More stock data, live prices, links from Portfolios and Standings (asked for by Cole 2026-12-04, in one merge)
+
+**Build**
+
+- **Financials:** `GET /research/stocks/{ticker}/financials`, the last 4 annual reports as filed (Finnhub `/stock/financials-reported`, `freq=annual`, cached 24 h): revenue, gross profit, operating income, net income, diluted EPS, operating cash flow, capital spending, free cash flow. Only the picked-out numbers are cached, not the reports' hundreds of lines. US-dollar reports only (10-K, 20-F, 40-F; amendments skipped). Quarterly reports aren't used: a 10-Q's figures are year to date. Per-share numbers are as filed, so EPS isn't adjusted for later splits (NVDA's 2024 split shows as a drop): the card shows net income growth, not EPS growth, and says so.
+- **Insider sentiment:** `GET /research/stocks/{ticker}/insider-sentiment`, Finnhub's monthly share purchase ratio (MSPR, −100 only selling to 100 only buying) and net shares for the last 12 months (cached 24 h). Shown at the top of the Insiders card.
+- **Finnhub symbols:** the SEC-based endpoints (filings, insider trades, insider sentiment, reported financials) want `BRK-B`; with `BRK.B` they answer empty. They now get the dash form; the rest keep `BRK.B`. This fixes empty Insiders and Filings cards for class shares.
+- **Live prices (D11):** one websocket to Finnhub per api process, opened when the first page asks and closed a minute after the last one leaves, subscribed to the tickers pages are showing (at most 50, the free tier's cap). `GET /research/live?tickers=AAPL,MSFT` (at most 30) streams the newest trade per ticker as Server-Sent Events, at most once a second, with a heartbeat every 15 s; it ends after 10 minutes and the browser reconnects. The stream releases its database connection once the player is checked. Stock page header and watchlist rows move with it ("Live" badge, "Last trade 11:15 AM ET"); the change is against the previous close. Without a key, or if the stream fails, the page keeps the quote. Display only: the game never reads it. One connection per key, so running the local stack with the same key while the server streams can cut one of them off.
+- **Links:** Portfolios holdings (held, rolling, awaiting prices) and Standings' weekly results open the stock page. Frozen holdings (stopped trading, the row with Roll over) and missed picks don't link.
+
+**Done when:** at both widths, AAPL shows Financials and the insider chart, its price moves with a "Live" badge during market hours, the watchlist moves too, and Portfolios and Standings rows open the stock page.
+
 ## Not in v1 (ideas for later, each needs Cole's OK)
 
 - **Price chart:** needs paid Finnhub candles, or a second Tiingo budget. Cole: not now (2026-12-04).
-- **Streaming prices** over Finnhub's websocket.
 
 ## Open questions for Cole
 

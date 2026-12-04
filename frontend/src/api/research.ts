@@ -1,7 +1,7 @@
 // The Research section's API (backend/app/api/research.py, context/RESEARCH_PLAN.md).
 // Decimals arrive as strings; returns and percentages are fractions (0.05 = 5%).
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { api } from "./client";
 import { movesWeek } from "../lib/research";
@@ -157,6 +157,47 @@ export interface Insiders {
   freshness: Freshness;
 }
 
+export interface SentimentMonth {
+  month: string; // the first of the month
+  mspr: Dec; // -100 (only selling) to 100 (only buying)
+  change: number; // net shares insiders bought (+) or sold (-)
+}
+
+export interface InsiderSentiment {
+  ticker: string;
+  months: SentimentMonth[]; // oldest first, months with trades only
+  freshness: Freshness;
+}
+
+/** One annual report (10-K, 20-F, 40-F) in US dollars; lines it doesn't have are null. */
+export interface FiscalYear {
+  year: number;
+  end_date: string;
+  filed: string | null;
+  form: string;
+  revenue: Dec | null;
+  gross_profit: Dec | null;
+  operating_income: Dec | null;
+  net_income: Dec | null;
+  eps_diluted: Dec | null;
+  operating_cash_flow: Dec | null;
+  capex: Dec | null;
+  free_cash_flow: Dec | null;
+}
+
+export interface Financials {
+  ticker: string;
+  years: FiscalYear[]; // newest first, up to 4
+  freshness: Freshness;
+}
+
+/** The newest trade for a ticker, from Finnhub's websocket (R7). Display only. */
+export interface LiveTrade {
+  ticker: string;
+  price: Dec;
+  at: string;
+}
+
 export interface Filing {
   form: string;
   filed: string | null;
@@ -266,6 +307,16 @@ export const usePeers = (t: string) =>
 export const useInsiders = (t: string) =>
   useQuery({ queryKey: ["research", t, "insiders"], queryFn: () => api<Insiders>(path(t, "insiders")), staleTime: HOUR });
 
+export const useInsiderSentiment = (t: string) =>
+  useQuery({
+    queryKey: ["research", t, "insider-sentiment"],
+    queryFn: () => api<InsiderSentiment>(path(t, "insider-sentiment")),
+    staleTime: HOUR,
+  });
+
+export const useFinancials = (t: string) =>
+  useQuery({ queryKey: ["research", t, "financials"], queryFn: () => api<Financials>(path(t, "financials")), staleTime: HOUR });
+
 export const useFilings = (t: string) =>
   useQuery({ queryKey: ["research", t, "filings"], queryFn: () => api<Filings>(path(t, "filings")), staleTime: HOUR });
 
@@ -335,4 +386,50 @@ export function useWatchToggle(ticker: string) {
         : api<null>(`/research/watchlist/${encodeURIComponent(ticker)}`, { method: "DELETE" }),
     onSettled: () => qc.invalidateQueries({ queryKey: ["research", "watchlist"] }),
   });
+}
+
+/** Live trade prices for `tickers` while the page is visible (Server-Sent Events from
+ * /research/live, which relays Finnhub's websocket). An empty map until a trade arrives,
+ * and for good if Research is off or the stream fails: callers keep showing the quote. */
+export function useLivePrices(tickers: readonly string[]): Map<string, LiveTrade> {
+  const key = [...new Set(tickers)].sort().join(",");
+  const [prices, setPrices] = useState<Map<string, LiveTrade>>(() => new Map());
+  useEffect(() => {
+    if (!key || typeof EventSource === "undefined") return;
+    let source: EventSource | null = null;
+    const open = () => {
+      if (source || document.hidden) return;
+      const es = new EventSource(`/api/v1/research/live?tickers=${encodeURIComponent(key)}`);
+      es.onmessage = (ev) => {
+        let trades: LiveTrade[];
+        try {
+          trades = JSON.parse(ev.data as string) as LiveTrade[];
+        } catch {
+          return;
+        }
+        setPrices((prev) => {
+          const next = new Map(prev);
+          for (const t of trades) next.set(t.ticker, t);
+          return next;
+        });
+      };
+      // An error answer (503, 401) closes the stream for good; a dropped one reconnects.
+      es.onerror = () => {
+        if (es.readyState === EventSource.CLOSED && source === es) source = null;
+      };
+      source = es;
+    };
+    const close = () => {
+      source?.close();
+      source = null;
+    };
+    const onVisibility = () => (document.hidden ? close() : open());
+    open();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      close();
+    };
+  }, [key]);
+  return prices;
 }

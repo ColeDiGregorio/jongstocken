@@ -58,53 +58,82 @@ export function RecBars({ months }: { months: RecommendationMonth[] }) {
   );
 }
 
-/** Quarterly EPS as columns around a zero line (single series, --accent). Oldest first. */
-export function EpsBars({ points }: { points: SeriesPoint[] }) {
-  if (points.length < 2) return <p className="meta" style={{ margin: 0 }}>Not enough quarters to chart.</p>;
-  const values = points.map((p) => Number(p.value));
-  const hi = Math.max(0, ...values);
-  const lo = Math.min(0, ...values);
+export interface Column {
+  key: string;
+  label: string; // under the column
+  value: number;
+  text: string; // the value as shown (under the label, and read out)
+}
+
+/** Columns around a zero line: one series in --accent, negatives in --loss. Oldest first.
+ * `values` adds a row of numbers under the labels (leave it off when columns are narrow).
+ * `domain` fixes the scale (e.g. [-100, 100]) instead of fitting it to the data. */
+export function ColumnBars({ columns, label, values = true, domain }: {
+  columns: Column[];
+  label: string;
+  values?: boolean;
+  domain?: [number, number];
+}) {
+  const nums = columns.map((c) => c.value);
+  const hi = domain ? domain[1] : Math.max(0, ...nums);
+  const lo = domain ? domain[0] : Math.min(0, ...nums);
   const span = hi - lo || 1;
   const W = 100;
   const H = 64;
   const gap = 2.5;
-  const bw = (W - gap * (points.length - 1)) / points.length;
+  const bw = (W - gap * (columns.length - 1)) / columns.length;
   const y = (v: number) => ((hi - v) / span) * H;
-  const label = (p: string) => {
-    const d = new Date(`${p}T00:00:00Z`);
-    return `Q${Math.floor(d.getUTCMonth() / 3) + 1} ’${String(d.getUTCFullYear()).slice(2)}`;
-  };
+  const grid = { gridTemplateColumns: `repeat(${columns.length}, 1fr)` };
   return (
     <div className="eps">
       <svg
         viewBox={`0 0 ${W} ${H}`}
         preserveAspectRatio="none"
         role="img"
-        aria-label={`Earnings per share by quarter: ${points.map((p) => `${label(p.period)} ${fixed(p.value)}`).join(", ")}`}
+        aria-label={`${label}: ${columns.map((c) => `${c.label} ${c.text}`).join(", ")}`}
       >
-        {values.map((v, i) => (
+        {columns.map((c, i) => (
           <rect
-            key={points[i]!.period}
+            key={c.key}
             x={i * (bw + gap)}
-            y={Math.min(y(v), y(0))}
+            y={Math.min(y(c.value), y(0))}
             width={bw}
-            height={Math.max(Math.abs(y(v) - y(0)), 0.8)}
+            height={Math.max(Math.abs(y(c.value) - y(0)), 0.8)}
             rx={1.2}
-            fill={v < 0 ? "var(--loss)" : "var(--accent)"}
-          />
+            fill={c.value < 0 ? "var(--loss)" : "var(--accent)"}
+          >
+            <title>{`${c.label}: ${c.text}`}</title>
+          </rect>
         ))}
         <line x1={0} x2={W} y1={y(0)} y2={y(0)} stroke="var(--border)" strokeWidth={0.6} vectorEffect="non-scaling-stroke" />
       </svg>
-      <div className="eps-labels" style={{ gridTemplateColumns: `repeat(${points.length}, 1fr)` }}>
-        {points.map((p) => (
-          <span key={p.period} className="meta">{label(p.period)}</span>
+      <div className="eps-labels" style={grid}>
+        {columns.map((c) => (
+          <span key={c.key} className="meta">{c.label}</span>
         ))}
       </div>
-      <div className="eps-labels" style={{ gridTemplateColumns: `repeat(${points.length}, 1fr)` }}>
-        {points.map((p) => (
-          <span key={p.period} className="meta strong" style={{ color: "var(--text)" }}>{fixed(p.value)}</span>
-        ))}
-      </div>
+      {values && (
+        <div className="eps-labels" style={grid}>
+          {columns.map((c) => (
+            <span key={c.key} className="meta strong" style={{ color: "var(--text)" }}>{c.text}</span>
+          ))}
+        </div>
+      )}
     </div>
+  );
+}
+
+/** Quarterly EPS as columns. Oldest first. */
+export function EpsBars({ points }: { points: SeriesPoint[] }) {
+  if (points.length < 2) return <p className="meta" style={{ margin: 0 }}>Not enough quarters to chart.</p>;
+  const label = (p: string) => {
+    const d = new Date(`${p}T00:00:00Z`);
+    return `Q${Math.floor(d.getUTCMonth() / 3) + 1} ’${String(d.getUTCFullYear()).slice(2)}`;
+  };
+  return (
+    <ColumnBars
+      label="Earnings per share by quarter"
+      columns={points.map((p) => ({ key: p.period, label: label(p.period), value: Number(p.value), text: fixed(p.value) }))}
+    />
   );
 }

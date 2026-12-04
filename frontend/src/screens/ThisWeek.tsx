@@ -23,11 +23,8 @@ import {
 } from "../components/ui";
 import { day, errorMessage, price, range, when, whenLong } from "../lib/format";
 import { playerColor } from "../lib/players";
-import { weekdayShort } from "../lib/research";
+import { stockHref, weekdayShort } from "../lib/research";
 import { EarningsBadge, earningsNote } from "./research/parts";
-
-/** The Research page of a picked stock (R4). */
-const stockHref = (ticker: string) => `/research/${encodeURIComponent(ticker)}`;
 
 /** "Research AAPL", and when it reports earnings during the week. */
 function PickExtras({ ticker, e }: { ticker: string; e: EarningsEvent | undefined }) {
