@@ -2,6 +2,83 @@
 
 Every change gets an entry: date, phase or branch, what changed, and the parts it touched. Newest first.
 
+## 2026-12-03 — Phase 5: pick submission (branch phase-5-picks)
+
+**What:** Submit and change picks through the API, with the player taken from the Access email.
+
+- Endpoints under `/api/v1`: `GET /participants`, `GET /weeks/current`, `GET /weeks`, `GET /weeks/{id}`, `PUT /weeks/{id}/picks/{participant_id}` (body `{"ticker": "..."}`), `GET /tickers/{symbol}` (BRK.B, BRK/B and BRK-B all work).
+- `api/deps.py`: `current_player` (Access header; `DEV_USER_EMAIL` fallback in dev only; 401 `not_signed_in`, 403 `unknown_player`), `get_now` clock dependency. Every feature route requires a known player; `/health` doesn't.
+- `api/errors.py` + `services/errors.py`: every error is `{"code", "message"}`, including validation errors (`invalid_request`) and unknown routes (`not_found`).
+- `services/weeks.py`: pick window (open from the previous week's lock, locked at `lock_at` or once status isn't `open`), current week, week view with picks and the missing list.
+- `services/picks.py`: `submit_pick` — own pick only, allowed ticker, no duplicate stock in a week (savepoint catches a simultaneous insert), every change logged in pick_history.
+- `db/repositories.py`: `get_pick_for_security`.
+- `scripts/dev_seed.py`: dev-only — loads tickers from the configured provider and opens the week taking picks, for manual testing until phase 7's CLI.
+- Tests: 59 new (203 total). `tests/integration/test_picks_api.py` covers edit before the lock, refused at/after the lock, unknown email refused, the missing list, plus taken stock, race, someone else's pick, next week not open yet, dev/prod identity, ticker check. `tests/unit/services/test_pick_window.py` covers the window incl. an MLK-Day Friday lock. `tests/unit/test_api_identity_and_errors.py` covers refusals before any DB lookup and the error format.
+
+**Interpretations (no game rule changed; flag if you disagree):**
+- Players may only submit their own pick (follows the phase 3 decision "players submit their own picks").
+- `GET /weeks/current` = the week taking picks now (not the running week).
+- New error codes beyond the plan's examples: `not_signed_in`, `not_your_pick`, `week_not_open`, `week_not_found`, `unknown_participant`, `no_current_week`, `invalid_ticker`, `invalid_request`, `pick_conflict`.
+- Participant emails are not returned by the API.
+
+**Parts touched:** backend/app/main.py, backend/app/api/ (deps, errors, schemas, participants, weeks, picks, tickers), backend/app/services/ (errors, weeks, picks), backend/app/db/repositories.py, backend/scripts/dev_seed.py, backend/tests/ (integration/test_picks_api.py, unit/services/, unit/test_api_identity_and_errors.py), context/ARCHITECTURE.md, context/README.md, context/PLAN.md.
+
+## 2026-12-03 — Phase 4 decisions applied (branch phase-4-prices)
+
+- Cole chose all three recommendations: AMEX = NYSE MKT; reject non-common stock by symbol pattern (`domain/tickers.py: is_common_stock_symbol`, new reason `not_common_stock`); keep Tiingo's stale post-delisting bar and handle it in phase 7 reconcile.
+- Effect on the real list (2026-12-03): 6,262 allowed tickers (was 7,345 under the original rule).
+- Added a handoff section to context/PLAN.md for starting a new chat.
+
+**Parts touched:** backend/app/domain/tickers.py (core), backend/app/services/tickers.py, backend/tests/unit/domain/test_tickers.py, context/PLAN.md, context/CHANGELOG.md.
+
+## 2026-12-03 — Phase 4: price provider (branch phase-4-prices)
+
+**What:** Price-source interface, Tiingo client, fake provider, ticker rules, price caching, rate limiter.
+
+- `backend/app/providers/`: `PriceProvider` interface + errors; `TiingoProvider` (daily prices, ticker meta, supported-tickers zip, IEX live quotes; JSON → Decimal, never float); `FakeProvider` (exact bars for tests, deterministic synthetic prices for dev); `RateLimiter` (rolling 40/hour, 900/day; refuses before sending); `get_provider()` from `PRICE_PROVIDER`.
+- `backend/app/domain/tickers.py` (core): `normalize_ticker` (BRK.B, BRK/B → BRK-B) and `rejection_reason` exactly as the plan states (Stock, USD, NYSE/NASDAQ/NYSE MKT, price data no older than 7 days).
+- `backend/app/services/tickers.py`: `sync_supported_tickers` (bulk upsert of allowed listings; one row per ticker; never deactivates) and `check_ticker`.
+- `backend/app/services/prices.py`: `ensure_daily_prices` fetches only missing trading days (daily_prices is the cache), never past a security's last_trade_date.
+- `backend/app/domain/calendar.py` (core): `trading_days` no longer errors when asked to start before the calendar's first session (2020-01-01 was a holiday).
+- Tests: recorded real Tiingo responses (NVDA 10:1 split week, TWTR's last days, unknown ticker, BRK-B meta, IEX quotes, a 13-row sample of the supported-tickers list) served with respx; rate limiter with a fake clock; ticker rules; fake provider; ticker sync rejects ETF/mutual fund/OTC/stale listings; price caching. `tests/conftest.py` now blocks any non-loopback network connection and strips app settings from the environment so a developer's .env can't change results. 123 tests.
+- Dependencies: httpx (main); respx, time-machine (dev). `scripts/record_tiingo_fixtures.py` to re-record.
+
+**Checked live with Cole's key (2026-12-03):**
+- Free plan includes IEX intraday quotes (`/iex/`), so the 15-minute `snapshot_live` job is possible. After hours `last` is empty; the client falls back to `tngoLast`.
+- Official free limits: 50 requests/hour, 1,000/day, 1 GB/month bandwidth ([Tiingo docs](https://api.tiingo.com/documentation)). No official monthly unique-ticker cap found; the 500/month figure only appears in older third-party posts.
+- Supported-tickers list: 109,483 rows. See the open questions below.
+
+**Questions found in the real data (decided by Cole, see the entry above):**
+1. Tiingo labels preferred shares, warrants, units, rights and exchange test tickers as assetType "Stock". Under the plan's rule, 7,345 listings are allowed, of which about 1,260 are not common stock.
+2. Tiingo mostly calls NYSE MKT "AMEX" (242 current stocks, vs 50 labelled "NYSE MKT"). Same exchange (NYSE American).
+3. Tiingo adds one stale bar after a stock stops trading (TWTR: 2022-10-28, volume 0, open = close = last close). Prices are stored as returned for now; `DailyBar.volume` exposes it.
+
+**Parts touched:** backend/app/providers/ (new), backend/app/services/ (new), backend/app/domain/tickers.py (new, core), backend/app/domain/calendar.py (core), backend/scripts/, backend/tests/ (conftest, unit/providers, unit/domain/test_tickers.py, integration/test_ticker_and_price_services.py, fixtures/tiingo), backend/pyproject.toml, backend/uv.lock, context/ARCHITECTURE.md, context/README.md, context/PLAN.md.
+
+## 2026-12-03 — Phase 3 decisions (branch phase-3-database)
+
+- Cole approved seeding player emails from `.env`.
+- Cole decided not to track who submitted a pick (no `submitted_by` column).
+
+**Parts touched:** context/PLAN.md (decisions table), context/CHANGELOG.md.
+
+## 2026-12-03 — Phase 3: database (branch phase-3-database)
+
+**What:** All eight fact tables, their migration, repositories, and player seeding.
+
+- `backend/app/db/models.py`: participants, weeks, securities, picks, pick_history, daily_prices, rollovers, week_results, with the plan's types (NUMERIC(14,4) prices, NUMERIC(12,8) returns, timestamptz) and database checks (lower-case emails, upper-case tickers, week status values, month_key matches end_date, positive prices/splits, renamed needs successor, picked results need prices). Unique (week, participant) and (week, security) on picks; one active row per ticker.
+- Migration `0002_eight_fact_tables` (autogenerated from the models, reviewed).
+- `backend/app/db/repositories.py`: thin data access for every table (flush, never commit). `save_pick` logs every change in pick_history; price upsert and `replace_week_results` are idempotent.
+- `backend/app/db/seed.py`: upserts Cole, Jon and Aditya with emails from `PLAYER_EMAIL_COLE/_JON/_ADITYA`; runs on api start after migrations.
+- Tests: migrate base→head→0001→head, models match migrations (no forgotten migration), 21 repository tests on the test database (each test rolls back).
+- `.env.example`: `PLAYER_EMAIL_*`; `DEV_USER_EMAIL` now defaults to a seeded player.
+
+**Parts touched:** backend/app/db/ (models, repositories, seed; core), backend/app/config.py (core), backend/migrations/ (env.py, versions/0002; core), backend/Dockerfile, backend/tests/integration/, .env.example, context/ARCHITECTURE.md, context/PLAN.md.
+
+**Notes:**
+- Seeding reads emails from `.env` instead of hard-coding them in a migration, so real addresses stay out of Git and can change with a restart. Approved by Cole.
+- `pick_history.old_security_id` is NULL for a first submission so the audit log shows every submission, not only changes.
+
 ## 2026-12-03 — Phase 2: trading calendar + weeks (branch phase-2-calendar)
 
 **What:** Pure week logic on the NYSE calendar.

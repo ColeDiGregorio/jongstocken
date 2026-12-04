@@ -25,6 +25,11 @@ class Settings(BaseSettings):
     tiingo_hourly_cap: int = 40
     tiingo_daily_cap: int = 900
 
+    # Cloudflare Access emails of the three players, synced into participants on api start.
+    player_email_cole: str = "cole@example.com"
+    player_email_jon: str = "jon@example.com"
+    player_email_aditya: str = "aditya@example.com"
+
 
 @lru_cache
 def get_settings() -> Settings:

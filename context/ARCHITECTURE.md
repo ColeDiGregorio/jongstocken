@@ -35,6 +35,16 @@ Docker Compose with three containers: `db` (Postgres 16), `api` (FastAPI), `work
 
 Portfolios and standings are computed from these, never stored by hand.
 
+Schema details worth knowing (`backend/app/db/models.py`, migration `0002`):
+
+- **participants.email** is stored lower case (database check), unique; lookups lower-case the input. Players are seeded on api start from `PLAYER_EMAIL_*` in `.env` (`app/db/seed.py`), so real emails stay out of Git.
+- **weeks.month_key** must equal `to_char(end_date, 'YYYY-MM')` (database check). status ∈ open/locked/final/void.
+- **securities**: only one *active* row per ticker (partial unique index), so a recycled ticker can get a new row after the old one is delisted. Tickers are upper case. `renamed` requires `successor_id`.
+- **pick_history**: the first submission is logged too, with `old_security_id` = NULL.
+- **rollovers**: a position rolled more than once has several rows for the same `from_pick_id`; the latest `rolled_on` is what it holds now.
+- **week_results**: prices and `return_pct` are NULL for a missed pick; `effective_return_pct` is NULL only in a void week. Game rules (who can win) are *not* enforced in the database — they live in `domain/` so they stay swappable.
+- **Repositories** (`app/db/repositories.py`) flush but never commit; the caller owns the transaction. Uniqueness violations surface as `IntegrityError` for services to translate.
+
 ## Weeks (domain/calendar.py)
 
 - Each week is anchored on a calendar **Tuesday**; its trading days are the NYSE sessions from that Tuesday up to the next Tuesday.
@@ -43,6 +53,27 @@ Portfolios and standings are computed from these, never stored by hand.
 - `month_key` = YYYY-MM of `end_date`.
 - `week_open_for_picks(at)` = first week whose lock is after `at`; `running_week(at)` = the one before it. At exactly `lock_at` the week is locked.
 - The calendar covers 2020-01-01..2040-12-31 (fixed, so results never depend on today's date).
+
+## Prices and tickers (phase 4)
+
+- `providers/base.py`: the `PriceProvider` interface (`daily_bars`, `ticker_meta`, `supported_tickers`, `live_quotes`) and its errors (`TickerNotFoundError`, `RateLimitedError`, `ProviderError`). `providers/tiingo.py` and `providers/fake.py` implement it; `get_provider()` picks one from `PRICE_PROVIDER` (one per process, so one rate limiter).
+- Tiingo JSON is parsed with `parse_float=Decimal`: prices never pass through float.
+- `providers/rate_limit.py`: rolling last-hour / last-24h caps (`TIINGO_HOURLY_CAP`, `TIINGO_DAILY_CAP`), in memory per process. Hitting a cap raises `RateLimitedError` with `retry_after`; nothing is sent.
+- `domain/tickers.py` (pure): `normalize_ticker` (BRK.B → BRK-B) and `rejection_reason` (the allowed-ticker rule).
+- `services/tickers.py`: `sync_supported_tickers` loads allowed listings into securities (never deactivates rows); `check_ticker` = is there an active securities row.
+- `services/prices.py`: `ensure_daily_prices` — daily_prices is the cache; only trading days not yet stored are fetched, in one request.
+- Fake provider: exact bars for tests; deterministic synthetic prices for any listed ticker in dev.
+- Tests: recorded Tiingo responses in `tests/fixtures/tiingo/` (re-record with `scripts/record_tiingo_fixtures.py`), served through respx. `tests/conftest.py` blocks any non-loopback connection and strips app settings from the environment.
+
+## API and picks (phase 5)
+
+- Routers in `api/` (`participants`, `weeks`, `picks`, `tickers`) are mounted under `/api/v1`; every one needs a known player. `/health` needs none.
+- **Identity** (`api/deps.py: current_player`): the `Cf-Access-Authenticated-User-Email` header, matched case-insensitively to an *active* participant. In dev, a request without the header acts as `DEV_USER_EMAIL` (the header still wins, so `curl -H` can act as another player); in prod it gets 401 `not_signed_in`. Unknown or inactive email: 403 `unknown_player`.
+- **Errors** (`api/errors.py`): services raise `services/errors.py` kinds (not found 404, not allowed 403, conflict 409, invalid input 422), each with a code and message; the api turns them, validation errors and unknown routes into `{"code", "message"}`.
+- **Clock:** routes get "now" from the `get_now` dependency; services take `now` as an argument. Tests override it or use time-machine.
+- **Pick window** (`services/weeks.py: check_accepting_picks`): a week takes picks while it is `week_open_for_picks(now)` and its status is `open`. At or after `lock_at` (or once the lock job set another status): 409 `pick_locked`. Before the previous week's lock: 409 `week_not_open`.
+- **Submit** (`services/picks.py: submit_pick`): own pick only (403 `not_your_pick`); ticker must be an active securities row (422 `invalid_ticker` / `ticker_not_allowed`); a stock another player holds that week: 409 `ticker_taken`. A race on the unique (week, security) index is caught in a savepoint and reported the same way. Resubmitting your current stock changes nothing.
+- **Week view:** everyone's picks plus `missing` (active players without a pick). `/weeks/current` is the week taking picks now; 404 `no_current_week` until it has been opened. Times are returned in America/New_York.
 
 ## Extension points
 

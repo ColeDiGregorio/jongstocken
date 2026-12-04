@@ -1,14 +1,20 @@
 """FastAPI app. Feature routers are mounted under /api/v1."""
 
-from fastapi import APIRouter, FastAPI
+from fastapi import APIRouter, Depends, FastAPI
 
-from app.api import health
+from app.api import health, participants, picks, tickers, weeks
+from app.api.deps import current_player
+from app.api.errors import install_error_handlers
 
 app = FastAPI(title="jongstocken API", version="0.1.0")
+install_error_handlers(app)
 
 # /health is served at the root (for Docker and uptime checks) and under /api/v1.
 app.include_router(health.router)
 
 api_v1 = APIRouter(prefix="/api/v1")
 api_v1.include_router(health.router)
+# Every feature route needs a known player (Access email; DEV_USER_EMAIL in dev).
+for feature in (participants, weeks, picks, tickers):
+    api_v1.include_router(feature.router, dependencies=[Depends(current_player)])
 app.include_router(api_v1)
