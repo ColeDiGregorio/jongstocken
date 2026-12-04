@@ -192,10 +192,23 @@ docker compose exec worker python -m app.cli open-first-week YYYY-MM-DD
 
 ## Updating
 
+**Always through `deploy/release.sh`, from the Mac** (Cole, 2026-12-04). Jon and Aditya have write access and GitHub's free plan can't protect `main` on a private repo, so anyone could push to it directly. The script deploys only commits that are the squash merge of a pull request merged by Cole:
+
+```bash
+git checkout main && git pull
+deploy/release.sh --check     # lists what would go up; "NOT OK" for anything Cole didn't merge
+deploy/release.sh             # the same check, then asks, then deploys exactly that commit
+```
+
+It refuses if any commit wasn't merged by Cole, or if main was rewritten. It moves the server to the checked commit (`git merge --ff-only <sha>`, not a plain `git pull`), runs `docker compose up -d --build` (migrations run on api start; the worker waits for the api) and waits for /health. Needs `gh` signed in on the Mac. If it refuses, look at the listed commits (`git show <sha>`) before doing anything else.
+
+Afterwards, on the server:
+
 ```bash
 ssh homelab
 cd ~/docker/jongstocken
-git pull
-docker compose up -d --build      # migrations run on api start; the worker waits for the api
 docker compose ps
+docker compose logs api --since 10m | grep -i -E "warn|error"
 ```
+
+Research checks: a "FINNHUB_API_KEY is not set" warning means Research is off. Repeated "live prices: socket failed" lines mean the server can't reach Finnhub's websocket (the stock pages then show the quote, without "Live"). Live prices hold one Finnhub connection per key: don't run a local copy with the server's key.

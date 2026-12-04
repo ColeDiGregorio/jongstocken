@@ -2,6 +2,20 @@
 
 Every change gets an entry: date, phase or branch, what changed, and the parts it touched. Newest first.
 
+## 2026-12-04 — Docs and cleanup after R7 (branch docs-cleanup)
+
+**What:** Cole paused development; the docs now say where everything stands, and deploys now check who merged what. No app code changes.
+
+- RESEARCH_PLAN: R7 done (PR #21, deployed); D11 shipped with it; no Research work in progress.
+- PLAN.md: the handoff says the frontend and Research are live and nothing is in progress; Aditya's email is still the server's placeholder (he can't sign in yet); an R7 decision row.
+- HOW_IT_WORKS and CONTRIBUTING: Research explained for Jon and Aditya (what it is, where its code goes, their own optional Finnhub key).
+- context/README: Research no longer "draft"; recording Finnhub fixtures; the Finnhub key note. DEPLOY: post-update checks, Research log lines.
+- Checked: server on PR #21, api/db/worker up, health ok, last night's backup copied to Google Drive, live trades reach the server, `/research/live` refuses requests without Access. Local stack rebuilt and healthy.
+- Deploys go through `deploy/release.sh` (Cole's choice over GitHub Pro): from the Mac, it checks with `gh` that every commit the server doesn't have is the squash merge of a PR merged by Cole, refuses otherwise, then moves the server to exactly that commit and waits for /health. `--check` only checks. DEPLOY.md "Updating" and CONTRIBUTING's "Cole's part" now use it. Tested: R4..R7 all ok; a commit that never went through a PR refused.
+- Cleanup: deleted 16 merged local branches and the merged remote `phase-9-golive` (PR #11); an accidental paste of CONTRIBUTING.md text into HOW_IT_WORKS.md's first section was stashed (`git stash list`), not committed.
+
+**Parts touched:** deploy/release.sh (new), context/ (RESEARCH_PLAN, PLAN, HOW_IT_WORKS, README, DEPLOY, CHANGELOG), CONTRIBUTING.md.
+
 ## 2026-12-04 — Research R7: financials, insider sentiment, live prices, links from Portfolios and Standings (branch research-more)
 
 **What:** The three remaining ideas, in one merge as Cole asked (context/RESEARCH_PLAN.md R7).
