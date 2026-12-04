@@ -3,6 +3,7 @@ import { useEffect } from "react";
 
 import { useMe } from "./api/hooks";
 import { Avatar, Icons, ThemeSwitch } from "./components/ui";
+import MarketStrip from "./components/MarketStrip";
 import History from "./screens/History";
 import { researchTab } from "./lib/research";
 import Calendar from "./screens/research/Calendar";
@@ -98,6 +99,7 @@ function Layout() {
           <ThemeSwitch />
         </div>
       </header>
+      <MarketStrip />
       <main className="main">
         <Outlet />
       </main>

@@ -69,6 +69,15 @@ CALENDAR_WEEKS = 3  # This week, Next week, Week after
 WATCHLIST_MAX = 25  # per player; each row costs a quote call when the list is shown
 MAX_NEWS_DAYS = 30
 
+# The market strip at the top of every page (Cole 2026-12-04): ETFs stand in for the
+# indices and crude oil, which the free key can't quote. (key, label, ETF.)
+INDEX_ETFS = (
+    ("sp500", "S&P 500", "SPY"),
+    ("dow", "Dow", "DIA"),
+    ("nasdaq", "Nasdaq", "QQQ"),
+    ("oil", "Crude oil", "USO"),
+)
+
 SENTIMENT_MONTHS = 12
 FINANCIAL_YEARS = 4
 ANNUAL_FORMS = {"10-K", "20-F", "40-F"}  # amendments (10-K/A) are often partial: skipped
@@ -397,6 +406,28 @@ class MarketStatus:
 class Market:
     status: MarketStatus
     news: list[NewsItem]
+    freshness: Freshness
+
+
+@dataclass(frozen=True)
+class IndexQuote:
+    """A market index, through the ETF that tracks it: the free Finnhub key can't quote the
+    indices themselves (^GSPC: "subscription required") or crude oil futures. The change is
+    the ETF's, which follows the index closely; the price is the ETF's, not the index level."""
+
+    key: str  # sp500, dow, nasdaq, oil
+    label: str
+    ticker: str  # the ETF
+    price: Decimal | None
+    change: Decimal | None
+    change_pct: Decimal | None  # fraction of the previous close
+    previous_close: Decimal | None
+    quote_time: datetime | None  # ET
+
+
+@dataclass(frozen=True)
+class Indexes:
+    items: list[IndexQuote]
     freshness: Freshness
 
 
@@ -867,6 +898,41 @@ class Research:
             news=_news_items(news_c.value),
             freshness=_freshness(status_c, news_c),
         )
+
+    def indexes(self) -> Indexes:
+        """The market strip: one quote per ETF, from the same 1-minute quote cache as stock
+        pages, so the whole site asks Finnhub at most 4 times a minute for it. One ETF
+        failing with nothing cached shows as empty; all of them failing is an error."""
+        items: list[IndexQuote] = []
+        parts: list[Cached] = []
+        error: UnavailableError | None = None
+        for key, label, ticker in INDEX_ETFS:
+            try:
+                c = self._fetch("quote", ticker, call=lambda cl, t=ticker: cl.quote(t))
+            except UnavailableError as exc:
+                if exc.code == "research_not_configured":
+                    raise
+                error = exc
+                items.append(IndexQuote(key, label, ticker, None, None, None, None, None))
+                continue
+            parts.append(c)
+            q = _dict(c.value)
+            items.append(
+                IndexQuote(
+                    key=key,
+                    label=label,
+                    ticker=ticker,
+                    price=_num(q.get("c")) or None,
+                    change=_num(q.get("d")),
+                    change_pct=_pct(q.get("dp")),
+                    previous_close=_num(q.get("pc")) or None,
+                    quote_time=_epoch(q.get("t")),
+                )
+            )
+        if not parts:
+            assert error is not None
+            raise error
+        return Indexes(items=items, freshness=_freshness(*parts))
 
     def earnings_calendar(self, session: Session, first: date, last: date) -> EarningsCalendar:
         _check_range(first, last, MAX_CALENDAR_DAYS)

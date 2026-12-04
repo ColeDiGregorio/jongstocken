@@ -205,6 +205,28 @@ def test_unknown_ticker_404(client, api):
     assert resp.json()["code"] == "unknown_ticker"
 
 
+def test_indexes(client, api):
+    def answer(request: httpx.Request) -> httpx.Response:
+        return recorded(f"quote_{request.url.params['symbol'].lower()}.json")
+
+    api.get(f"{API_URL}/quote").mock(side_effect=answer)
+    resp = client.get("/api/v1/research/indexes")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert [i["ticker"] for i in body["items"]] == ["SPY", "DIA", "QQQ", "USO"]
+    assert body["items"][0] == {
+        "key": "sp500",
+        "label": "S&P 500",
+        "ticker": "SPY",
+        "price": "729.81",
+        "change": "-9.37",
+        "change_pct": "-0.012676",
+        "previous_close": "739.18",
+        "quote_time": "2026-12-04T14:34:12-05:00",
+    }
+    assert body["freshness"]["stale"] is False
+
+
 def test_not_configured_503(client):
     app.dependency_overrides[get_research] = lambda: svc.Research(client=None)
     resp = client.get("/api/v1/research/market")

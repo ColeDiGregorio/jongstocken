@@ -191,6 +191,24 @@ export interface Financials {
   freshness: Freshness;
 }
 
+/** The market strip: an index (or crude oil) through the ETF that tracks it, since the free
+ * Finnhub key can't quote the index itself. Price is the ETF's; the change follows the index. */
+export interface IndexQuote {
+  key: string; // sp500, dow, nasdaq, oil
+  label: string;
+  ticker: string; // the ETF: SPY, DIA, QQQ, USO
+  price: Dec | null;
+  change: Dec | null;
+  change_pct: Dec | null;
+  previous_close: Dec | null;
+  quote_time: string | null;
+}
+
+export interface Indexes {
+  items: IndexQuote[];
+  freshness: Freshness;
+}
+
 /** The newest trade for a ticker, from Finnhub's websocket (R7). Display only. */
 export interface LiveTrade {
   ticker: string;
@@ -326,6 +344,18 @@ export const useMarket = () =>
     queryFn: () => api<Market>("/research/market"),
     staleTime: 60_000,
     refetchInterval: 60_000,
+  });
+
+/** The market strip at the top of every page. The server asks Finnhub at most once a minute
+ * per ETF for the whole site; this asks the server once a minute, only while the tab is
+ * visible. No retry: the strip just hides when Research is off or Finnhub fails. */
+export const useIndexes = () =>
+  useQuery({
+    queryKey: ["research", "indexes"],
+    queryFn: () => api<Indexes>("/research/indexes"),
+    staleTime: 60_000,
+    refetchInterval: 60_000,
+    retry: false,
   });
 
 export const useGameWeeks = () =>

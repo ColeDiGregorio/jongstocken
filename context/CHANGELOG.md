@@ -2,6 +2,17 @@
 
 Every change gets an entry: date, phase or branch, what changed, and the parts it touched. Newest first.
 
+## 2026-12-04 — Market strip: S&P 500, Dow, Nasdaq, crude oil (branch market-strip)
+
+**What:** Cole asked for index updates at the top of the site, like the Wall Street Journal's markets bar, without straining the APIs. The free Finnhub key can't quote the indices or oil futures (checked: `^GSPC`/`^DJI`/`^IXIC` need a subscription, `CL=F` answers zeros), so Cole chose ETFs with the % change first and live ticks (new decision D12 in RESEARCH_PLAN).
+
+- Backend: `GET /research/indexes` returns SPY, DIA, QQQ and USO quotes from the existing 1-minute quote cache: at most 4 Finnhub calls a minute for the whole site, shared with stock pages. One ETF failing shows empty; all failing is the usual 503. No new settings, tables or dependencies.
+- Frontend: `MarketStrip` on every page (under the top bar; beside the side nav on desktop): label, today's change, the ETF and its price. It scrolls slowly as a ticker (Cole asked, so nothing is cut off), fades at the edges, loops without a gap, pauses on hover or focus, and stands still under reduced motion. Live trades over the existing `/research/live` stream (4 of 50 symbols) with a "Live" dot and a soft flash; otherwise "As of {time} ET". Asks the server once a minute only while the tab is visible; hidden when Research is off or fails. Each item opens the ETF's stock page.
+- Tests: backend 446 passing (7 new: fields, the 1-minute cache, sharing with stock pages, one or all failing, no key, the endpoint). Four recorded quotes added (real responses from 2026-12-04) and to the fixture recorder. Frontend 34; `npm run build` passes.
+- Checked in headless Chromium at 375, 820, 1280 and 1920 px, light and dark (and reduced motion: still, one copy), on the local stack with live Finnhub data: all four showed their change, the "Live" dot came on with trades, and clicking S&P 500 opened SPY's page.
+
+**Parts touched:** backend/app (services/research, api/research), backend/scripts/record_finnhub_fixtures.py, backend/tests (unit/services/test_research, integration/test_research_api, 4 fixtures), frontend/src (api/research, components/MarketStrip new, App.tsx, styles/app.css), context/ (RESEARCH_PLAN, ARCHITECTURE, DESIGN, README, CHANGELOG).
+
 ## 2026-12-04 — UI polish pass and dark mode (branch ui-polish)
 
 **What:** Cole's brief: keep the calm look, add depth, motion and small details ("90% calm, 10% delightful"). Frontend only; no new screens, cards, data or game logic. Details and the new tokens in context/DESIGN.md "Polish pass", which replaces two earlier design rules (cards strictly flat; Inter only).
