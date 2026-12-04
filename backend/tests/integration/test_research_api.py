@@ -286,3 +286,60 @@ def test_recent_view_invalid_ticker(client):
     resp = client.post("/api/v1/research/recent", json={"ticker": "not a ticker!"})
     assert resp.status_code == 422
     assert resp.json()["code"] == "invalid_ticker"
+
+
+# --- watchlist (R5) -----------------------------------------------------------------------
+
+WATCH = "/api/v1/research/watchlist"
+
+
+def test_watchlist_add_list_remove(client, api, clock, players):
+    route = api.route(host="finnhub.io")
+    first = client.put(f"{WATCH}/brk.b").json()
+    assert first == {
+        "ticker": "BRK-B",
+        "name": "Berkshire Hathaway Inc Class B",  # from securities: nothing cached
+        "added_at": "2026-12-04T10:00:00-05:00",
+    }
+    clock.now = NOW + timedelta(minutes=1)
+    client.put(f"{WATCH}/DELL")
+    clock.now = NOW + timedelta(minutes=2)
+    again = client.put(f"{WATCH}/BRK-B").json()  # already there: unchanged
+    assert again["added_at"] == "2026-12-04T10:00:00-05:00"
+
+    assert [w["ticker"] for w in client.get(WATCH).json()] == ["DELL", "BRK-B"]  # newest first
+    assert client.delete(f"{WATCH}/DELL").status_code == 204
+    assert client.delete(f"{WATCH}/DELL").status_code == 204  # not there: fine
+    assert [w["ticker"] for w in client.get(WATCH).json()] == ["BRK-B"]
+    assert route.call_count == 0  # the watchlist never calls Finnhub
+
+
+def test_watchlist_is_your_own(client):
+    client.put(f"{WATCH}/AAPL")
+    assert client.get(WATCH, headers=as_player("cole@example.com")).json() == []
+    client.put(f"{WATCH}/AAPL", headers=as_player("cole@example.com"))
+    client.delete(f"{WATCH}/AAPL", headers=as_player("cole@example.com"))
+    assert [w["ticker"] for w in client.get(WATCH).json()] == ["AAPL"]  # Jon's is untouched
+
+
+def test_watchlist_full(client):
+    for i in range(svc.WATCHLIST_MAX):
+        assert client.put(f"{WATCH}/W{i:02d}").status_code == 200
+    resp = client.put(f"{WATCH}/XTRA")
+    assert resp.status_code == 409
+    assert resp.json()["code"] == "watchlist_full"
+    assert client.put(f"{WATCH}/W00").status_code == 200  # one already there is still fine
+
+
+def test_watchlist_invalid_ticker(client):
+    resp = client.put(f"{WATCH}/not a ticker!")
+    assert resp.status_code == 422
+    assert resp.json()["code"] == "invalid_ticker"
+
+
+def test_watchlist_works_without_a_key(client, clock):
+    app.dependency_overrides[get_research] = lambda: svc.Research(
+        client=None, cache=svc.TtlCache(clock=lambda: clock.now)
+    )
+    assert client.put(f"{WATCH}/AAPL").status_code == 200
+    assert [w["ticker"] for w in client.get(WATCH).json()] == ["AAPL"]

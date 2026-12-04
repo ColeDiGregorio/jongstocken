@@ -1,12 +1,23 @@
-// /research: find a stock, plus what the three of you looked at lately (shared).
+// /research: find a stock, your own watchlist, and what the three of you looked at lately
+// (shared).
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
 
 import { useMe, useParticipants } from "../../api/hooks";
-import { useRecent, useSearch } from "../../api/research";
-import { Card, Empty, ErrorNote, Monogram, Row, SkeletonRows } from "../../components/ui";
-import { when } from "../../lib/format";
-import { ResearchFooter, ResearchTabs } from "./parts";
+import {
+  WATCHLIST_MAX,
+  useGameWeeks,
+  useOverview,
+  useRecent,
+  useSearch,
+  useWatchlist,
+  useWeekEarnings,
+  type EarningsEvent,
+  type WatchItem,
+} from "../../api/research";
+import { Card, Empty, ErrorNote, Monogram, Return, Row, Skeleton, SkeletonRows } from "../../components/ui";
+import { price, when } from "../../lib/format";
+import { EarningsBadge, ResearchFooter, ResearchTabs } from "./parts";
 
 export default function ResearchHome() {
   return (
@@ -18,8 +29,9 @@ export default function ResearchHome() {
       <div className="grid">
         <div className="grid split">
           <SearchCard />
-          <RecentCard />
+          <WatchlistCard />
         </div>
+        <RecentCard />
       </div>
       <ResearchFooter />
     </>
@@ -91,6 +103,45 @@ function SearchCard() {
         )}
       </div>
     </Card>
+  );
+}
+
+function WatchlistCard() {
+  const list = useWatchlist();
+  const week = useGameWeeks().data?.[0]; // the game week containing today
+  const earnings = useWeekEarnings(week);
+  const n = list.data?.length ?? 0;
+  return (
+    <Card label="Your watchlist" right={n > 0 ? <span className="meta">{n} of {WATCHLIST_MAX}</span> : undefined}>
+      {list.isPending ? (
+        <SkeletonRows n={3} />
+      ) : list.isError ? (
+        <ErrorNote error={list.error} retry={() => list.refetch()} />
+      ) : n === 0 ? (
+        <Empty>Tap Watch on a stock's page to keep it here. Only you see your list.</Empty>
+      ) : (
+        <div className="list">
+          {list.data.map((w) => (
+            <WatchRow key={w.ticker} w={w} e={earnings.get(w.ticker)} />
+          ))}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/** One watched stock with today's price and change (its cached overview). */
+function WatchRow({ w, e }: { w: WatchItem; e: EarningsEvent | undefined }) {
+  const o = useOverview(w.ticker);
+  return (
+    <Row
+      href={`/research/${encodeURIComponent(w.ticker)}`}
+      lead={<Monogram ticker={w.ticker} />}
+      title={<>{w.ticker}<EarningsBadge e={e} /></>}
+      meta={o.data?.name ?? w.name ?? undefined}
+      value={o.isPending ? <Skeleton h={14} w={56} /> : price(o.data?.price ?? null)}
+      sub={o.data ? <Return v={o.data.change_pct} /> : undefined}
+    />
   );
 }
 

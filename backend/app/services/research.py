@@ -25,7 +25,12 @@ from app.domain.calendar import next_week, to_eastern, week_containing
 from app.domain.tickers import InvalidTickerError, normalize_ticker
 from app.providers.base import ProviderError, RateLimitedError
 from app.providers.finnhub import FinnhubClient, FinnhubForbiddenError, WindowLimiter
-from app.services.errors import InvalidInputError, NotFoundError, UnavailableError
+from app.services.errors import (
+    ConflictError,
+    InvalidInputError,
+    NotFoundError,
+    UnavailableError,
+)
 
 T = TypeVar("T")
 
@@ -59,6 +64,7 @@ FINNHUB_SEARCH_BELOW = 5
 
 MAX_CALENDAR_DAYS = 21
 CALENDAR_WEEKS = 3  # This week, Next week, Week after
+WATCHLIST_MAX = 25  # per player; each row costs a quote call when the list is shown
 MAX_NEWS_DAYS = 30
 
 INSIDER_CODES = {
@@ -358,6 +364,13 @@ class GameWeek:
     last: date  # the Monday after
     start_date: date  # first trading day
     end_date: date  # last trading day
+
+
+@dataclass(frozen=True)
+class WatchItem:
+    ticker: str
+    name: str | None
+    added_at: datetime  # ET
 
 
 @dataclass(frozen=True)
@@ -794,20 +807,59 @@ class Research:
 
     # --- shared recently viewed (research_views) ------------------------------------------
 
+    def _known_name(self, session: Session, ticker: str) -> str | None:
+        """The company name from the cached profile, else from securities. No Finnhub call."""
+        entry = self.cache.peek(("profile", ticker))
+        name = _text(_dict(entry.value).get("name")) if entry is not None else None
+        if name is None and (security := repo.get_active_security(session, ticker)):
+            name = security.name
+        return name
+
+    def watch(self, session: Session, player: Participant, raw: str, now: datetime) -> WatchItem:
+        """Adds a stock to `player`'s watchlist; adding one already there changes nothing.
+        At most WATCHLIST_MAX stocks. Never calls Finnhub."""
+        ticker = _ticker(raw)
+        item = repo.get_watchlist_item(session, player.id, ticker)
+        if item is None:
+            if repo.count_watchlist(session, player.id) >= WATCHLIST_MAX:
+                raise ConflictError(
+                    "watchlist_full",
+                    f"Your watchlist holds {WATCHLIST_MAX} stocks. Remove one to add another.",
+                )
+            item = repo.add_watchlist_item(
+                session,
+                participant_id=player.id,
+                ticker=ticker,
+                name=self._known_name(session, ticker),
+                added_at=now,
+            )
+        return _watch_item(item)
+
     def record_view(
         self, session: Session, player: Participant, raw: str, now: datetime
     ) -> RecentView:
         """Saves that `player` opened this stock's page. The name comes from the cached
         profile when there is one; recording a view never calls Finnhub."""
         ticker = _ticker(raw)
-        entry = self.cache.peek(("profile", ticker))
-        name = _text(_dict(entry.value).get("name")) if entry is not None else None
-        if name is None and (security := repo.get_active_security(session, ticker)):
-            name = security.name
+        name = self._known_name(session, ticker)
         repo.upsert_research_view(
             session, ticker=ticker, name=name, participant_id=player.id, viewed_at=now
         )
         return RecentView(ticker=ticker, name=name, viewed_by=player.id, viewed_at=to_eastern(now))
+
+
+def _watch_item(item) -> WatchItem:
+    return WatchItem(ticker=item.ticker, name=item.name, added_at=to_eastern(item.added_at))
+
+
+def watchlist(session: Session, player: Participant) -> list[WatchItem]:
+    """`player`'s own watchlist, newest first."""
+    return [_watch_item(i) for i in repo.list_watchlist(session, player.id)]
+
+
+def unwatch(session: Session, player: Participant, raw: str) -> None:
+    """Removes a stock from `player`'s watchlist; removing one not there is fine."""
+    repo.remove_watchlist_item(session, player.id, _ticker(raw))
 
 
 def game_weeks(today: date, count: int = CALENDAR_WEEKS) -> list[GameWeek]:

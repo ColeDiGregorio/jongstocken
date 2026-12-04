@@ -25,6 +25,12 @@ export interface RecentView {
   viewed_at: string;
 }
 
+export interface WatchItem {
+  ticker: string;
+  name: string | null;
+  added_at: string;
+}
+
 export interface Overview {
   ticker: string;
   allowed: boolean;
@@ -311,4 +317,22 @@ export function useWeekEarnings(w: Pick<WeekSummary, "start_date" | "end_date"> 
       if (!out.has(e.ticker) && movesWeek(e, { start_date: start, end_date: end })) out.set(e.ticker, e);
     return out;
   }, [q.data, start, end]);
+}
+
+// ---- watchlist (R5): your own, at most 25; never calls Finnhub ----
+
+export const WATCHLIST_MAX = 25;
+
+export const useWatchlist = () =>
+  useQuery({ queryKey: ["research", "watchlist"], queryFn: () => api<WatchItem[]>("/research/watchlist") });
+
+export function useWatchToggle(ticker: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (watch: boolean) =>
+      watch
+        ? api<WatchItem>(`/research/watchlist/${encodeURIComponent(ticker)}`, { method: "PUT" })
+        : api<null>(`/research/watchlist/${encodeURIComponent(ticker)}`, { method: "DELETE" }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["research", "watchlist"] }),
+  });
 }

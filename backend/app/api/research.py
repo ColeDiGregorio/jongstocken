@@ -62,6 +62,29 @@ def record_view(
     return view
 
 
+@router.get("/watchlist", response_model=list[svc.WatchItem])
+def watchlist(session: SessionDep, player: PlayerDep) -> list:
+    """Your own watchlist, newest first. Other players' lists aren't shown."""
+    return svc.watchlist(session, player)
+
+
+@router.put("/watchlist/{ticker:path}", response_model=svc.WatchItem)
+def watch(
+    ticker: str, session: SessionDep, player: PlayerDep, now: NowDep, research: ResearchDep
+) -> svc.WatchItem:
+    """Add a stock to your watchlist (at most 25; 409 `watchlist_full`). Never calls Finnhub."""
+    item = research.watch(session, player, ticker, now)
+    session.commit()
+    return item
+
+
+@router.delete("/watchlist/{ticker:path}", status_code=204)
+def unwatch(ticker: str, session: SessionDep, player: PlayerDep) -> None:
+    """Remove a stock from your watchlist; removing one that isn't there is fine."""
+    svc.unwatch(session, player, ticker)
+    session.commit()
+
+
 @router.get("/stocks/{ticker:path}/stats", response_model=svc.Stats)
 def stats(ticker: str, research: ResearchDep) -> svc.Stats:
     return research.stats(ticker)

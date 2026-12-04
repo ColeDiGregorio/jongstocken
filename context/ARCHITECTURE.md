@@ -34,6 +34,7 @@ Docker Compose with three containers: `db` (Postgres 16), `api` (FastAPI), `work
 | week_results | Written at finalize; recomputable any time |
 | live_quotes | Display cache (not a fact): latest intraday price per stock, from snapshot_live |
 | research_views | Research section only (not a fact): shared recently viewed stocks, one row per ticker |
+| watchlist_items | Research section only (not a fact): each player's own watchlist, primary key (participant, ticker), at most 25 |
 
 Portfolios and standings are computed from the facts, never stored by hand.
 
@@ -113,10 +114,10 @@ Schema details worth knowing (`backend/app/db/models.py`, migration `0002`):
 
 ## Research section (RESEARCH_PLAN.md)
 
-- Separate from the game: the game never reads Finnhub or `research_views`; Research reads `securities` only (search, "allowed" badge, allowed-only earnings).
+- Separate from the game: the game never reads Finnhub, `research_views` or `watchlist_items`; Research reads `securities` only (search, "allowed" badge, allowed-only earnings).
 - `providers/finnhub.py`: `FinnhubClient` (key in the `X-Finnhub-Token` header, Decimal JSON, 30 s timeout) and `WindowLimiter` (50 calls a minute, 20 a second, in memory). Not a `PriceProvider`.
 - `services/research.py`: `Research` = client + `TtlCache` (per endpoint TTLs, `TTL`); on a Finnhub failure or our cap, the last answer is served with `freshness.stale = true`, otherwise 503 (`research_busy`, `research_unavailable`). No key → 503 `research_not_configured`; prod only warns at start. Finnhub percentages become fractions; market caps become dollars; times are ET.
-- `api/research.py`: `/api/v1/research/...` (search, recent, stocks/{ticker} + stats, analysts, news, peers, insiders, filings, market, calendar/weeks, calendar/earnings, calendar/ipo). The game frontend reads Research in one place only: This week asks `calendar/earnings` for the open and running weeks to badge picks that report (it ignores any error). `calendar/weeks` gives this game week and the two after it as Tue..Mon spans from `domain/calendar` (no key, no database), so the Research calendar and the game agree on what a week is. `get_research` gives one `Research` per process; tests override it.
+- `api/research.py`: `/api/v1/research/...` (search, recent, stocks/{ticker} + stats, analysts, news, peers, insiders, filings, watchlist (GET; PUT/DELETE `/{ticker}`, your own list, never calls Finnhub), market, calendar/weeks, calendar/earnings, calendar/ipo). The game frontend reads Research in one place only: This week asks `calendar/earnings` for the open and running weeks to badge picks that report (it ignores any error). `calendar/weeks` gives this game week and the two after it as Tue..Mon spans from `domain/calendar` (no key, no database), so the Research calendar and the game agree on what a week is. `get_research` gives one `Research` per process; tests override it.
 - Search: our `securities` first (ticker prefix; names are empty since Tiingo's list has none); under 5 hits, Finnhub's `/search` adds name matches for allowed stocks. A Finnhub failure never fails search.
 - Tests: recorded responses in `tests/fixtures/finnhub/` (re-record with `scripts/record_finnhub_fixtures.py`, about 19 calls).
 

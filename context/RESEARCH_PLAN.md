@@ -11,8 +11,8 @@ A separate part of the site for looking up stocks before you pick: company facts
 | R1 | Finnhub client + research API (backend only) | Done (confirmed by Cole 2026-12-04; PR #15) |
 | R2 | Stock page (frontend) | Done (confirmed by Cole 2026-12-04; PR #16; FINNHUB_API_KEY added to the server `.env`) |
 | R3 | Market and Calendar tabs | Done (confirmed by Cole 2026-12-04; PR #17; deployed) |
-| R4 | Links from the game into Research | Built on branch `research-game-links`, waiting for Cole |
-| R5 | Watchlist per player | After R4 |
+| R4 | Links from the game into Research | Done (confirmed by Cole 2026-12-04; PR #18) |
+| R5 | Watchlist per player | Built on branch `research-watchlist`, waiting for Cole |
 
 Same workflow as the game: one phase at a time, each on its own branch, with a CHANGELOG entry and manual test steps, then stop for Cole's confirmation.
 
@@ -125,7 +125,7 @@ The first change to game screens. Display only: no game rule, endpoint or table 
 **Build**
 
 - Table `watchlist_items` (migration 0006, core): `participant_id` FK, `ticker` (uppercase), `added_at`; primary key (participant, ticker). Your own list only; at most 25 stocks. Not a game fact; the game never reads it.
-- `GET /research/watchlist` (yours, newest first), `PUT /research/watchlist/{ticker}` (add; adding twice is fine), `DELETE /research/watchlist/{ticker}`. None of them calls Finnhub. 422 `watchlist_full` past 25.
+- `GET /research/watchlist` (yours, newest first), `PUT /research/watchlist/{ticker}` (add; adding twice is fine), `DELETE /research/watchlist/{ticker}`. None of them calls Finnhub, so the watchlist works without a key. 409 `watchlist_full` past 25 (409 rather than 422: the ticker is fine, the list is full).
 - Stock page header: a Watch / Watching toggle. `/research`: a "Your watchlist" card above Recently viewed, each row with price and today's change (the stock's cached overview) and the earnings badge for this game week.
 
 **Done when:** at both widths you can add and remove a stock from its page, the list shows on /research with prices, and another player doesn't see your list.
