@@ -121,3 +121,10 @@ Schema details worth knowing (`backend/app/db/models.py`, migration `0002`):
 - Runbook: [DEPLOY.md](DEPLOY.md). The L480 runs the same `docker-compose.yml` plus `docker-compose.prod.yml` (no db port, api on 127.0.0.1 only, log rotation), chosen by `COMPOSE_FILE` in the server's `.env`.
 - `app/startup_check.py` runs first in the api container and when the worker starts: in prod it refuses to start without the Access settings, `PRICE_PROVIDER=tiingo` and a Tiingo key, and warns about placeholder player emails.
 - Backups: `deploy/backup.sh` (pg_dump custom format, keeps 14 days, optional rclone copy) on a systemd timer (`deploy/systemd/`). `deploy/check_access.sh HOST` checks from outside that every path asks for an Access login.
+
+## Frontend (quick v1)
+
+- `frontend/`: React 19 + Vite + TypeScript (strict), React Router, TanStack Query, self-hosted Inter. `src/api/` (types + one fetch client; Access redirects become a "sign-in expired" state), `src/components/ui/` (design system), `src/components/charts/`, `src/screens/`, `src/lib/format.ts` (display formatting only), `src/lib/players.ts` (colors by participant id).
+- Served by the api: `api/frontend.py` turns any GET 404 outside `/api/` into the built file or index.html, so app routes work on reload and API clients still get JSON 404s. Same origin, so Cloudflare Access covers it with no CORS.
+- Build: the Dockerfile's `web` stage (node:24-alpine) builds `frontend/` (the `frontend` build context in docker-compose.yml) and copies `dist/` to `/app/static`.
+- New endpoints: `GET /api/v1/me`; `GET /api/v1/weeks/running` (`services/running.py`): the locked week in play, each pick's return so far from the latest stored close (via `domain.scoring.pick_return`), moved by the latest live quote when newer. Display only; official results still come from finalize_week.

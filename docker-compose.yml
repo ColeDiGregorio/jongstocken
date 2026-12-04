@@ -20,7 +20,11 @@ services:
       retries: 10
 
   api:
-    build: ./backend
+    build: &build
+      context: ./backend
+      # The Dockerfile's first stage builds the frontend from here.
+      additional_contexts:
+        frontend: ./frontend
     restart: unless-stopped
     env_file: .env
     environment:
@@ -43,7 +47,7 @@ services:
       start_period: 15s
 
   worker:
-    build: ./backend
+    build: *build
     restart: unless-stopped
     env_file: .env
     environment:

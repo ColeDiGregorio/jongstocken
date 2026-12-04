@@ -1,0 +1,57 @@
+import { Link, useParams } from "react-router";
+
+import { hasResults, useWeek, useWeekly } from "../api/hooks";
+import { Avatar, Badge, Card, Empty, ErrorNote, Monogram, Return, Row, SkeletonRows } from "../components/ui";
+import { price, range, when, whenLong } from "../lib/format";
+
+export default function WeekDetail() {
+  const id = Number(useParams().weekId);
+  const week = useWeek(id);
+  const done = week.data ? hasResults(week.data) : false;
+  const results = useWeekly(done ? id : null);
+
+  return (
+    <>
+      <div className="page-head">
+        <div className="stack">
+          <Link to="/history" className="meta">← History</Link>
+          <h1 className="page-title">{week.data ? `Week of ${range(week.data.start_date, week.data.end_date)}` : "Week"}</h1>
+        </div>
+      </div>
+      <Card
+        label={done ? "Results" : "Picks"}
+        right={results.data?.void ? <Badge kind="neutral">Void</Badge> : week.data && !done ? <span className="meta">Locks {whenLong(week.data.lock_at)}</span> : null}
+      >
+        {week.isPending || (done && results.isPending) ? <SkeletonRows /> : week.isError ? <ErrorNote error={week.error} retry={() => week.refetch()} /> : results.isError ? (
+          <ErrorNote error={results.error} retry={() => results.refetch()} />
+        ) : results.data ? (
+          <div className="list">
+            {results.data.results.map((r) => (
+              <Row
+                key={r.participant.id}
+                lead={r.ticker ? <Monogram ticker={r.ticker} /> : <Avatar p={r.participant} />}
+                title={<>{r.ticker ?? r.participant.display_name}{r.ticker && <span className="meta" style={{ fontWeight: 400 }}>{r.participant.display_name}</span>}{r.is_winner && <Badge kind="good">Winner</Badge>}{r.missed && <Badge kind="warn">Missing</Badge>}</>}
+                meta={r.missed ? `Missed: counted as the week's worst return${r.credited_from ? ` ($1 credited in ${r.credited_from.display_name}'s pick)` : ""}` : `${price(r.start_price)} open → ${price(r.end_price)} close`}
+                value={<Return v={r.effective_return_pct} strong />}
+              />
+            ))}
+          </div>
+        ) : week.data.picks.length === 0 ? (
+          <Empty>No picks yet.</Empty>
+        ) : (
+          <div className="list">
+            {week.data.picks.map((p) => (
+              <Row key={p.participant.id} lead={<Avatar p={p.participant} />} title={p.participant.display_name} meta={`Changed ${when(p.updated_at)}`} value={p.ticker} />
+            ))}
+            {week.data.missing.map((p) => (
+              <Row key={p.id} lead={<Avatar p={p} />} title={p.display_name} value={<Badge kind="warn">Missing</Badge>} />
+            ))}
+          </div>
+        )}
+        {done && results.data && !results.data.void && (
+          <p className="meta" style={{ margin: "12px 0 0" }}>Returns are split-adjusted, from the first day's open to the last day's close; dividends are ignored.</p>
+        )}
+      </Card>
+    </>
+  );
+}

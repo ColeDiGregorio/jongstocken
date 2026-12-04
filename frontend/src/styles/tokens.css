@@ -1,0 +1,30 @@
+/* Design tokens: context/DESIGN.md. Components use these variables, never raw hex. */
+:root {
+  --canvas: #f7f8f7;
+  --surface: #ffffff;
+  --border: #eaeaea;
+  --divider: #f3f4f6;
+  --pill-active: #eceeef;
+  --text: #111827;
+  --text-muted: #6b7280;
+  --ink: #111111;
+  --accent: #3b82f6;
+  --accent-wash: rgba(59, 130, 246, 0.18);
+  --gain: #15803d;
+  --loss: #dc2626;
+  --badge-info-bg: #e0f2fe;
+  --badge-info-fg: #0369a1;
+  --badge-warn-bg: #ffedd5;
+  --badge-warn-fg: #9a3412;
+  --badge-good-bg: #dcfce7;
+
+  --player-cole: #2563eb;
+  --player-jon: #b45309;
+  --player-aditya: #7c3aed;
+
+  --radius-card: 14px;
+  --radius-inner: 8px;
+  --radius-pill: 9999px;
+  --shadow-float: 0 4px 12px rgba(0, 0, 0, 0.06);
+  --ease: 180ms ease-out;
+}

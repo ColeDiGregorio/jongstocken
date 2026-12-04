@@ -1,0 +1,303 @@
+# jongstocken — Frontend Design Spec v1
+
+Dec 3, 2026 · @Cole
+
+The jongstocken frontend is a calm, light, phone-friendly web app on top of the /api/v1 backend, styled with the tokens and components below.
+
+## How Claude Code uses this spec
+
+This spec covers the frontend only. The backend plan (jongstocken — Build Plan v1, in context/PLAN.md) stays the source of truth for game rules, scoring and the API; this spec never changes them.
+
+1. Copy this spec into context/DESIGN.md and add a pointer to it in context/README.md, so every session reads it before touching UI code.
+2. Start only after backend phase 8 is done and the backend additions below are built.
+3. Build the frontend phases in order, one at a time. A phase is done when its "Done when" check passes, CHANGELOG.md has an entry, and you have given step-by-step manual test instructions (desktop and phone width). Then stop and wait for Cole to confirm.
+4. Use only the tokens and components defined here. No new colors, font sizes, shadows or one-off styles; if a screen needs one, propose it first.
+5. The frontend talks only to /api/v1. No game logic in the browser: returns, winners and standings always come from the API, never recomputed in the UI.
+6. If the spec is ambiguous, ask instead of guessing.
+
+**When something unexpected comes up.** If you hit a problem this spec or the backend plan didn't foresee (an API gap, a layout that breaks on a phone, a chart that can't show the data honestly, a library limit), stop before working around it. Scan the whole project: both plans, context/, the frontend and backend code, and the tests. Weigh the options against the full scope (game rules, data model, API, deployment behind Cloudflare Access, and later features), not just the component in front of you. Then present the best solution to Cole, with the other options and their trade-offs, and wait for his go-ahead before building it. Once he decides, record it in context/DESIGN.md (or PLAN.md for backend changes) and CHANGELOG.md.
+
+## Design principles
+
+The look is calm and editorial: lots of white space, hairline borders, and almost no color outside the data.
+
+- **Whitespace first.** Every card and section gets room to breathe; never cram a screen.
+- **Flat, not shadowed.** Depth comes from 1px borders and the off-white canvas behind white cards. Shadows only on floating things (tooltips, popovers, menus).
+- **Color means something.** The UI is about 90% neutral. Color is used only for data (charts, player colors), gains and losses, status, and the one active thing on screen.
+- **One focus per card.** The headline number or list goes on top; details, filters and extra metrics sit behind tabs, pills and tooltips.
+- **Phone first.** The three of you will mostly check it on phones, so every screen is designed at 375px wide first, then widened for desktop.
+- **Numbers line up.** All figures use tabular numerals and right alignment in lists.
+
+## Design tokens
+
+Every color is a CSS variable with exactly one value; components use the variable, never a raw hex. Light mode only for v1.
+
+| Token | Value | Used for |
+| --- | --- | --- |
+| --canvas | #F7F8F7 | Page background behind cards and the nav |
+| --surface | #FFFFFF | Cards, inputs, modals, tooltips |
+| --border | #EAEAEA | 1px card outlines, outlined pills |
+| --divider | #F3F4F6 | Row dividers inside cards, progress-bar tracks |
+| --pill-active | #ECEEEF | Active nav item, active tab or segment |
+| --text | #111827 | Headings, hero numbers, row titles |
+| --text-muted | #6B7280 | Micro-labels, timestamps, subtitles, chart axes |
+| --ink | #111111 | Primary buttons (Submit pick, Roll over) |
+| --accent | #3B82F6 | Single-series charts (one portfolio), focus rings, links |
+| --accent-wash | rgba(59, 130, 246, 0.18) → 0 | Gradient under single-series line charts |
+| --gain | #15803D | Positive returns and deltas |
+| --loss | #DC2626 | Negative returns and deltas |
+| --badge-info-bg / -fg | #E0F2FE / #0369A1 | Neutral info tags ("Running", "Open") |
+| --badge-warn-bg / -fg | #FFEDD5 / #9A3412 | Attention tags ("Missing", "Frozen", "Awaiting prices") |
+| --badge-good-bg / -fg | #DCFCE7 | Winner tag, background; text uses --gain |
+
+**Player colors** are used only where players are compared (multi-line charts, avatars, legend dots). Each also has its name next to it, so color is never the only cue.
+
+| Player | Token | Value |
+| --- | --- | --- |
+| Cole | --player-cole | #2563EB |
+| Jon | --player-jon | #B45309 |
+| Aditya | --player-aditya | #7C3AED |
+
+The player-to-color mapping lives in one file keyed by participant id, not by name, so a renamed player keeps their color. All text colors above pass WCAG AA (4.5:1) on white; the design file's lighter green (#16A34A) was swapped for #15803D because it failed that check.
+
+## Typography, layout and spacing
+
+One font, Inter, self-hosted through @fontsource/inter (no calls to Google Fonts), with tabular numerals on every number.
+
+| Style | Size / weight | Tracking | Color | Used for |
+| --- | --- | --- | --- | --- |
+| page-title | 22px / 500 | -0.02em | --text | Page headings |
+| hero | 32px / 600 (28px under 768px) | -0.02em | --text | The one big number on a card |
+| micro-label | 11px / 600, ALL CAPS | +0.07em | --text-muted | Card labels ("THIS WEEK", "STANDINGS") |
+| body | 14px / 400 or 500 | 0 | --text | Row titles, body text |
+| meta | 12px / 400 | 0 | --text-muted | Timestamps, subtitles, axis labels (11px on charts) |
+| pill | 13px / 500 | 0 | --text | Buttons, tabs, segments |
+
+Numbers use font-variant-numeric: tabular-nums everywhere. Returns always show a sign and two decimals (+3.42%, −1.07%, using a real minus sign); dollar values show two decimals ($1.24).
+
+**App shell**
+
+- **Desktop (1024px and up):** fixed 232px left nav on --canvas with a 1px right border; links grouped under micro-label headers; the active link sits on an --pill-active pill. Main content is centered, max-width 1280px, 32px outer padding.
+- **Tablet (768–1023px):** the nav collapses to a top bar with the app name and pill tabs under the page title.
+- **Phone (under 768px):** a sticky bottom tab bar (white, 1px top border, 4 tabs: This week, Standings, Portfolios, History) with the active tab on a pill; content is one column with 16px side padding.
+
+**Grid.** Bento layout on a 12-column grid: a full-width hero card on top, then an 8/4 split (main content + side rail), or 6/6 for paired lists. Under 768px everything stacks into one column.
+
+**Spacing and radius.** 4px spacing scale (4, 8, 12, 16, 20, 24, 32). Card padding 24px (20px on phones); grid gap 16px. Radius 14px for cards, 8px for inner blocks, 9999px for pills, badges and tabs. Cards have border: 1px solid var(--border) and no shadow; floating layers use 0 4px 12px rgba(0, 0, 0, 0.06).
+
+**Motion.** 150–200ms ease-out for hovers, tab changes and tooltips; nothing bouncy. Respect prefers-reduced-motion by turning transitions off.
+
+## Components
+
+Build these once in components/ui/ and compose every screen from them.
+
+| Component | Spec |
+| --- | --- |
+| Card | --surface, 1px --border, 14px radius, 24px padding. Header row: micro-label left, optional outlined pill or icon right. One primary focus per card |
+| Button (primary) | Pill, 36px tall (44px on phones for touch), --ink fill, white text. Only one per screen |
+| Button (outlined) | Pill, 36px, white fill, 1px --border, --text label |
+| Tabs | Pill tabs under the page title; active = --pill-active, inactive = transparent |
+| Segmented control | Compact pill switcher inside a card (e.g. Sum of % / Wins / Picks value); active segment on --pill-active with a 600-weight label |
+| List row | 32px circle avatar (player initial on their player color, white letter) or ticker monogram; two-line stack (title + meta); right-aligned tabular value; --divider line between rows |
+| Return value | Signed % in --gain or --loss, with an up or down arrow so the sign isn't color-only; 0.00% stays --text |
+| Badge | Pill, 12px / 500 text, soft background from the badge tokens: Winner, Missing, Frozen, Open, Running, Void, Awaiting prices |
+| Ticker input | 44px tall, uppercase as you type, checks the ticker with GET /tickers/{symbol} after 300ms of no typing; shows the company name or the error inline under the field |
+| Countdown | "Locks in 2d 4h" in meta style, switching to minutes under an hour; reads the lock time from the API, never computes the market close itself |
+| Progress bar | 6px tall, rounded, --divider track, single fill color, % right-aligned |
+| Tooltip | White card, 1px --border, floating shadow, key-value rows in body/meta styles |
+| Skeleton | --divider blocks the shape of the content, used while loading; no spinners on full screens |
+| Toast | Small bottom card that confirms an action ("Pick saved: NVDA") and fades after 3s |
+
+**Accessibility.** Every interactive element is reachable by keyboard, with a visible 2px --accent focus ring. Touch targets are at least 44px on phones. Charts get a text summary or table alternative for screen readers.
+
+## Charts
+
+Charts are quiet: thin lines, no heavy gridlines, small muted axes, and the data in color.
+
+**Style rules**
+
+- Lines 2px; single-series lines in --accent with the --accent-wash gradient underneath; multi-player charts use player colors with no wash.
+- At most one faint horizontal gridline set (--divider); no chart borders, no 3D, no pie charts.
+- Axis labels 11px --text-muted; y-axis on the right for money, with the fewest ticks that read clearly.
+- On return charts the zero line is drawn darker (--border at full strength) because above/below zero is the point.
+- Label lines directly at their right end (player name + latest value) instead of a separate legend when there are 3 lines or fewer.
+- Reference lines (dollars put in, zero) are thin and dashed, with a small pill label.
+- Hover (desktop) or tap (phone) shows a vertical crosshair and the Tooltip card.
+- Empty or one-point data shows a short message, not an empty axis.
+
+**The charts the app needs**
+
+| Chart | Shows | Form |
+| --- | --- | --- |
+| This week, live | Each player's return so far this week | Horizontal bars around a zero line, one per player, sorted best first; marked "as of 2:15 PM" |
+| Portfolio value | One portfolio's value over time vs. dollars put in | Line + wash, with dollars put in as a dashed step line |
+| Players compared | All three personal portfolios over time | Three lines in player colors, labeled at the end |
+| Race | Running total of the selected standings metric, week by week | Three lines in player colors (step lines for Wins) |
+| Weekly returns | Each week's three returns | Dot plot: one row per week (newest on top), three player-colored dots on a shared % axis, winner's dot ringed |
+
+Use Recharts for all of them; wrap each in a component under components/charts/ that takes plain data, so a chart can be swapped without touching screens.
+
+## Screens
+
+Five screens, each built from the cards below. There are always two weeks in play: the running week (locked) and the open week (taking picks), so This week shows both.
+
+| Route | Card | Contents | API |
+| --- | --- | --- | --- |
+| / This week | Your pick (hero) | Open week's dates, lock countdown, ticker input + Submit, or your current pick with Change | GET /weeks/current, GET /tickers/{symbol}, PUT /weeks/{id}/picks/{participant\_id} |
+|  | Next week's picks | Three list rows: each player's pick or a Missing badge, last-changed time | GET /weeks/current |
+|  | Running now | This week, live chart + three rows (ticker, start price, latest price, return), "as of" time; after the close, the final result with Winner badge | GET /weeks/current |
+| /standings | Standings (hero) | Tabs Weekly / Monthly / Overall; segmented control Sum of % / Wins / Picks value; ranked player rows with the metric | GET /standings/weekly/{week\_id}, /standings/monthly/{yyyy-mm}, /standings/overall |
+|  | Race | Race chart for the selected metric and period | Same, plus the history additions below |
+| /portfolios | Portfolio (hero) | Pill switcher Cole / Jon / Aditya / Shared (yours first); total value, dollars put in, gain in $ and % | GET /portfolios/{participant\_id}, /portfolios/shared |
+|  | Value over time | Portfolio value chart | Same |
+|  | Holdings | Rows: ticker, week picked, value, return since buy; Frozen badge with "Roll over" (outlined pill) on your own frozen positions | Same, POST /portfolios/{participant\_id}/rollovers |
+|  | Players compared | Players compared chart (shown only on the player views) | All three GET /portfolios/{participant\_id} |
+| /history | Weekly returns | Dot plot of every week | GET /weeks + results |
+|  | Weeks | Rows newest first: dates, winner, three returns; Void and Missing badges | GET /weeks |
+| /history/{week\_id} | Week detail | Each pick's start and end price, split note if any, return, missed or void | GET /weeks/{id}, GET /standings/weekly/{week\_id} |
+| /rules | Rules | The game rules in plain words, kept in frontend/content/rules.md and updated whenever PLAN.md's rules change | none |
+
+**Flows**
+
+1. **Submit a pick:** type a ticker → inline check shows the company name or why it's not allowed → Submit → toast "Pick saved" and the row updates. If the ticker was just taken, show ticker\_taken inline and keep the field focused.
+2. **Change a pick:** same field, prefilled; allowed until the lock, then the card switches to read-only with a Locked badge.
+3. **Roll over a frozen position:** Roll over → modal shows the frozen cash amount and a ticker input → Confirm (primary) → toast, and the holding shows as rolled into the new stock from the next open.
+
+The signed-in player comes from GET /me; their own rows show "You" in the meta line, and their portfolio is selected by default.
+
+## States and errors
+
+Every card handles its loading, empty and error states; a failed card never blanks the whole page.
+
+| State | What the UI shows |
+| --- | --- |
+| Loading | Skeleton in the card's shape |
+| First week not started | This week hero: "The first week opens soon" with the start date if the API has one; other screens show an empty note |
+| Open week, no pick yet | Hero focuses the ticker input; your row shows Missing |
+| Locked | Pick card read-only with a Locked badge |
+| Missed pick | Missing badge on the row; in results, "Missed — counted as the week's worst return" in meta |
+| Void week | Void badge; no winner shown |
+| Awaiting prices | After the close but before finalize: "Awaiting prices" badge, latest snapshot shown as provisional |
+| No live prices | If the API has no intraday snapshot, the running card shows the last close and says "Updates after the close" |
+| Frozen position | Frozen badge, value shown as cash; Roll over only on your own |
+| Renamed ticker | New ticker shown, old one in meta ("was FB") |
+| Tie | Winner badge on every tied player |
+| Network or 5xx error | Inline card message "Couldn't load — Retry" (outlined pill); keep showing the last good data if there is some |
+
+**API error codes → messages** (shown inline under the field or in a toast, never as a raw code)
+
+| Code | Message |
+| --- | --- |
+| pick\_locked | Picks for this week are locked. |
+| ticker\_not\_allowed | That isn't an allowed US stock (no ETFs, funds or OTC). |
+| ticker\_taken | Someone already picked that stock this week. Pick another. |
+| ticker\_unknown | We couldn't find that ticker. |
+| unknown\_player | Your sign-in isn't linked to a player. Ask Cole. |
+| any other | Something went wrong. Try again in a minute. |
+
+Data refreshes when a screen opens, when the tab regains focus, and every 5 minutes during market hours on This week; nothing polls faster than the backend's 15-minute snapshots.
+
+## Tech stack and repo
+
+A TypeScript single-page app, built to static files and served by the existing FastAPI container, so nothing new runs on the L480.
+
+| Layer | Choice | Why |
+| --- | --- | --- |
+| Language | TypeScript (strict) | Typed against the API, fewer runtime surprises |
+| Framework | React + Vite (current stable) | What AI tools and charting libraries know best; fast dev server |
+| Routing | React Router | The six routes above |
+| Data fetching | TanStack Query | Caching, refetch on focus, retry, loading and error states for free |
+| API types | openapi-typescript, generated from FastAPI's /openapi.json | Frontend types always match the backend; regenerate whenever the API changes |
+| Styling | Tailwind CSS, with its theme mapped to the CSS variables above | Tokens stay in one place; no ad-hoc colors |
+| Charts | Recharts | Line, area, bar and scatter with custom tooltips |
+| Font | @fontsource/inter | Self-hosted |
+| Tests | Vitest + Testing Library; Playwright for screen checks at 375px and 1280px | Components and flows tested without a live API (mocked responses) |
+| Quality | ESLint + Prettier, added to the existing CI | Same gate as the backend |
+
+**Hosting.** The API container serves frontend/dist at / and falls back to index.html for app routes; /api/v1 stays as is. One origin means the Cloudflare Access login covers both, with no CORS setup. The Docker build gets a Node stage that builds the frontend, then copies dist into the api image. In local dev, Vite runs on port 5173 and proxies /api to the API on 8000.
+
+```
+frontend/
+├── index.html
+├── package.json
+├── vite.config.ts           # /api proxy for dev
+├── src/
+│   ├── main.tsx, App.tsx    # router + query client
+│   ├── styles/tokens.css    # every token from this spec
+│   ├── api/                 # generated types + one typed client
+│   ├── components/ui/       # Card, Button, Tabs, Badge, ListRow, ...
+│   ├── components/charts/   # one file per chart
+│   ├── screens/             # ThisWeek, Standings, Portfolios, History, WeekDetail, Rules
+│   ├── lib/format.ts        # %, $, dates in America/New_York
+│   └── lib/players.ts       # participant id → color
+├── content/rules.md
+└── tests/
+```
+
+The contributor rules from the backend plan apply here too: frontend/src/styles, components/ui and api/ are core (Cole reviews changes); a new screen or chart is its own branch with its own tests and CHANGELOG entry.
+
+## Backend additions the frontend needs
+
+The backend plan's API covers the data but not everything the screens need, so these must be built (as backend work, under PLAN.md's rules) before frontend phase F2.
+
+| # | Addition | Needed by |
+| --- | --- | --- |
+| 1 | GET /me: the signed-in player (id, name, display\_name), from the Access email or DEV\_USER\_EMAIL | Every screen ("You", default portfolio) |
+| 2 | GET /weeks/current returns both the running week and the open week: dates, status, lock\_at, each pick with updated\_at, and for running picks the start price, latest price, return and its as\_of time (null when there is no snapshot) | This week |
+| 3 | GET /weeks includes each week's results (returns, winners, missed, void) so History takes one call | History |
+| 4 | Portfolio endpoints return a time series (date, value, dollars put in) and holdings with status (active, frozen, rolled), previous ticker if renamed, and the frozen cash amount | Portfolios |
+| 5 | Standings series: running totals per player per week for each metric, e.g. GET /standings/series?metric=sum\_pct&period=overall | Race chart |
+| 6 | A separate ticker\_unknown error code (ticker doesn't exist) apart from ticker\_not\_allowed (exists but is an ETF, fund or OTC) | Ticker input |
+| 7 | FastAPI serves frontend/dist at / with an index.html fallback for app routes, and the Dockerfile gets a Node build stage | Deployment |
+
+Every response keeps typed Pydantic models so the generated frontend types stay accurate.
+
+## Build phases
+
+Seven phases, one at a time, each ending with passing tests, a CHANGELOG entry and manual test steps at phone and desktop width.
+
+| # | Phase | Done when |
+| --- | --- | --- |
+| F0 | Setup: frontend/ scaffold, TypeScript strict, Tailwind with tokens.css, Inter, ESLint/Prettier in CI, Vite proxy, generated API types | npm run build and lint pass in CI; a blank page renders with the canvas color and Inter |
+| F1 | Design system: every component in components/ui plus a /dev/ui page showing each one in every state (dev builds only) | Every component appears on /dev/ui at 375px and 1280px; keyboard focus visible on all interactive ones |
+| F2 | App shell + routing: nav on desktop, top bar on tablet, bottom tabs on phone, all six routes with placeholder cards, GET /me wired | Each route loads at all three widths; active nav state correct; "You" resolves |
+| F3 | This week: pick card with ticker check, submit and change, next week's picks, running-now card with live chart, countdown, all states and error messages | Tests cover submit, change, locked, ticker\_taken, ticker\_not\_allowed, ticker\_unknown, no live prices; a pick made in the UI shows up in GET /weeks/current |
+| F4 | Standings: tabs, metric segmented control, ranked rows, Race chart | A seeded 5-week history shows the same numbers as the API for all three metrics and periods |
+| F5 | Portfolios: switcher, value chart, holdings with frozen/renamed states, roll over flow, Players compared | Seeded data with a frozen position: roll over works end to end and the holding updates |
+| F6 | History + week detail + rules page; final pass on loading, empty and error states; deploy | Friends use every screen on their phones through Access; Playwright screenshots at 375px and 1280px reviewed by Cole |
+
+## Decisions to confirm and out of scope
+
+These defaults were chosen so building can start; Cole can change any of them before F0.
+
+- [ ] React + Vite + TypeScript, served by the FastAPI container (not a separate frontend container)
+- [ ] Player colors: Cole blue, Jon amber, Aditya violet
+- [ ] Bottom tab bar on phones instead of a hamburger menu
+- [ ] Light mode only for v1
+- [ ] Backend additions 1–7 get added to PLAN.md as a backend phase before frontend work starts
+
+**Out of scope for v1:** dark mode, accounts or settings pages, push notifications or reminders, chat or comments, editing past weeks from the UI, admin screens (admin stays in cli.py), and installing as a phone app.
+
+## Quick v1 build (Dec 3, 2026)
+
+Cole asked for a quick, simple frontend built in one go from this spec ("take liberties as long as it looks good, works, and doesn't break the build"), instead of phases F0–F6. What was built, and where it differs from the spec above:
+
+**Built:** all six routes (This week, Standings, Portfolios, History, Week detail, Rules) at phone, tablet and desktop widths; the tokens, Inter, and the components (Card, buttons, Tabs, Segmented control, List row, Return value, Badge, Ticker input, Countdown, Skeleton, Toast, Modal); the pick flow (check after 300 ms, submit, change, taken/not-allowed messages); the roll-over flow; the "This week, live" bars and the "Weekly returns" dot plot; loading, empty and error states, and a "sign-in expired → Reload" state when Access redirects.
+
+**Backend additions built:** #1 `GET /me`; a smaller #2, `GET /weeks/running` (the locked week with each pick's start price, latest price, return so far and as-of time; `/weeks/current` is unchanged); #7 serving `frontend/dist` from the api with an index.html fallback, and a Node stage in the Dockerfile.
+
+**Deviations (liberties taken):**
+
+| Spec | v1 | Why |
+| --- | --- | --- |
+| Tailwind mapped to tokens | Plain CSS (`src/styles/app.css`) using only the token variables | Fewer moving parts; same tokens |
+| Recharts | Two hand-made charts (CSS bars, SVG dot plot) | Only two charts needed so far; smaller bundle |
+| openapi-typescript | Hand-written types in `src/api/types.ts` | Small API; regenerate later if it grows |
+| ESLint + Prettier | `tsc --noEmit` (strict) + Vitest in CI | Quick v1 |
+| Ticker input shows the company name | Shows "NVDA on NASDAQ · allowed" | Tiingo's ticker list has no names; fetching each would cost API calls |
+| ticker\_unknown vs ticker\_not\_allowed (#6) | One message covers both | securities holds only allowed stocks, so the backend can't tell them apart yet |
+| Value over time, Players compared, Race charts (#4, #5) | Players compared as a ranked list of current values; no time-series charts | Need backend time series; left for later |
+| GET /weeks with results (#3) | History calls /standings/weekly/{id} per finished week | Fine at this size |
+| /dev/ui page, Playwright in CI | Not built; screens were checked by hand at 375 and 1280 px | Quick v1 |
+
+Percent of a gain (gain ÷ dollars put in) is computed in the browser for display; every return, winner and standing still comes from the API.
