@@ -23,6 +23,7 @@ from app.db.models import (
     ResearchView,
     Rollover,
     Security,
+    WatchlistItem,
     Week,
     WeekResult,
 )
@@ -395,3 +396,46 @@ def list_research_views(session: Session, limit: int = 12) -> Sequence[ResearchV
     return session.scalars(
         select(ResearchView).order_by(ResearchView.viewed_at.desc()).limit(limit)
     ).all()
+
+
+# --- watchlist (Research R5) --------------------------------------------------------------
+
+
+def list_watchlist(session: Session, participant_id: int) -> Sequence[WatchlistItem]:
+    """One player's watchlist, newest first."""
+    return session.scalars(
+        select(WatchlistItem)
+        .where(WatchlistItem.participant_id == participant_id)
+        .order_by(WatchlistItem.added_at.desc(), WatchlistItem.ticker)
+    ).all()
+
+
+def get_watchlist_item(session: Session, participant_id: int, ticker: str) -> WatchlistItem | None:
+    return session.get(WatchlistItem, (participant_id, ticker.upper()))
+
+
+def count_watchlist(session: Session, participant_id: int) -> int:
+    return (
+        session.scalar(select(func.count()).where(WatchlistItem.participant_id == participant_id))
+        or 0
+    )
+
+
+def add_watchlist_item(
+    session: Session, *, participant_id: int, ticker: str, name: str | None, added_at: datetime
+) -> WatchlistItem:
+    item = WatchlistItem(
+        participant_id=participant_id, ticker=ticker.upper(), name=name, added_at=added_at
+    )
+    session.add(item)
+    session.flush()
+    return item
+
+
+def remove_watchlist_item(session: Session, participant_id: int, ticker: str) -> None:
+    session.execute(
+        delete(WatchlistItem).where(
+            WatchlistItem.participant_id == participant_id,
+            WatchlistItem.ticker == ticker.upper(),
+        )
+    )

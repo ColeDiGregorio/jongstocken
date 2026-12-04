@@ -2,6 +2,19 @@
 
 Every change gets an entry: date, phase or branch, what changed, and the parts it touched. Newest first.
 
+## 2026-12-04 — Research R5: watchlist per player (branch research-watchlist)
+
+**What:** Each player's own watchlist (context/RESEARCH_PLAN.md R5, approved by Cole).
+
+- New table `watchlist_items` (migration 0006): participant, ticker, name, added_at; primary key (participant, ticker). Not a game fact; the game never reads it.
+- `GET /research/watchlist` (your own, newest first), `PUT /research/watchlist/{ticker}` (adding twice is fine), `DELETE /research/watchlist/{ticker}` (204; removing one not there is fine). At most 25: 409 `watchlist_full`. None of them calls Finnhub, so it works without a key. 5 new tests plus the migration steps.
+- Stock page: a Watch / Watching button in the header. `/research`: "Your watchlist" with price, today's change and the earnings badge for this game week; Recently viewed moves below.
+- `api/client.ts`: a 204 reply now returns null (it tried to read JSON from the empty body).
+- Tests: backend 418 passing; frontend 24 (2 new for the client).
+- Checked in headless Chrome at 375 px and 1280 px on the local stack with live Finnhub data: added MSFT from its page, removed NVDA, the list showed prices.
+
+**Parts touched:** backend/app (db/models, db/repositories, services/research, api/research), backend/migrations (0006), backend/tests, frontend/src (api/client, api/research, lib/format, screens/research/Stock, screens/research/ResearchHome), frontend/tests, context/ (PLAN decisions, ARCHITECTURE, DESIGN, RESEARCH_PLAN, CHANGELOG).
+
 ## 2026-12-04 — Research R4: links from the game into Research (branch research-game-links)
 
 **What:** The first Research change to game screens (context/RESEARCH_PLAN.md R4, approved by Cole). Display only: no game rules, endpoints or tables changed.

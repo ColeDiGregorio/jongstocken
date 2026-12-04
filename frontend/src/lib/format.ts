@@ -115,6 +115,7 @@ export const ERROR_MESSAGES: Record<string, string> = {
   research_busy: "Research is busy right now. Try again in a minute.",
   research_unavailable: "Finnhub didn't answer. Try again in a few minutes.",
   unknown_ticker: "We couldn't find that stock.",
+  watchlist_full: "Your watchlist holds 25 stocks. Remove one to add another.",
   invalid_range: "That date range is too long.",
 };
 

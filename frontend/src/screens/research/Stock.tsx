@@ -13,15 +13,29 @@ import {
   usePeers,
   useRecordView,
   useStats,
+  useWatchlist,
+  useWatchToggle,
   type Overview,
 } from "../../api/research";
 import { EpsBars, RangeBar, RecBars } from "../../components/charts/ResearchCharts";
-import { Badge, Card, Empty, ErrorNote, Monogram, Return, Row, Skeleton, SkeletonRows } from "../../components/ui";
+import {
+  Badge,
+  Card,
+  Empty,
+  ErrorNote,
+  Monogram,
+  Return,
+  Row,
+  Skeleton,
+  SkeletonRows,
+  useToast,
+} from "../../components/ui";
 import {
   bigMoney,
   compact,
   dateLong,
   day,
+  errorMessage,
   fixed,
   money,
   plainPct,
@@ -117,6 +131,7 @@ function Header({ ticker }: { ticker: string }) {
           <h1 className="page-title" style={{ margin: 0 }}>{o.name ?? o.ticker}</h1>
           <span className="meta">{[o.ticker, o.exchange, o.industry].filter(Boolean).join(" · ")}</span>
         </div>
+        <WatchButton ticker={o.ticker} />
       </div>
       <div className="stack" style={{ gap: 8, marginTop: 16 }}>
         <div className="row-wrap" style={{ gap: 12 }}>
@@ -137,6 +152,32 @@ function Header({ ticker }: { ticker: string }) {
         </span>
       </div>
     </Card>
+  );
+}
+
+/** Watch / Watching: adds the stock to your own watchlist on /research (R5). */
+function WatchButton({ ticker }: { ticker: string }) {
+  const list = useWatchlist();
+  const toggle = useWatchToggle(ticker);
+  const toast = useToast();
+  if (!list.data) return null;
+  const watching = list.data.some((w) => w.ticker === ticker);
+  return (
+    <button
+      type="button"
+      className={`btn small${watching ? "" : " primary"}`}
+      style={{ marginLeft: "auto", flex: "none" }}
+      aria-pressed={watching}
+      disabled={toggle.isPending}
+      onClick={() =>
+        toggle.mutate(!watching, {
+          onSuccess: () => toast(watching ? `Removed ${ticker} from your watchlist` : `Watching ${ticker}`),
+          onError: (e) => toast(errorMessage((e as { code?: string }).code)),
+        })
+      }
+    >
+      {watching ? "Watching" : "Watch"}
+    </button>
   );
 }
 

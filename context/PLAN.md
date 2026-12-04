@@ -37,6 +37,7 @@ Decisions Cole made on problems the plan didn't foresee. Newest first; each also
 
 | Date | Phase | Decision |
 | --- | --- | --- |
+| 2026-12-04 | research | Watchlist per player (RESEARCH_PLAN.md R5): table `watchlist_items` (migration 0006), each player's own list, at most 25; display only, the game never reads it. Links from the game into Research and an earnings badge on picks (R4). No price chart. |
 | 2026-12-04 | research | `securities.name` is empty (Tiingo's ticker list has no names), so Research search can't match names. Option A: when the local search has fewer than 5 hits, Finnhub's symbol search adds name matches, allowed stocks only; nothing written to securities. |
 | 2026-12-04 | research | A Research section apart from the game (context/RESEARCH_PLAN.md): Finnhub's free API, for Research only (Tiingo stays the game's only price source). Answers cached in memory, never stored; one display table `research_views` (shared recently viewed, migration 0005); earnings calendar shows allowed stocks only. New setting FINNHUB_API_KEY (optional). |
 | 2026-12-03 | frontend | Cole asked for a quick v1 frontend in one go from context/DESIGN.md, with liberties. Built: React + Vite + TS served by the api container; backend additions `GET /me`, `GET /weeks/running`, static serving. Deviations from the spec are listed in DESIGN.md ("Quick v1 build"). |

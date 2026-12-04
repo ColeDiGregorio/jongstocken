@@ -36,6 +36,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     }
     throw new ApiError(res.status, body.code ?? "http_error", body.message ?? res.statusText);
   }
+  if (res.status === 204) return null as T; // no body (DELETE)
   return (await res.json()) as T;
 }
 

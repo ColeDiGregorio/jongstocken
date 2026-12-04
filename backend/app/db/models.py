@@ -214,3 +214,18 @@ class ResearchView(Base):
     viewed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
 
     __table_args__ = (CheckConstraint("ticker = upper(ticker)", name="ticker_upper"),)
+
+
+class WatchlistItem(Base):
+    """A stock one player is watching in the Research section. Each player sees only their
+    own list (at most 25). Not a game fact: the game never reads it (approved by Cole
+    2026-12-04, context/RESEARCH_PLAN.md R5)."""
+
+    __tablename__ = "watchlist_items"
+
+    participant_id: Mapped[int] = mapped_column(ForeignKey("participants.id"), primary_key=True)
+    ticker: Mapped[str] = mapped_column(String(20), primary_key=True)  # Tiingo form, BRK-B
+    name: Mapped[str | None] = mapped_column(Text)  # company name when it was added
+    added_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+    __table_args__ = (CheckConstraint("ticker = upper(ticker)", name="ticker_upper"),)
