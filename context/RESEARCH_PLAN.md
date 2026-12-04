@@ -13,6 +13,7 @@ A separate part of the site for looking up stocks before you pick: company facts
 | R3 | Market and Calendar tabs | Done (confirmed by Cole 2026-12-04; PR #17; deployed) |
 | R4 | Links from the game into Research | Done (confirmed by Cole 2026-12-04; PR #18) |
 | R5 | Watchlist per player | Done (PR #19; deployed 2026-12-04, migration 0006 ran) |
+| R6 | Pick from your watchlist | Built on branch `research-watchlist-picks`, waiting for Cole |
 
 Same workflow as the game: one phase at a time, each on its own branch, with a CHANGELOG entry and manual test steps, then stop for Cole's confirmation.
 
@@ -129,6 +130,16 @@ The first change to game screens. Display only: no game rule, endpoint or table 
 - Stock page header: a Watch / Watching toggle. `/research`: a "Your watchlist" card above Recently viewed, each row with price and today's change (the stock's cached overview) and the earnings badge for this game week.
 
 **Done when:** at both widths you can add and remove a stock from its page, the list shows on /research with prices, and another player doesn't see your list.
+
+## Phase R6 — Pick from your watchlist (chosen by Cole 2026-12-04)
+
+Frontend only; no game rule changes.
+
+- In This week's pick form, "From your watchlist" lists your watched stocks as small buttons, each with "Earnings Thu" when it reports during the week being picked for. A tap fills the ticker box; the usual allowed check, hint and Submit still apply, so nothing is saved by the tap itself.
+- A stock another player already picked is greyed out (its tooltip says who); so is your current pick.
+- With an empty watchlist, a line points to Research. If the watchlist can't load, the form works as before.
+
+**Done when:** at both widths, tapping a watched stock fills the box and shows the check, and taken stocks can't be tapped.
 
 ## Not in v1 (ideas for later, each needs Cole's OK)
 
