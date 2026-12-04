@@ -1,4 +1,5 @@
-"""The eight fact tables (context/PLAN.md, "Data model"), plus live_quotes, a display cache.
+"""The eight fact tables (context/PLAN.md, "Data model"), plus two display tables:
+live_quotes (game) and research_views (Research section).
 
 Portfolios and standings are computed from the facts, never stored by hand.
 Prices are NUMERIC(14,4), returns NUMERIC(12,8); timestamps are timestamptz (UTC).
@@ -198,3 +199,18 @@ class LiveQuote(Base):
     fetched_at: Mapped[datetime] = _now()
 
     __table_args__ = (CheckConstraint("price > 0", name="price_positive"),)
+
+
+class ResearchView(Base):
+    """Recently viewed stocks in the Research section, shared by the three players: one row
+    per ticker with its last viewer and time. Not a game fact: the game never reads it
+    (decided by Cole 2026-12-04, context/RESEARCH_PLAN.md)."""
+
+    __tablename__ = "research_views"
+
+    ticker: Mapped[str] = mapped_column(String(20), primary_key=True)  # Tiingo form, BRK-B
+    name: Mapped[str | None] = mapped_column(Text)  # company name when the view was saved
+    participant_id: Mapped[int] = mapped_column(ForeignKey("participants.id"))
+    viewed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+
+    __table_args__ = (CheckConstraint("ticker = upper(ticker)", name="ticker_upper"),)

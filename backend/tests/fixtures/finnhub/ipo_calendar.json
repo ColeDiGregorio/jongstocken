@@ -1,0 +1,27 @@
+{
+  "status_code": 200,
+  "json": {
+    "ipoCalendar": [
+      {
+        "date": "2026-12-04",
+        "exchange": "NASDAQ Global",
+        "name": "Football Manager SPAC Inc.",
+        "numberOfShares": 10000000,
+        "price": "10.00",
+        "status": "expected",
+        "symbol": "FBLLU",
+        "totalSharesValue": 115000000
+      },
+      {
+        "date": "2026-12-01",
+        "exchange": null,
+        "name": "Global Development Engineering Co Ltd",
+        "numberOfShares": null,
+        "price": null,
+        "status": "withdrawn",
+        "symbol": null,
+        "totalSharesValue": null
+      }
+    ]
+  }
+}

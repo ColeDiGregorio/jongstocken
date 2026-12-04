@@ -1,0 +1,16 @@
+{
+  "status_code": 200,
+  "json": [
+    "AAPL",
+    "DELL",
+    "WDC",
+    "SNDK",
+    "HPE",
+    "P",
+    "NTAP",
+    "HPQ",
+    "SMCI",
+    "GPGI",
+    "INFQ"
+  ]
+}

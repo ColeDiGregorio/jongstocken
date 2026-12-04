@@ -2,6 +2,26 @@
 
 Every change gets an entry: date, phase or branch, what changed, and the parts it touched. Newest first.
 
+## 2026-12-04 — Research R1: Finnhub client + research API (branch research)
+
+**What:** The backend of a Research section apart from the game (context/RESEARCH_PLAN.md, approved by Cole with allowed-only earnings and a shared recently viewed list).
+
+- `FINNHUB_API_KEY` (optional): without it Research answers 503 `research_not_configured`; prod start only warns.
+- `providers/finnhub.py`: Finnhub client (key in a header, Decimal JSON, 30 s timeout) with its own limiter (50 a minute, 20 a second).
+- `services/research.py`: one function per section, in-memory TTL cache, stale answers when Finnhub fails; percentages → fractions, market cap → dollars, times in ET.
+- `api/research.py`: `/api/v1/research/` search, recent (GET/POST), stocks/{ticker} (+ stats, analysts, news, peers, insiders, filings), market, calendar/earnings (allowed stocks only), calendar/ipo.
+- New table `research_views` (migration 0005): shared recently viewed, one row per ticker. Not a game fact.
+- Recorded Finnhub fixtures and `scripts/record_finnhub_fixtures.py`; 58 new tests (unit + integration).
+- Found: `securities.name` is empty for every stock (Tiingo's list has no names). Cole chose option A: under 5 local hits, search adds Finnhub name matches (`/search`, cached 24 h), allowed stocks only; search still works if Finnhub is down.
+
+**Parts touched:** backend/app (config, startup_check, providers/finnhub, services/research, services/errors, api/research, api/errors, main, db/models, db/repositories), backend/migrations (0005), backend/tests, backend/scripts, .env.example, context/ (RESEARCH_PLAN new, PLAN decisions, ARCHITECTURE, README, CHANGELOG).
+
+## 2026-12-04 — How it works guide (branch how-it-works)
+
+**What:** `context/HOW_IT_WORKS.md`, a short, plain tour for Jon and Aditya: the game, the big picture (api, worker, db, Cloudflare, Tiingo), a folder map, how one click travels through the code, "where does my change go", a start-to-finish feature recipe (service → api → test → hook → screen, with loading/error/empty/data states), the rules that matter, how to check your work, and a glossary. CONTRIBUTING now covers Aditya too and points to it.
+
+**Parts touched:** context/HOW_IT_WORKS.md (new), CONTRIBUTING.md, context/ (README, CHANGELOG). No code changes.
+
 ## 2026-12-03 — Frontend: empty states instead of errors (branch frontend-empty-states)
 
 **What:** Every screen checked at 375 px and 1280 px in four states (no weeks; week 1 open with no picks, the live site today; picks locked; a week running before any prices). Nothing showed an error, but several "no data yet" states looked like one. Now they say so in plain words:

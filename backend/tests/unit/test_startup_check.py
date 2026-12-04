@@ -23,6 +23,7 @@ READY = dict(
     player_email_cole="cole@real.test",
     player_email_jon="jon@real.test",
     player_email_aditya="aditya@real.test",
+    finnhub_api_key="key",
 )
 
 
@@ -61,3 +62,9 @@ def test_unsafe_prod_refused(caplog):
     with caplog.at_level(logging.ERROR):
         assert not check(settings(cf_access_team_domain=""))
     assert "refusing to start" in caplog.text
+
+
+def test_missing_finnhub_key_warns_but_starts(caplog):
+    with caplog.at_level(logging.WARNING):
+        assert check(settings(finnhub_api_key=""))
+    assert "FINNHUB_API_KEY is not set" in caplog.text

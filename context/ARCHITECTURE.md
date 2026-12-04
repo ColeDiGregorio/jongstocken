@@ -33,6 +33,7 @@ Docker Compose with three containers: `db` (Postgres 16), `api` (FastAPI), `work
 | rollovers | Frozen cash moved into a new stock |
 | week_results | Written at finalize; recomputable any time |
 | live_quotes | Display cache (not a fact): latest intraday price per stock, from snapshot_live |
+| research_views | Research section only (not a fact): shared recently viewed stocks, one row per ticker |
 
 Portfolios and standings are computed from the facts, never stored by hand.
 
@@ -109,6 +110,15 @@ Schema details worth knowing (`backend/app/db/models.py`, migration `0002`):
 - **Standings** (`services/standings.py`): only final and void weeks count, read from `week_results`. Weekly = one finalized week (409 `week_not_final` before then). Monthly = weeks whose `month_key` matches, picks valued at the month's last trading day (the latest stored close while it runs). Overall = all weeks, valued now. A missed pick's credited $1 is worked out again with `missed_pick_penalty` on the stored returns. Ranking is `domain/standings.py`.
 - **Portfolios** (`services/portfolios.py`): personal ($1 per pick) and shared ($3 per pick, only stocks someone actually picked). Status per position: `held`, `cash` (stopped; can be rolled), `rolling` (cash until the rollover's open).
 - **Rollovers** (`services/rollovers.py`): own position only; its current stock must have stopped trading; the new ticker must be allowed. Bought at the next market open (`next_open_day`); saved with `start_price` NULL, which `fetch_needed_prices` fills in (`fill_rollover_prices`) once that open is stored.
+
+## Research section (RESEARCH_PLAN.md)
+
+- Separate from the game: the game never reads Finnhub or `research_views`; Research reads `securities` only (search, "allowed" badge, allowed-only earnings).
+- `providers/finnhub.py`: `FinnhubClient` (key in the `X-Finnhub-Token` header, Decimal JSON, 30 s timeout) and `WindowLimiter` (50 calls a minute, 20 a second, in memory). Not a `PriceProvider`.
+- `services/research.py`: `Research` = client + `TtlCache` (per endpoint TTLs, `TTL`); on a Finnhub failure or our cap, the last answer is served with `freshness.stale = true`, otherwise 503 (`research_busy`, `research_unavailable`). No key → 503 `research_not_configured`; prod only warns at start. Finnhub percentages become fractions; market caps become dollars; times are ET.
+- `api/research.py`: `/api/v1/research/...` (search, recent, stocks/{ticker} + stats, analysts, news, peers, insiders, filings, market, calendar/earnings, calendar/ipo). `get_research` gives one `Research` per process; tests override it.
+- Search: our `securities` first (ticker prefix; names are empty since Tiingo's list has none); under 5 hits, Finnhub's `/search` adds name matches for allowed stocks. A Finnhub failure never fails search.
+- Tests: recorded responses in `tests/fixtures/finnhub/` (re-record with `scripts/record_finnhub_fixtures.py`, about 19 calls).
 
 ## Extension points
 

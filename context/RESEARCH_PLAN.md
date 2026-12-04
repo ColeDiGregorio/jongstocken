@@ -1,0 +1,118 @@
+# Research section — Build Plan v1 (draft)
+
+Dec 4, 2026 · @Cole · Status: **approved by Cole 2026-12-04** (D1–D8, allowed-only earnings, shared recently viewed)
+
+A separate part of the site for looking up stocks before you pick: company facts, news, analyst views, earnings dates. It sits beside the game and doesn't change it. Data comes from Finnhub's free API.
+
+## Phase status
+
+| # | Phase | Status |
+| --- | --- | --- |
+| R1 | Finnhub client + research API (backend only) | Built on branch `research`, waiting for Cole's confirmation |
+| R2 | Stock page (frontend) | Not started |
+| R3 | Market and Calendar tabs | Not started |
+
+Same workflow as the game: one phase at a time, each on its own branch, with a CHANGELOG entry and manual test steps, then stop for Cole's confirmation.
+
+## Decisions (confirmed by Cole 2026-12-04)
+
+| # | Decision | Why |
+| --- | --- | --- |
+| D1 | Finnhub is added as a **second data source for Research only**. Tiingo stays the only price source for the game; scoring, portfolios and jobs never read Finnhub. | Keeps game results reproducible from stored Tiingo facts. Finnhub's daily price history (candles) is paid-only anyway. |
+| D2 | **Finnhub answers aren't stored.** They're cached in memory in the api process (one uvicorn process today), with a time-to-live per endpoint; a restart just empties the cache. The one table is `research_views` (D9). | Research is a live view of outside data, not a game fact. |
+| D3 | **On demand only.** No worker jobs. The api calls Finnhub when a page asks and the cache is empty or expired. | Three players and 60 calls a minute: on-demand is enough and keeps the worker game-only. |
+| D4 | The browser never talks to Finnhub. The api proxies every call, so the key stays on the server and Access still covers everything. The key goes in a header (`X-Finnhub-Token`), never in a URL, so it can't end up in logs. | Same as Tiingo. |
+| D5 | Research reads exactly one game table, `securities`, read-only: for ticker search and an "Allowed in the game" badge. It never writes game tables, and game screens are unchanged. | "Totally separate", but useful for the game. |
+| D6 | Numbers go string → Decimal (`parse_float=Decimal`) and are returned as strings, like the rest of the API. | RULES.md "Money is Decimal", applied the same way everywhere. |
+| D7 | A missing `FINNHUB_API_KEY` doesn't stop the site. Research answers 503 `research_not_configured` and the tab says so; `startup_check` only warns in prod. | Research is optional; the game must never go down because of it. |
+| D8 | New nav group **Research** with three tabs: **Stocks**, **Market**, **Calendar**. | What Cole asked for: more tabs, separate from Game. |
+| D9 | **Recently viewed is shared** by the three players: table `research_views` (one row per ticker: name, last viewer, time; migration 0005). A display table like `live_quotes`; the game never reads it. Saving a view never calls Finnhub. | Cole's answer to open question 3. |
+| D10 | The **earnings calendar shows allowed stocks only.** | Cole's answer to open question 2. |
+
+Touches core in `backend/app/config.py` (one new setting: `finnhub_api_key: SecretStr`), `backend/app/db/models.py` (`ResearchView`) and `backend/migrations/` (0005). Cole reviews those.
+
+## What the free key can do (checked 2026-12-04 with Cole's key)
+
+| Works (200) | Paid only (403) |
+| --- | --- |
+| `/quote`, `/stock/profile2`, `/company-news`, `/news` (market), `/stock/metric` (133 fields + quarterly/annual series), `/stock/recommendation`, `/stock/earnings` (surprises), `/calendar/earnings`, `/calendar/ipo`, `/stock/peers`, `/stock/insider-transactions`, `/stock/insider-sentiment`, `/stock/market-status`, `/stock/filings`, `/search`, `/stock/financials-reported` | `/stock/candle` (price history), `/stock/price-target`, `/stock/upgrade-downgrade`, `/news-sentiment`, `/stock/dividend` |
+
+Limits: about 60 calls a minute (plus a per-second cap). The free plan is for personal, non-commercial use. A private three-player site fits that. Research pages show "Data from Finnhub" in the footer.
+
+**No price chart in v1.** Candles are paid, and pulling history from Tiingo would use the 50-an-hour budget the game needs. Price moves are shown as numbers instead: 5-day, 13-week, 26-week and 52-week returns plus the 52-week high and low, all from `/stock/metric`.
+
+## Phase R1 — Finnhub client + research API (backend)
+
+**Build**
+
+- `providers/finnhub.py`: a small `FinnhubClient` (httpx, header auth, Decimal parsing). It doesn't implement `PriceProvider` because it isn't a price source for the game. Errors: 403 → `ResearchUnavailableError`, 429 → `RateLimitedError`, other failures → `ProviderError`.
+- A rate limiter of its own: 50 calls in any rolling minute and 20 in any second, in memory. It is separate from Tiingo's.
+- `services/research.py`: one function per section; picks out the fields we show; TTL cache keyed by (endpoint, params). **Stale on error:** if Finnhub fails or the limiter refuses, return the last cached answer with `stale: true` rather than an error.
+- `api/research.py`: router under `/api/v1/research`, needs a known player like every other route.
+- Tests: recorded responses in `tests/fixtures/finnhub/` (re-record with `scripts/record_finnhub_fixtures.py`, about 12 calls, responses carry no key), served through respx. They cover: field picking, Decimal strings, cache hit/expiry, stale on error, limiter refusal, 403 → unavailable, no key → not configured, unknown ticker.
+- `.env.example` already has `FINNHUB_API_KEY=` (empty).
+
+**Endpoints**
+
+| Endpoint | Finnhub calls | Cache | Returns |
+| --- | --- | --- | --- |
+| `GET /research/search?q=` | local `securities`; `/search` when fewer than 5 hits | 24 h | Up to 10 allowed stocks: ticker prefix first, then Finnhub name matches (allowed only) |
+| `GET /research/stocks/{ticker}` | profile2 + quote | 24 h / 60 s | Name, logo, industry, exchange, market cap, IPO date, website; price, day change, day high/low, previous close; `allowed` badge |
+| `GET /research/stocks/{ticker}/stats` | metric | 6 h | 52-week high/low (+ dates), 5D/13W/26W/52W return, beta, P/E, forward P/E, EPS TTM, dividend yield, profit margin, revenue growth; quarterly EPS series for a small chart |
+| `GET /research/stocks/{ticker}/analysts` | recommendation + earnings | 24 h | Buy/hold/sell counts for the last 4 months; last 4 quarters EPS estimate vs actual and surprise %; next earnings date (from the earnings calendar cache) |
+| `GET /research/stocks/{ticker}/news?days=7` | company-news | 15 min | Up to 20 headlines: source, time (ET), summary, link, image |
+| `GET /research/stocks/{ticker}/peers` | peers | 24 h | Peer tickers with name, marked allowed or not (local lookup) |
+| `GET /research/stocks/{ticker}/insiders` | insider-transactions | 6 h | Last 20 trades: who, buy/sell, shares, price, date |
+| `GET /research/stocks/{ticker}/filings` | filings | 6 h | Last 10 SEC filings: form, date, link |
+| `GET /research/market` | market-status + news | 1 min / 10 min | Open, closed or holiday; session; 20 top headlines |
+| `GET /research/calendar/earnings?from=&to=` | calendar/earnings | 6 h | Reports in range (max 3 weeks), **only allowed stocks**, with before/after market and EPS estimate |
+| `GET /research/calendar/ipo?from=&to=` | calendar/ipo | 6 h | IPOs in range: name, ticker, exchange, price range, status |
+
+Sections are separate endpoints, so a page fills in piece by piece and one failure only blanks its own card. A cold stock page costs about 9 Finnhub calls; within the TTLs a repeat visit costs about 1 (the quote).
+
+Shared recently viewed (D9): `GET /research/recent` (newest 12) and `POST /research/recent {"ticker"}` (the page calls it when it opens; never calls Finnhub).
+
+Errors use the usual `{code, message}`: 503 `research_not_configured`, `research_busy` (limiter, nothing cached) and `research_unavailable` (Finnhub refused, failed or timed out, nothing cached); 404 `unknown_ticker`; 422 `invalid_ticker`, `invalid_range`. Finnhub can take 10+ seconds on some endpoints (filings), so the client waits up to 30 s.
+
+**Done when:** `uv run pytest` passes with no network; with the real key locally, `curl /api/v1/research/stocks/AAPL` and `/research/market` return data; a second call within the TTL makes no Finnhub request (shown in the debug log).
+
+## Phase R2 — Stock page (frontend)
+
+**Build**
+
+- Recently viewed (shared, D9) comes from `GET /research/recent`; the stock page posts to it when it opens.
+- Nav: a new **Research** group under Game, with Stocks, Market and Calendar. On the phone tab bar there's room for one more icon, so "Research" opens Stocks and the other two are pill tabs at the top of the page.
+- `/research` is a search box (local tickers, so it's instant) plus the shared recently viewed list, showing who looked last.
+- `/research/:ticker` shows these cards, each loading on its own:
+  1. **Header:** logo, name, ticker, industry, price and today's change, an "Allowed in the game" or "Not allowed" badge, website link.
+  2. **Stats:** a grid of 52-week range (bar with today's price), period returns, beta, P/E, EPS, dividend yield, market cap.
+  3. **Analysts:** a stacked bar of buy/hold/sell over 4 months.
+  4. **Earnings:** the next report date (with a "reports this game week" flag), and a dot chart of the last 4 quarters, estimate vs actual.
+  5. **News:** this week's headlines, opening in a new tab.
+  6. **Peers:** chips that link to each peer's page.
+  7. **Insiders** and **Filings:** compact lists, collapsed by default.
+- Each card has loading, error, empty and data states, as in HOW_IT_WORKS. A `stale` answer shows a small "as of {time}" note.
+- Built from `components/ui` and DESIGN.md tokens. The two new charts go in `components/charts/`.
+
+**Done when:** at 375 px and 1280 px, searching "apple" and opening AAPL shows every card; a ticker that isn't allowed shows the badge; with the key removed the page says Research isn't set up; `npm run build` and `npm test` pass.
+
+## Phase R3 — Market and Calendar tabs
+
+**Build**
+
+- `/research/market`: market status pill (open, pre-market, closed, holiday), top headlines.
+- `/research/calendar`: a segmented control for Earnings and IPOs; This week / Next week / Week after. Earnings are grouped by day, then before open / after close, each row linking to its stock page. The week boundaries are the game's (Tuesday to Monday, from `domain/calendar`), so "this game week" means the same thing everywhere.
+- DEPLOY.md: add `FINNHUB_API_KEY` to the server `.env`, then `docker compose up -d --build`.
+
+**Done when:** at both widths the Market tab shows status and news, and the Calendar shows this game week's earnings for allowed stocks only, with links that open the stock page.
+
+## Not in v1 (ideas for later, each needs Cole's OK)
+
+- **Watchlist per player:** needs a new table (migration, core review).
+- **Price chart:** needs paid Finnhub candles, or a second Tiingo budget.
+- **Links from the game into Research:** ticker names on This week and History opening the stock page, and an "earnings this week" badge on picks. Small, but it touches game screens.
+- **Streaming prices** over Finnhub's websocket.
+
+## Open questions for Cole
+
+None open. Answered: company names (found in R1: `securities.name` is empty, since Tiingo's ticker list has no names). Cole chose **A** (2026-12-04): when the local search has fewer than 5 hits, Finnhub's `/search` (cached 24 h) adds name matches, kept only for allowed stocks; it also fills in names for local hits. If Finnhub can't answer, search returns the local hits. Peers and earnings rows stay ticker-only when we have no name.

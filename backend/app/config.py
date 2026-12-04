@@ -36,6 +36,10 @@ class Settings(BaseSettings):
     cf_access_team_domain: str = ""  # e.g. yourteam.cloudflareaccess.com
     cf_access_aud: str = ""  # the application's Audience (AUD) tag
 
+    # Finnhub, for the Research section only (context/RESEARCH_PLAN.md). Optional: without
+    # it Research answers 503 research_not_configured and the game is unaffected.
+    finnhub_api_key: SecretStr = SecretStr("")
+
     @property
     def access_jwt_configured(self) -> bool:
         return bool(self.cf_access_team_domain.strip() and self.cf_access_aud.strip())

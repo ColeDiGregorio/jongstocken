@@ -1,0 +1,11 @@
+{
+  "status_code": 200,
+  "json": {
+    "exchange": "US",
+    "holiday": null,
+    "isOpen": false,
+    "session": "pre-market",
+    "t": 1796393235,
+    "timezone": "America/New_York"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "status_code": 200,
+  "json": {
+    "earningsCalendar": [
+      {
+        "symbol": "AAPL",
+        "date": "2027-01-27",
+        "hour": "",
+        "quarter": 1,
+        "year": 2027,
+        "epsEstimate": 2.9581,
+        "epsActual": null,
+        "revenueEstimate": 159451973892,
+        "revenueActual": null
+      }
+    ]
+  }
+}
