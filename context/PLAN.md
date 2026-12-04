@@ -9,8 +9,8 @@ Updated at the end of every phase. A phase is **done** only after its "Done when
 | # | Phase | Status |
 | --- | --- | --- |
 | 0 | Repo + workflow | Done (confirmed by Cole 2026-12-03) |
-| 1 | Skeleton | Built on branch phase-1-skeleton; done-when test passed locally (2026-12-03). Awaiting Cole's confirmation |
-| 2 | Trading calendar + weeks | Not started |
+| 1 | Skeleton | Done (merged in PR #1, confirmed by Cole 2026-12-03) |
+| 2 | Trading calendar + weeks | Done (confirmed by Cole 2026-12-03) |
 | 3 | Database | Not started |
 | 4 | Price provider | Not started |
 | 5 | Pick submission | Not started |

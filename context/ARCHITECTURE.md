@@ -35,6 +35,15 @@ Docker Compose with three containers: `db` (Postgres 16), `api` (FastAPI), `work
 
 Portfolios and standings are computed from these, never stored by hand.
 
+## Weeks (domain/calendar.py)
+
+- Each week is anchored on a calendar **Tuesday**; its trading days are the NYSE sessions from that Tuesday up to the next Tuesday.
+- `start_date` / `end_date` = first / last of those sessions. Start price = open on `start_date`; end price = close on `end_date`.
+- `lock_at` = close of the last session before `start_date` (normally Monday 4 PM ET; 1 PM on early closes; Friday when Monday is a holiday). Always the previous week's final close.
+- `month_key` = YYYY-MM of `end_date`.
+- `week_open_for_picks(at)` = first week whose lock is after `at`; `running_week(at)` = the one before it. At exactly `lock_at` the week is locked.
+- The calendar covers 2020-01-01..2040-12-31 (fixed, so results never depend on today's date).
+
 ## Extension points
 
 - **Price provider:** implement the provider interface in `providers/`; select it with `PRICE_PROVIDER`.
