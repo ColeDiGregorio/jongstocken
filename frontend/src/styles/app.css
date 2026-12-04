@@ -682,6 +682,45 @@ a.lrow:hover .monogram {
   letter-spacing: -0.02em;
 }
 
+/* The Wheel (context/WHEEL_PLAN.md): a benchmark beside the players, in its own muted color.
+   Its avatar carries a wheel icon; its reference marks are dashed, like other reference lines. */
+.avatar.wheel {
+  background: var(--wheel);
+}
+
+.wheel-tick {
+  display: inline-block;
+  flex: none;
+  width: 14px;
+  height: 0;
+  border-top: 2px dashed var(--wheel);
+}
+
+.wheel-ref {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border);
+}
+
+.vs-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 12px;
+}
+
+.vs-list > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
 .rank {
   width: 18px;
   text-align: center;

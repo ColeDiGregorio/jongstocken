@@ -40,6 +40,9 @@
   --player-cole: #2563eb;
   --player-jon: #b45309;
   --player-aditya: #7c3aed;
+  /* The Wheel (context/WHEEL_PLAN.md): a benchmark, so a muted slate, not a player color.
+     White on it is 4.7:1; against the dark surface 3.7:1 (above the 3:1 for graphics). */
+  --wheel: #64748b;
 
   --radius-card: 14px;
   --radius-inner: 8px;

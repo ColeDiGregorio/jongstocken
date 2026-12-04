@@ -2,8 +2,10 @@ import { hasResults, useWeeklyMany, useWeeks } from "../api/hooks";
 import type { WeeklyStandings } from "../api/types";
 import { WeeklyDots } from "../components/charts/WeeklyDots";
 import { Badge, Card, Empty, ErrorNote, Return, Row, SkeletonRows } from "../components/ui";
+import { WheelTick } from "../components/WheelParts";
 import { range } from "../lib/format";
 import { playerColor } from "../lib/players";
+import { WHEEL_COLOR, WHEEL_NAME, weekLine } from "../lib/wheel";
 
 const STATUS: Record<string, [string, "info" | "warn" | "neutral"]> = {
   open: ["Open", "info"],
@@ -33,7 +35,9 @@ export default function History() {
           value: Number(r.effective_return_pct),
           winner: r.is_winner,
         })),
+      reference: s.wheel.status === "spun" && s.wheel.return_pct !== null ? Number(s.wheel.return_pct) : null,
     }));
+  const anyWheel = dots.some((w) => w.reference !== null);
   const people = [...new Map(dots.flatMap((w) => w.dots.map((d) => [d.key, d] as const))).values()];
 
   return (
@@ -49,12 +53,13 @@ export default function History() {
         )}
         {dots.length > 0 && (
           <Card label="Weekly returns">
-            <WeeklyDots weeks={dots} />
+            <WeeklyDots weeks={dots} reference={{ name: WHEEL_NAME, color: WHEEL_COLOR }} />
             <div className="legend">
               {people.map((d) => (
                 <span key={d.key}><i className="dot" style={{ background: d.color }} />{d.name}</span>
               ))}
               <span><svg width="14" height="14" aria-hidden><circle cx="7" cy="7" r="5.5" fill="none" stroke="var(--text-muted)" strokeWidth="1.5" /></svg>Winner</span>
+              {anyWheel && <span><WheelTick />{WHEEL_NAME}</span>}
             </div>
           </Card>
         )}
@@ -74,7 +79,7 @@ export default function History() {
                     href={`/history/${w.id}`}
                     lead={<span className="rank">{w.id}</span>}
                     title={<>{range(w.start_date, w.end_date)}{st && <Badge kind={st[1]}>{st[0]}</Badge>}{s && s.missed.length > 0 && <Badge kind="warn">{s.missed.length} missed</Badge>}</>}
-                    meta={winners ? `Won by ${winners}` : w.status === "final" ? "Loading…" : w.status === "void" ? "Nobody picked" : "Results after the week ends"}
+                    meta={winners ? [`Won by ${winners}`, s && weekLine(s)].filter(Boolean).join(" · ") : w.status === "final" ? "Loading…" : w.status === "void" ? "Nobody picked" : "Results after the week ends"}
                     value={best && !s?.void ? <Return v={best.effective_return_pct} /> : undefined}
                     sub={best && !s?.void ? best.ticker ?? undefined : undefined}
                   />

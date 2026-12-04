@@ -364,3 +364,15 @@ Cole asked for index updates at the top of the site "kinda like the Wall Street 
 - **Status** at the right (tablet and up): a pulsing "Live" dot in the info color while trades come in, otherwise "As of 2:39 PM ET".
 - **Motion:** the bar fades in and scrolls; a live trade flashes the ETF price with `--accent-soft` for 0.9 s. All off under reduced motion.
 - **States:** skeleton bars while loading (same height, so nothing jumps); on any error the bar isn't rendered. Each item links to the ETF's stock page.
+
+## The Wheel (Dec 4, 2026)
+
+Screens for context/WHEEL_PLAN.md W3: a random-stock benchmark beside the game. It never wins or ranks, so it's never styled like a player: one muted color and dashed reference marks.
+
+- **Token:** `--wheel` #64748b, the same in both themes, like the player colors (white on it 4.7:1; against the dark surface 3.7:1, above the 3:1 for graphics). Used for its avatar, its dashed ticks and nothing else.
+- **Name:** `WHEEL_NAME` ("The Wheel") and `WHEEL_REF` ("the Wheel", mid-sentence) in `src/lib/wheel.ts`. A nickname is a change to those two lines.
+- **Pieces** (`components/WheelParts.tsx`): `WheelAvatar` (a wheel icon on `--wheel`, the size of a player avatar), `WheelTick` (a 14 px dashed `--wheel` line for legends and reference lines), `LostBadge` (warn Badge "Lost to the Wheel"; beat and tied are words in the meta line, so the tag stands out), `WheelRow` (its stock and result in a week). `.wheel-ref` is a muted reference line under a list, with a dashed top border.
+- **This week:** a Wheel card under the picks (left column with Picks on desktop, between Picks and Running on the phone). Its stock as a Row (start → latest, return so far, "so far"), then `.vs-list`: each player's color dot, name and a Badge Ahead (good) / Behind (warn) / Level (neutral). The footer says it's provisional and gives the next spin.
+- **Standings:** "vs the Wheel" card above the Overall and Monthly tables. Rows: Avatar, name (+ warn "Losing to the Wheel" when lost > beat), "You · 2–0–0 in 2 weeks"; value = edge as a Return, sub = "your sum vs its sum". The card head says "Beat–lost–tied · edge"; the footer explains the edge. The Sum of % table ends with a `.wheel-ref` line ("for reference, not ranked"); Wins and Picks value don't show one.
+- **History:** the dot plot draws the Wheel's return as a short dashed vertical tick (never a dot, so it can't be read as a fourth player), with a legend entry.
+- **Portfolios:** "The Wheel" is the last tab, after Shared. Its "How it works" card stands where Players compared is; a stopped stock gets a warn "Cash" badge (players' say "Frozen", since only they can roll over).

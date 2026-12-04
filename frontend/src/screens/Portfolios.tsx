@@ -1,29 +1,36 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
+import { useSearchParams } from "react-router";
 
 import { ApiError, api } from "../api/client";
-import { useMe, useParticipants, usePortfolio, usePortfolios } from "../api/hooks";
-import type { Participant, Portfolio, Position, Rollover, WeekSummary } from "../api/types";
-import { useWeeks } from "../api/hooks";
+import { useMe, useParticipants, usePortfolio, usePortfolios, useWheelPortfolio, useWeeks } from "../api/hooks";
+import type { Participant, Portfolio, Position, Rollover, WeekSummary, WheelHolding } from "../api/types";
+import { WheelAvatar } from "../components/WheelParts";
 import { Avatar, Badge, Card, CountUp, Empty, ErrorNote, Modal, Monogram, Return, Row, Skeleton, SkeletonRows, Tabs, useToast } from "../components/ui";
 import { day, errorMessage, money, price, range } from "../lib/format";
 import { stockHref } from "../lib/research";
+import { WHEEL_NAME, WHEEL_REF } from "../lib/wheel";
 
-type Who = string; // participant id as a string, or "shared"
+type Who = string; // participant id as a string, "shared" or "wheel"
 
 const ratio = (gain: string, cost: string) => (Number(cost) ? Number(gain) / Number(cost) : 0);
 
 export default function Portfolios() {
   const me = useMe();
   const people = useParticipants();
-  const [who, setWho] = useState<Who | null>(null);
+  // ?show=wheel or ?show=shared opens that portfolio first (a link from elsewhere).
+  const [params] = useSearchParams();
+  const [who, setWho] = useState<Who | null>(() => {
+    const show = params.get("show");
+    return show === "wheel" || show === "shared" ? show : null;
+  });
   useEffect(() => {
     if (who === null && me.data) setWho(String(me.data.id));
   }, [me.data, who]);
 
   const ordered = [...(people.data ?? [])].sort((a, b) => (a.id === me.data?.id ? -1 : b.id === me.data?.id ? 1 : a.id - b.id));
   const sel = who ?? (me.data ? String(me.data.id) : null);
-  const target = sel === null ? null : sel === "shared" ? "shared" : Number(sel);
+  const target = sel === null || sel === "wheel" ? null : sel === "shared" ? "shared" : Number(sel);
 
   return (
     <>
@@ -34,11 +41,17 @@ export default function Portfolios() {
             label="Portfolio"
             value={sel}
             onChange={setWho}
-            options={[...ordered.map((p) => ({ value: String(p.id), label: p.display_name })), { value: "shared", label: "Shared" }]}
+            options={[
+              ...ordered.map((p) => ({ value: String(p.id), label: p.display_name })),
+              { value: "shared", label: "Shared" },
+              { value: "wheel", label: WHEEL_NAME },
+            ]}
           />
         )}
       </div>
-      {target === null ? (
+      {sel === "wheel" ? (
+        <WheelPortfolioView />
+      ) : target === null ? (
         me.isError ? <Card><ErrorNote error={me.error} retry={() => me.refetch()} /></Card> : <Card><Skeleton h={80} /></Card>
       ) : (
         <PortfolioView who={target} me={me.data ?? null} people={ordered} />
@@ -59,7 +72,7 @@ function PortfolioView({ who, me, people }: { who: number | "shared"; me: Partic
   return (
     <div className="grid">
       <div className="grid split">
-        <Hero p={p} shared={shared} />
+        <Hero p={p} label={shared ? "Shared portfolio" : `${p.participant?.display_name ?? ""}'s portfolio`} />
         {!shared ? <Compared people={people} /> : <Card label="How it works"><p className="meta" style={{ margin: 0 }}>The real holdings: $1 from each of you (so $3) in every stock anyone picked, held forever.</p></Card>}
       </div>
       <Card label="Holdings" right={<span className="meta">{count} position{count === 1 ? "" : "s"}</span>}>
@@ -86,8 +99,13 @@ function PortfolioView({ who, me, people }: { who: number | "shared"; me: Partic
   );
 }
 
-function Hero({ p, shared }: { p: Portfolio; shared: boolean }) {
-  const label = shared ? "Shared portfolio" : `${p.participant?.display_name ?? ""}'s portfolio`;
+type Totals = Pick<Portfolio, "dollars_in" | "value" | "gain" | "cash" | "valued_as_of"> & { not_yet_priced: unknown[] };
+
+function Hero({ p, label, idle = "Every pick puts $1 into its stock at the open on the first day of its week." }: {
+  p: Totals;
+  label: string;
+  idle?: string; // what "nothing invested yet" means here
+}) {
   if (Number(p.dollars_in) === 0) {
     const waiting = p.not_yet_priced.length > 0;
     return (
@@ -97,7 +115,7 @@ function Hero({ p, shared }: { p: Portfolio; shared: boolean }) {
           <span className="meta">
             {waiting
               ? "The first stocks were bought at the open. Values show after the close (about 6 PM ET)."
-              : "Every pick puts $1 into its stock at the open on the first day of its week."}
+              : idle}
           </span>
         </div>
       </Card>
@@ -206,5 +224,74 @@ function Compared({ people }: { people: Participant[] }) {
         </div>
       )}
     </Card>
+  );
+}
+
+// ---------- the Wheel's portfolio: its own entry, never part of Shared ----------
+
+function WheelPortfolioView() {
+  const q = useWheelPortfolio();
+  const weeks = useWeeks();
+  const weekById = new Map((weeks.data ?? []).map((w) => [w.id, w]));
+  const label = `${WHEEL_NAME}'s portfolio`;
+  if (q.isPending) return <div className="grid"><Card hero label={label}><Skeleton h={40} w="35%" /></Card><Card label="Holdings"><SkeletonRows /></Card></div>;
+  if (q.isError) return <Card label={label}><ErrorNote error={q.error} retry={() => q.refetch()} /></Card>;
+  const p = q.data;
+  const count = p.positions.length + p.not_yet_priced.length;
+  return (
+    <div className="grid">
+      <div className="grid split">
+        <Hero p={p} label={label} idle={`Each week ${WHEEL_REF} puts $1 into its stock at the open on the first day of the week.`} />
+        <Card label="How it works">
+          <div className="list">
+            <Row
+              lead={<WheelAvatar />}
+              title="A random benchmark"
+              meta={`$1 in every stock ${WHEEL_REF} landed on, bought at its week's first open and held forever. A stock that stops trading stays cash. Nobody's money: it's never part of Shared.`}
+            />
+          </div>
+        </Card>
+      </div>
+      <Card label="Holdings" right={<span className="meta">{count} position{count === 1 ? "" : "s"}</span>}>
+        {count === 0 ? (
+          <Empty>No stocks yet. It lands on one when the first week's picks lock.</Empty>
+        ) : (
+          <div className="list">
+            {[...p.positions].reverse().map((pos) => (
+              <WheelHoldingRow key={pos.week_id} pos={pos} week={weekById.get(pos.week_id)} />
+            ))}
+            {p.not_yet_priced.map((n) => (
+              <Row
+                key={`p-${n.week_id}`}
+                href={stockHref(n.ticker)}
+                lead={<Monogram ticker={n.ticker} />}
+                title={<>{n.ticker}<Badge kind="warn">Awaiting prices</Badge></>}
+                meta={`Bought at the open ${day(n.bought_on)} · priced after the close`}
+              />
+            ))}
+          </div>
+        )}
+      </Card>
+    </div>
+  );
+}
+
+function WheelHoldingRow({ pos, week }: { pos: WheelHolding; week: WeekSummary | undefined }) {
+  const cash = pos.status === "cash";
+  const meta = [
+    week ? `Week of ${range(week.start_date, week.end_date)}` : null,
+    pos.holding.ticker !== pos.picked_ticker ? `was ${pos.picked_ticker}` : null,
+    cash ? `stopped ${pos.holding.last_trade_date ? day(pos.holding.last_trade_date) : ""}, held as cash` : null,
+    !cash && pos.holding.buy_price ? `bought ${price(pos.holding.buy_price)}` : null,
+  ].filter(Boolean).join(" · ");
+  return (
+    <Row
+      href={cash ? undefined : stockHref(pos.holding.ticker)}
+      lead={<Monogram ticker={pos.holding.ticker} />}
+      title={<>{pos.holding.ticker}{cash && <Badge kind="warn">Cash</Badge>}</>}
+      meta={meta}
+      value={money(pos.value)}
+      sub={<Return v={ratio(pos.gain, pos.cost)} />}
+    />
   );
 }

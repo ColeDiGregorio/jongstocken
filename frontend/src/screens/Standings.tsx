@@ -1,11 +1,13 @@
 import { useMemo, useState } from "react";
 
 import { ApiError } from "../api/client";
-import { hasResults, useMe, useStandings, useWeekly, useWeeks } from "../api/hooks";
+import { hasResults, useMe, useStandings, useWeekly, useWeeks, useWheelScoreboard } from "../api/hooks";
 import type { Standing, StandingsTable, WeekSummary } from "../api/types";
 import { Avatar, Badge, Card, Empty, ErrorNote, Return, Row, SkeletonRows, Tabs } from "../components/ui";
+import { LostBadge, WheelTick, vsWords, wheelWeekMeta } from "../components/WheelParts";
 import { day, money, monthName, pct, range } from "../lib/format";
 import { stockHref } from "../lib/research";
+import { WHEEL_NAME, WHEEL_REF, notComparedText, record } from "../lib/wheel";
 
 type Period = "weekly" | "monthly" | "overall";
 type Metric = "sum" | "wins" | "value";
@@ -84,14 +86,77 @@ function TableView({ period, month }: { period: "overall" | "monthly"; month?: s
     return <Card label={title}>{pending ? <Empty>Waiting for the latest prices. Check back after 6 PM ET.</Empty> : <ErrorNote error={q.error} retry={() => q.refetch()} />}</Card>;
   }
   return (
-    <Card label={title} right={seg}>
-      <Ranked table={q.data} metric={metric} />
+    <div className="grid">
+      <VsWheel scope={period === "overall" ? "overall" : month ?? ""} />
+      <Card label={title} right={seg}>
+        <Ranked table={q.data} metric={metric} />
+        <p className="meta" style={{ margin: "12px 0 0" }}>
+          {q.data.weeks.length} week{q.data.weeks.length === 1 ? "" : "s"} counted
+          {q.data.weeks_not_final.length ? ` · ${q.data.weeks_not_final.length} awaiting results` : ""}
+          {metric === "value" && q.data.valued_as_of ? ` · valued at the close ${day(q.data.valued_as_of)}` : ""}
+        </p>
+        {metric === "sum" && <WheelSumLine scope={period === "overall" ? "overall" : month ?? ""} />}
+      </Card>
+    </div>
+  );
+}
+
+// ---------- the Wheel: a benchmark beside the standings, never ranked in them ----------
+
+/** Each player's record against the Wheel (beat–lost–tied) and their edge over it in sum of %. */
+function VsWheel({ scope }: { scope: string }) {
+  const q = useWheelScoreboard(scope);
+  const me = useMe();
+  const label = `vs ${WHEEL_REF}`;
+  if (q.isPending) return <Card label={label}><SkeletonRows /></Card>;
+  if (q.isError) return <Card label={label}><ErrorNote error={q.error} retry={() => q.refetch()} /></Card>;
+  const b = q.data;
+  const n = b.weeks.length;
+  const skipped = notComparedText(b);
+  if (n === 0)
+    return (
+      <Card label={label}>
+        <Empty>
+          No weeks against {WHEEL_REF} yet{skipped ? ` (${skipped.toLowerCase()})` : ""}. Each week it lands on a random stock nobody picked.
+        </Empty>
+      </Card>
+    );
+  return (
+    <Card label={label} right={<span className="meta">Beat–lost–tied · edge</span>}>
+      <div className="list">
+        {b.players.map((r) => (
+          <Row
+            key={r.participant.id}
+            lead={<Avatar p={r.participant} />}
+            title={<>{r.participant.display_name}{r.lost > r.beat && <Badge kind="warn">Losing to {WHEEL_REF}</Badge>}</>}
+            meta={`${r.participant.id === me.data?.id ? "You · " : ""}${record(r)} in ${r.weeks} week${r.weeks === 1 ? "" : "s"}`}
+            value={<Return v={r.edge} strong />}
+            sub={`${pct(r.sum_return)} vs ${pct(r.wheel_sum_return)}`}
+          />
+        ))}
+      </div>
       <p className="meta" style={{ margin: "12px 0 0" }}>
-        {q.data.weeks.length} week{q.data.weeks.length === 1 ? "" : "s"} counted
-        {q.data.weeks_not_final.length ? ` · ${q.data.weeks_not_final.length} awaiting results` : ""}
-        {metric === "value" && q.data.valued_as_of ? ` · valued at the close ${day(q.data.valued_as_of)}` : ""}
+        Edge: your sum of weekly % minus {WHEEL_REF}'s over the same weeks. At least one of you beat it in{" "}
+        {b.weeks_any_beat} of {n} week{n === 1 ? "" : "s"}
+        {b.weeks_wheel_beat_all ? `; it beat all of you in ${b.weeks_wheel_beat_all}` : ""}.
+        {skipped ? ` ${skipped}.` : ""}
       </p>
     </Card>
+  );
+}
+
+/** The muted reference line under the Sum of % table: the Wheel's sum, not a rank. */
+function WheelSumLine({ scope }: { scope: string }) {
+  const q = useWheelScoreboard(scope);
+  if (!q.data || q.data.weeks.length === 0) return null;
+  const n = q.data.weeks.length;
+  return (
+    <p className="meta wheel-ref">
+      <WheelTick />
+      <span>{WHEEL_NAME}</span>
+      <Return v={q.data.wheel_sum_return} />
+      <span>over {n} week{n === 1 ? "" : "s"} · for reference, not ranked</span>
+    </p>
   );
 }
 
@@ -139,14 +204,26 @@ function WeeklyView({ weeks }: { weeks: WeekSummary[] }) {
                 key={r.participant.id}
                 href={r.missed || !r.ticker ? undefined : stockHref(r.ticker)}
                 lead={<><span className="rank">{i + 1}</span><Avatar p={r.participant} /></>}
-                title={<>{r.participant.display_name}{r.is_winner && <Badge kind="good">Winner</Badge>}{r.missed && <Badge kind="warn">Missing</Badge>}</>}
+                title={<>{r.participant.display_name}{r.is_winner && <Badge kind="good">Winner</Badge>}{r.missed && <Badge kind="warn">Missing</Badge>}<LostBadge v={r.vs_wheel} /></>}
                 meta={[
                   r.participant.id === me.data?.id ? "You" : null,
                   r.missed ? "Missed: counted as the week's worst return" : r.ticker,
+                  vsWords(r.vs_wheel),
                 ].filter(Boolean).join(" · ")}
                 value={<Return v={r.effective_return_pct} strong />}
               />
             ))}
+          </div>
+        )}
+        {q.data && (
+          <div className="meta wheel-ref">
+            <WheelTick />
+            <span>{WHEEL_NAME}{q.data.wheel.ticker && q.data.wheel.status === "spun" ? ` · ${q.data.wheel.ticker}` : ""}</span>
+            {q.data.wheel.status === "spun" && q.data.wheel.return_pct !== null ? (
+              <Return v={q.data.wheel.return_pct} />
+            ) : (
+              <span>{wheelWeekMeta(q.data.wheel)}</span>
+            )}
           </div>
         )}
       </Card>

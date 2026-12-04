@@ -9,6 +9,8 @@ import type {
   Week,
   WeekSummary,
   WeeklyStandings,
+  WheelPortfolio,
+  WheelScoreboard,
 } from "./types";
 
 const FIVE_MIN = 5 * 60_000;
@@ -75,3 +77,16 @@ export const usePortfolios = (ids: number[]) =>
   useQueries({
     queries: ids.map((id) => ({ queryKey: portfolioKey(id), queryFn: () => api<Portfolio>(`/portfolios/${id}`) })),
   });
+
+// ---- the Wheel (context/WHEEL_PLAN.md) ----
+
+/** scope: "overall" or a month (YYYY-MM). */
+export const useWheelScoreboard = (scope: string) =>
+  useQuery({
+    queryKey: ["wheel", "scoreboard", scope],
+    queryFn: () => api<WheelScoreboard>(`/wheel/scoreboard?scope=${encodeURIComponent(scope)}`),
+    enabled: Boolean(scope),
+  });
+
+export const useWheelPortfolio = () =>
+  useQuery({ queryKey: ["wheel", "portfolio"], queryFn: () => api<WheelPortfolio>("/wheel/portfolio") });
