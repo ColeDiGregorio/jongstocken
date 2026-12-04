@@ -1,4 +1,5 @@
-// "Weekly returns": one row per week (newest on top), a dot per player, winner ringed.
+// "Weekly returns": one row per week (newest on top), a dot per player, winner ringed, and an
+// optional reference mark per week (the Wheel's return: a short dashed tick, never a dot).
 import { useEffect, useRef, useState } from "react";
 
 import { pct } from "../../lib/format";
@@ -7,6 +8,13 @@ export interface DotWeek {
   key: string;
   label: string;
   dots: { key: string; name: string; color: string; value: number; winner: boolean }[];
+  reference?: number | null;
+}
+
+/** Name and color of the per-week reference mark. */
+export interface DotReference {
+  name: string;
+  color: string;
 }
 
 const LEFT = 88;
@@ -28,16 +36,19 @@ function useWidth() {
   return [ref, width] as const;
 }
 
-export function WeeklyDots({ weeks }: { weeks: DotWeek[] }) {
+export function WeeklyDots({ weeks, reference }: { weeks: DotWeek[]; reference?: DotReference }) {
   const [ref, W] = useWidth();
-  const values = weeks.flatMap((w) => w.dots.map((d) => d.value));
+  const values = weeks.flatMap((w) => [
+    ...w.dots.map((d) => d.value),
+    ...(reference && w.reference != null ? [w.reference] : []),
+  ]);
   if (values.length === 0) return null;
   const max = Math.max(0.01, ...values.map(Math.abs)) * 1.1;
   const x = (v: number) => LEFT + ((v + max) / (2 * max)) * (W - LEFT - RIGHT);
   const h = TOP + weeks.length * ROW + 22;
   return (
     <div className="dots" ref={ref}>
-      <svg width={W} height={h} viewBox={`0 0 ${W} ${h}`} role="img" aria-label="Each week's returns per player">
+      <svg width={W} height={h} viewBox={`0 0 ${W} ${h}`} role="img" aria-label={`Each week's returns per player${reference ? `, with ${reference.name} as a dashed mark` : ""}`}>
         {weeks.map((w, i) => (
           <line key={w.key} x1={LEFT} x2={W - RIGHT} y1={TOP + i * ROW + ROW / 2} y2={TOP + i * ROW + ROW / 2} stroke="var(--divider)" />
         ))}
@@ -50,6 +61,11 @@ export function WeeklyDots({ weeks }: { weeks: DotWeek[] }) {
             <g key={w.key} className="dot-row">
               <rect className="dot-hit" x={0} y={y - ROW / 2 + 2} width={W} height={ROW - 4} rx={6} />
               <text x={0} y={y + 4} fontSize="11" fill="var(--text-muted)">{w.label}</text>
+              {reference && w.reference != null && (
+                <line x1={x(w.reference)} x2={x(w.reference)} y1={y - 9} y2={y + 9} stroke={reference.color} strokeWidth="2" strokeDasharray="3 2">
+                  <title>{`${reference.name} ${pct(w.reference)}`}</title>
+                </line>
+              )}
               {w.dots.map((d) => (
                 <g key={d.key}>
                   <title>{`${d.name} ${pct(d.value)}${d.winner ? " (won)" : ""}`}</title>

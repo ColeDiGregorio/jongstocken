@@ -2,6 +2,19 @@
 
 Every change gets an entry: date, phase or branch, what changed, and the parts it touched. Newest first.
 
+## 2026-12-04 — The Wheel W3: frontend basics (branch wheel-w3)
+
+**What:** Phase W3 of context/WHEEL_PLAN.md (W2 merged by Cole in PR #27). Frontend only; no backend, API or dependency changes. Every return and every beat / lost / tied comes from the API; the one thing worked out in the browser is This week's provisional Ahead / Behind / Level (the two returns so far, compared at the API's 8 places).
+
+- This week: a Wheel card (its stock, "1 of N stocks", return so far, each player ahead / behind / level, next spin; "Spins …" before the first lock).
+- Standings: a "vs the Wheel" card above the Overall and Monthly tables (beat–lost–tied, edge, sums, weeks not compared); a dashed reference line with the Wheel's sum under the Sum of % table; on Weekly, a "Lost to the Wheel" tag and a reference line with its stock and return.
+- History: the Wheel as a dashed tick per week on the dot plot; "who lost to the Wheel" in each week's row. Week detail: the tag on results and a "The Wheel" card.
+- Portfolios: a "The Wheel" tab after Shared (`?show=wheel` or `?show=shared` opens one first). Rules: a "The Wheel" section.
+- New: `src/lib/wheel.ts` (`WHEEL_NAME`, `WHEEL_REF`, display helpers), `src/components/WheelParts.tsx`, token `--wheel`, `.avatar.wheel` / `.wheel-tick` / `.wheel-ref` / `.vs-list` styles, `useWheelScoreboard` / `useWheelPortfolio`, the Wheel's response types. `WeeklyDots` takes an optional per-week reference mark.
+- Tests: frontend 38 passing (4 new: pool text, record, ahead/behind at 8 places, History's line, not-compared text); `npm run build` passes. Screens checked against a mock API with a spun, scored, no-spin and running Wheel at 375/390 px and 1280 px, light and dark.
+
+**Parts touched:** frontend/src (api/types, api/hooks, styles/tokens.css, styles/app.css, lib/wheel new, components/WheelParts new, components/charts/WeeklyDots, screens/ThisWeek, Standings, History, WeekDetail, Portfolios, Rules), frontend/tests/wheel.test.ts new, context/ (WHEEL_PLAN, DESIGN, PLAN, README, CHANGELOG). Core for Cole's review: styles/tokens.css, styles/app.css, api/ (types and hooks only added to).
+
 ## 2026-12-04 — The Wheel W2: API, "vs the Wheel" scoreboard, its portfolio (branch wheel-w2)
 
 **What:** Phase W2 of context/WHEEL_PLAN.md (W1 merged by Cole in PR #26). Read-only, computed on request; no new tables, settings or dependencies; existing response fields unchanged.

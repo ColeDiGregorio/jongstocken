@@ -29,6 +29,72 @@ export interface Week extends WeekSummary {
   accepting_picks: boolean;
   picks: Pick[];
   missing: Participant[];
+  wheel: WheelWeek;
+}
+
+// ---- The Wheel: a random-stock benchmark (context/WHEEL_PLAN.md). Never wins or ranks. ----
+
+export type VsWheel = "beat" | "lost" | "tied";
+
+export interface WheelWeek {
+  // waiting: spins at spins_at (the lock) · spun · sat_out: its stock stopped before the week ·
+  // no_spin: the week went final without one
+  status: "waiting" | "spun" | "sat_out" | "no_spin";
+  spins_at: string;
+  ticker: string | null;
+  pool_size: number | null;
+  spun_at: string | null;
+  start_price: Dec | null; // official, once the week is final and scored
+  end_price: Dec | null;
+  return_pct: Dec | null;
+}
+
+export interface RunningWheel extends WheelWeek {
+  latest_price: Dec | null;
+  return_so_far: Dec | null; // provisional, like a running pick's return_pct
+  as_of: string | null;
+  source: "live" | "close" | null;
+}
+
+export interface VsRecord {
+  participant: Participant;
+  weeks: number;
+  beat: number;
+  lost: number;
+  tied: number;
+  sum_return: Dec;
+  wheel_sum_return: Dec;
+  edge: Dec; // sum_return − wheel_sum_return
+}
+
+export interface WheelScoreboard {
+  scope: string; // "overall" or YYYY-MM
+  weeks: WeekSummary[];
+  not_compared: { week: WeekSummary; reason: "void" | "no_spin" | "sat_out" | "not_scored" }[];
+  wheel_sum_return: Dec;
+  weeks_any_beat: number;
+  weeks_wheel_beat_all: number;
+  players: VsRecord[]; // biggest edge first
+}
+
+export interface WheelHolding {
+  week_id: number;
+  picked_ticker: string;
+  status: "held" | "cash";
+  holding: Leg;
+  cost: Dec;
+  value: Dec;
+  gain: Dec;
+}
+
+export interface WheelPortfolio {
+  valued_as_of: string | null;
+  dollars_in: Dec;
+  value: Dec;
+  gain: Dec;
+  cash: Dec;
+  positions: WheelHolding[]; // oldest week first
+  not_yet_priced: { week_id: number; ticker: string; bought_on: string }[];
 }
 
 export interface TickerCheck {
@@ -55,6 +121,7 @@ export interface RunningWeek {
   ended: boolean;
   picks: LivePick[];
   missing: Participant[];
+  wheel: RunningWheel;
 }
 
 export interface WeeklyResult {
@@ -67,6 +134,7 @@ export interface WeeklyResult {
   effective_return_pct: Dec | null;
   is_winner: boolean;
   credited_from: Participant | null;
+  vs_wheel: VsWheel | null; // null: void week, or no Wheel result
 }
 
 export interface WeeklyStandings {
@@ -75,6 +143,7 @@ export interface WeeklyStandings {
   winners: Participant[];
   missed: Participant[];
   results: WeeklyResult[];
+  wheel: WheelWeek; // a benchmark beside the results; never a winner
 }
 
 export interface Standing {

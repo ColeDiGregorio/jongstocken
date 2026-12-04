@@ -1,6 +1,6 @@
 # The Wheel — Build Plan v1
 
-Dec 4, 2026 · @Cole · Status: **Plan approved by Cole 2026-12-04 (W-D1–W-D11).** W1 done (PR #26). W2 built on branch `wheel-w2`, waiting for Cole.
+Dec 4, 2026 · @Cole · Status: **Plan approved by Cole 2026-12-04 (W-D1–W-D11).** W1 and W2 merged (PRs #26, #27). W3 built on branch `wheel-w3`, waiting for Cole.
 
 A benchmark that doesn't think: every week the Wheel "picks" one stock at random. It never wins a week and never takes a rank, but every week each player either **beat the Wheel** or **lost to it**, and that record is tracked. The question it answers: **are we better than random?**
 
@@ -11,8 +11,8 @@ The game itself doesn't change: winners, standings, the missed-pick penalty and 
 | # | Phase | Status |
 | --- | --- | --- |
 | W1 | The spin, the Wheel's results and prices (backend) | Done (PR #26, merged by Cole 2026-12-04) |
-| W2 | API: the Wheel in week views, "vs the Wheel" scoreboard, its portfolio (backend) | Built (branch `wheel-w2`), waiting for Cole |
-| W3 | Frontend basics | Not started |
+| W2 | API: the Wheel in week views, "vs the Wheel" scoreboard, its portfolio (backend) | Done (PR #27, merged by Cole 2026-12-04) |
+| W3 | Frontend basics | Built (branch `wheel-w3`), waiting for Cole |
 
 Same workflow as the game: one phase at a time, each on its own branch, with a CHANGELOG entry and manual test steps, then stop for Cole's confirmation.
 
@@ -87,6 +87,16 @@ All read-only, computed on request (`services/wheel_board.py`, pure comparison i
 - Its own muted color (`--wheel`), not a player color. Its display name is one constant (`WHEEL_NAME` in `src/lib/`), so it can be nicknamed later (W-D11).
 
 **Done when** `npm run build` and `npm test` pass and the screens above show the Wheel on the local stack (dev seed with a spun, final week), in light and dark, at phone and desktop widths.
+
+**As built** (details in context/DESIGN.md, "The Wheel"):
+
+- **This week:** a Wheel card under the picks (left column on desktop): its stock, "1 of N stocks", start → latest price and return so far, then each player's Ahead / Behind / Level badge (provisional, from the two returns so far; the official beat / lost / tied is the API's once the week is final), and "Next spin …" for the open week. Before the first lock: "Spins Mon Dec 7, 4:00 PM ET". Locked but not spun yet: "Spinning…".
+- **Standings:** "vs the Wheel" card above the Overall and Monthly tables: per player beat–lost–tied, weeks, edge (big number), their sum vs the Wheel's; a "Losing to the Wheel" tag when lost > beat; footer with the edge's meaning, weeks at least one of us beat it, weeks not compared and why. Under the Sum of % table, a dashed reference line with the Wheel's sum ("for reference, not ranked"). Weekly: "Lost to the Wheel" tag on a row, "Beat / Tied the Wheel" in its meta, and a reference line with the Wheel's stock and return.
+- **History:** the Wheel's return as a dashed tick on each row of the dot plot (legend: The Wheel); each finished week's meta says who lost to it ("Jon lost to the Wheel", "Nobody lost to the Wheel", "The Wheel beat everyone").
+- **Week detail:** the same tag and words on results, and a "The Wheel" card: its stock, prices, return, or why it has none (spins at …, no spin, sat out).
+- **Portfolios:** a "The Wheel" tab after Shared (`/portfolios?show=wheel` opens it): value, gain, cash, holdings (Cash badge for a stopped stock), and a "How it works" card.
+- **Rules:** a "The Wheel" section.
+- **Name and color:** `WHEEL_NAME` / `WHEEL_REF` in `src/lib/wheel.ts` (a nickname is a two-line change there); `--wheel` (#64748b, both themes) in tokens.css; its avatar is a wheel icon on `--wheel`.
 
 ## Later (not in this plan)
 

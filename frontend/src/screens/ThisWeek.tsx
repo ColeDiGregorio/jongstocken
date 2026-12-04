@@ -7,6 +7,7 @@ import { useCurrentWeek, useMe, useRunningWeek } from "../api/hooks";
 import { useWatchlist, useWeekEarnings, type EarningsEvent } from "../api/research";
 import type { Participant, Pick, TickerCheck, Week } from "../api/types";
 import { LiveBars } from "../components/charts/LiveBars";
+import { WheelAvatar, wheelWeekMeta } from "../components/WheelParts";
 import {
   Avatar,
   Badge,
@@ -24,6 +25,7 @@ import {
 import { day, errorMessage, price, range, when, whenLong } from "../lib/format";
 import { playerColor } from "../lib/players";
 import { stockHref, weekdayShort } from "../lib/research";
+import { WHEEL_NAME, WHEEL_REF, aheadOf, poolText } from "../lib/wheel";
 import { EarningsBadge, earningsNote } from "./research/parts";
 
 /** "Research AAPL", and when it reports earnings during the week. */
@@ -45,7 +47,10 @@ export default function ThisWeek() {
       <div className="grid">
         <YourPick />
         <div className="grid halves">
-          <NextPicks />
+          <div className="grid" style={{ alignContent: "start" }}>
+            <NextPicks />
+            <WheelCard />
+          </div>
           <RunningNow />
         </div>
       </div>
@@ -376,6 +381,100 @@ function RunningNow() {
           {r.ended ? " · provisional until results are final" : ""}
         </p>
       )}
+    </Card>
+  );
+}
+
+// ---------- the Wheel (a random-stock benchmark; context/WHEEL_PLAN.md) ----------
+
+const AHEAD: Record<"ahead" | "behind" | "level", [string, "good" | "warn" | "neutral"]> = {
+  ahead: ["Ahead", "good"],
+  behind: ["Behind", "warn"],
+  level: ["Level", "neutral"],
+};
+
+/** The running week's random stock and where each of you stands against it; before the
+ * first lock, when it spins. */
+function WheelCard() {
+  const running = useRunningWeek();
+  const current = useCurrentWeek();
+  const next = current.data?.accepting_picks ? current.data : null;
+  const label = running.data ? `${WHEEL_NAME} · ${range(running.data.week.start_date, running.data.week.end_date)}` : WHEEL_NAME;
+  if (running.isPending) return <Card label={WHEEL_NAME}><SkeletonRows n={1} /></Card>;
+  if (running.isError) return <Card label={WHEEL_NAME}><ErrorNote error={running.error} retry={() => running.refetch()} /></Card>;
+  const r = running.data;
+  const nextSpin = next && (
+    <p className="meta" style={{ margin: "12px 0 0" }}>
+      Next spin {whenLong(next.wheel.spins_at)}, when picks lock for {range(next.start_date, next.end_date)}.
+    </p>
+  );
+  if (!r) {
+    return (
+      <Card label={WHEEL_NAME}>
+        <div className="list">
+          <Row
+            lead={<WheelAvatar />}
+            title={next ? `Spins ${whenLong(next.wheel.spins_at)}` : "Spins when picks lock"}
+            meta="When picks lock, it lands on a random stock nobody picked. Can you beat it?"
+          />
+        </div>
+      </Card>
+    );
+  }
+  const w = r.wheel;
+  if (w.status !== "spun") {
+    const spinning = w.status === "waiting";
+    return (
+      <Card label={label} right={spinning ? <Badge kind="neutral">Spinning</Badge> : null}>
+        <div className="list">
+          <Row
+            lead={<WheelAvatar />}
+            title={spinning ? "Spinning…" : WHEEL_NAME}
+            meta={spinning ? "It lands on a stock just after picks lock. Check back in an hour." : wheelWeekMeta(w)}
+          />
+        </div>
+        {nextSpin}
+      </Card>
+    );
+  }
+  const players = r.started ? r.picks.map((p) => ({ p, stand: aheadOf(p.return_pct, w.return_so_far) })) : [];
+  return (
+    <Card label={label} right={<span className="meta">{poolText(w.pool_size)}</span>}>
+      <div className="list">
+        <Row
+          href={stockHref(w.ticker!)}
+          lead={<WheelAvatar />}
+          title={w.ticker}
+          meta={
+            w.start_price
+              ? `${price(w.start_price)} → ${price(w.latest_price)}`
+              : w.spun_at
+                ? `Landed ${when(w.spun_at)} · start price after the first close`
+                : "Start price after the first close"
+          }
+          value={<Return v={w.return_so_far} />}
+          sub={w.return_so_far !== null ? "so far" : undefined}
+        />
+      </div>
+      {players.some((x) => x.stand !== null) ? (
+        <div className="vs-list" aria-label={`Against ${WHEEL_REF} so far`}>
+          {players.map(({ p, stand }) =>
+            stand === null ? null : (
+              <span key={p.participant.id}>
+                <i className="dot" style={{ background: playerColor(p.participant.id) }} aria-hidden />
+                {p.participant.display_name}
+                <Badge kind={AHEAD[stand][1]}>{AHEAD[stand][0]}</Badge>
+              </span>
+            ),
+          )}
+        </div>
+      ) : null}
+      <p className="meta" style={{ margin: "12px 0 0" }}>
+        {r.started
+          ? `So far, by return${r.ended ? " · provisional until results are final" : ""}. Beat, lost or tied is settled when the week is final.`
+          : `Starts ${day(r.week.start_date)} at the open, like your picks.`}
+      </p>
+      {nextSpin}
     </Card>
   );
 }
