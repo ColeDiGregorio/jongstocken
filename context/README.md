@@ -36,6 +36,16 @@ docker compose logs -f api
 docker compose down              # stop (data kept in the pgdata volume)
 ```
 
+## Trying the API locally
+
+Until phase 7's CLI exists, load tickers and open the week taking picks with the dev-only seed (refuses `ENV=prod`):
+
+```bash
+docker compose exec api python -m scripts.dev_seed
+```
+
+With `ENV=dev`, requests without an Access header act as `DEV_USER_EMAIL`; add `-H "Cf-Access-Authenticated-User-Email: <email>"` to act as another player.
+
 ## Integration tests (real Postgres)
 
 Tests in `backend/tests/integration/` skip unless `TEST_DATABASE_URL` is set, and refuse any database whose name doesn't end in `_test` (they drop and rebuild the schema). CI runs them against its own Postgres.

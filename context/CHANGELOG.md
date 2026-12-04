@@ -2,6 +2,27 @@
 
 Every change gets an entry: date, phase or branch, what changed, and the parts it touched. Newest first.
 
+## 2026-12-03 — Phase 5: pick submission (branch phase-5-picks)
+
+**What:** Submit and change picks through the API, with the player taken from the Access email.
+
+- Endpoints under `/api/v1`: `GET /participants`, `GET /weeks/current`, `GET /weeks`, `GET /weeks/{id}`, `PUT /weeks/{id}/picks/{participant_id}` (body `{"ticker": "..."}`), `GET /tickers/{symbol}` (BRK.B, BRK/B and BRK-B all work).
+- `api/deps.py`: `current_player` (Access header; `DEV_USER_EMAIL` fallback in dev only; 401 `not_signed_in`, 403 `unknown_player`), `get_now` clock dependency. Every feature route requires a known player; `/health` doesn't.
+- `api/errors.py` + `services/errors.py`: every error is `{"code", "message"}`, including validation errors (`invalid_request`) and unknown routes (`not_found`).
+- `services/weeks.py`: pick window (open from the previous week's lock, locked at `lock_at` or once status isn't `open`), current week, week view with picks and the missing list.
+- `services/picks.py`: `submit_pick` — own pick only, allowed ticker, no duplicate stock in a week (savepoint catches a simultaneous insert), every change logged in pick_history.
+- `db/repositories.py`: `get_pick_for_security`.
+- `scripts/dev_seed.py`: dev-only — loads tickers from the configured provider and opens the week taking picks, for manual testing until phase 7's CLI.
+- Tests: 59 new (203 total). `tests/integration/test_picks_api.py` covers edit before the lock, refused at/after the lock, unknown email refused, the missing list, plus taken stock, race, someone else's pick, next week not open yet, dev/prod identity, ticker check. `tests/unit/services/test_pick_window.py` covers the window incl. an MLK-Day Friday lock. `tests/unit/test_api_identity_and_errors.py` covers refusals before any DB lookup and the error format.
+
+**Interpretations (no game rule changed; flag if you disagree):**
+- Players may only submit their own pick (follows the phase 3 decision "players submit their own picks").
+- `GET /weeks/current` = the week taking picks now (not the running week).
+- New error codes beyond the plan's examples: `not_signed_in`, `not_your_pick`, `week_not_open`, `week_not_found`, `unknown_participant`, `no_current_week`, `invalid_ticker`, `invalid_request`, `pick_conflict`.
+- Participant emails are not returned by the API.
+
+**Parts touched:** backend/app/main.py, backend/app/api/ (deps, errors, schemas, participants, weeks, picks, tickers), backend/app/services/ (errors, weeks, picks), backend/app/db/repositories.py, backend/scripts/dev_seed.py, backend/tests/ (integration/test_picks_api.py, unit/services/, unit/test_api_identity_and_errors.py), context/ARCHITECTURE.md, context/README.md, context/PLAN.md.
+
 ## 2026-12-03 — Phase 4 decisions applied (branch phase-4-prices)
 
 - Cole chose all three recommendations: AMEX = NYSE MKT; reject non-common stock by symbol pattern (`domain/tickers.py: is_common_stock_symbol`, new reason `not_common_stock`); keep Tiingo's stale post-delisting bar and handle it in phase 7 reconcile.
