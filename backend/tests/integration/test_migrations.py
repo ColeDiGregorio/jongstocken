@@ -31,9 +31,12 @@ def test_migrate_up_and_down(alembic_cfg, engine):
     command.upgrade(cfg, "head")
     assert _tables(engine) == TABLES
     with engine.connect() as conn:
-        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0003"
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0004"
 
     # Every step down and back up works, not just base <-> head.
+    command.downgrade(cfg, "0003")
+    assert _tables(engine) == TABLES
+    command.upgrade(cfg, "head")
     command.downgrade(cfg, "0002")
     assert _tables(engine) == TABLES - {"live_quotes"}
     command.upgrade(cfg, "head")

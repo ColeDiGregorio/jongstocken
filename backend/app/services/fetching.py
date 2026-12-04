@@ -5,6 +5,8 @@ What needs prices:
 - Held positions (every pick of a locked or final week, held forever): each stock the
   position has held (the pick's stock, then each rollover), from the day it was bought.
 
+Rollovers waiting for their buy-day open get their start price once it is stored.
+
 Each stock costs at most one request per run (only days not stored are asked for), and a
 run stops at `max_requests` or when the rate limiter says no, so held positions are
 refreshed in batches within Tiingo's hourly cap. Every run is idempotent.
@@ -36,6 +38,7 @@ from app.providers.base import (
     TickerNotFoundError,
 )
 from app.services.prices import current_security, fill_prices, last_trade_date, stored_bars
+from app.services.rollovers import fill_rollover_prices
 
 log = logging.getLogger(__name__)
 
@@ -76,6 +79,7 @@ class FetchResult:
     fetched: list[str] = field(default_factory=list)  # tickers a request was sent for
     failed: list[str] = field(default_factory=list)  # "TICKER: reason"
     left: int = 0  # stocks not reached (batch size or rate cap); a later run does them
+    rollovers_priced: int = 0  # rollovers whose buy-day open was filled in
 
     def __str__(self) -> str:
         out = (
@@ -85,6 +89,8 @@ class FetchResult:
             out += f"; failed: {', '.join(self.failed)}"
         if self.left:
             out += f"; {self.left} left for a later batch"
+        if self.rollovers_priced:
+            out += f"; {self.rollovers_priced} rollover price(s) filled"
         return out
 
 
@@ -121,6 +127,7 @@ def fetch_needed_prices(
             result.fetched.append(need.security.ticker)
         else:
             result.up_to_date += 1
+    result.rollovers_priced = fill_rollover_prices(session)
     return result
 
 

@@ -153,7 +153,9 @@ class Rollover(Base):
     from_pick_id: Mapped[int] = mapped_column(ForeignKey("picks.id"), index=True)
     to_security_id: Mapped[int] = mapped_column(ForeignKey("securities.id"))
     rolled_on: Mapped[date] = mapped_column(Date)  # trading day bought, at that day's open
-    start_price: Mapped[Decimal] = mapped_column(PRICE)
+    # That day's open. NULL until the open is stored: a rollover is requested before the
+    # open it buys at, and fetch_prices fills this in (decided by Cole 2026-12-03, phase 8).
+    start_price: Mapped[Decimal | None] = mapped_column(PRICE)
 
     __table_args__ = (
         UniqueConstraint("from_pick_id", "rolled_on"),

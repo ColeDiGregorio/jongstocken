@@ -2,6 +2,32 @@
 
 Every change gets an entry: date, phase or branch, what changed, and the parts it touched. Newest first.
 
+## 2026-12-03 — Phase 8: standings + portfolios endpoints (branch phase-8-standings)
+
+**What:** The rest of API v1: weekly, monthly and overall standings, personal and shared portfolios, and rollovers.
+
+- Endpoints under `/api/v1`: `GET /standings/weekly/{week_id}`, `GET /standings/monthly/{yyyy-mm}`, `GET /standings/overall`, `GET /portfolios/{participant_id}`, `GET /portfolios/shared`, `POST /portfolios/{participant_id}/rollovers` (body `{"week_id": ..., "ticker": "..."}`).
+- `services/valuation.py`: positions (pick + rollovers) valued from stored prices at one common close (`valued_as_of`), stepping back past any price not stored yet.
+- `services/standings.py`: tables from `week_results`; picks value at month end (monthly) or now (overall); a missed pick's $1 credited via `missed_pick_penalty` on the stored returns.
+- `services/portfolios.py`: personal ($1 per pick) and shared ($3 per pick); stopped stocks shown as cash; rollovers waiting for their open shown as `rolling`.
+- `services/rollovers.py`: roll a frozen position into a new stock at the next market open; `fill_rollover_prices` (called by fetch_prices and reconcile) fills in the open once stored.
+- Core change for Cole's review: `db/models.py` + migration `0004` (`rollovers.start_price` nullable). `db/repositories.py`: `add_rollover` price optional, `list_rollovers_without_price`.
+- Phase 7 marked Done in context/PLAN.md.
+- Tests (25 new, 318 total): `tests/integration/test_standings_portfolios_api.py` seeds a 5-week, 2-month history (a tie, a missed pick credited in the tied-worst pick, a void week, a week crossing months, a split, a stock that stops trading and is rolled over) and checks every weekly, monthly and overall table, both portfolios, waiting for a missing price, the rollover flow and its refusals, and `next_open_day` across holidays.
+
+**Decision (Cole, 2026-12-03):** a rollover is saved when asked for with `start_price` NULL and bought at the next market open; fetch_prices fills the price in once that open is stored.
+
+**Interpretations (no settled rule changed; flag if you disagree):**
+- Everything in one response is valued at one close (`valued_as_of`): the latest trading day whose prices are all stored. Right after the close, until the 6:00 PM fetch, that is the day before; a stock that keeps failing holds it back until Cole renames or delists it (reconcile flags it).
+- Standings count finalized weeks only; weekly standings for a week not yet final return 409 `week_not_final`. Monthly and overall list such weeks under `weeks_not_final`.
+- Monthly picks value while the month is still running is measured at the latest stored close.
+- A missed pick's credited $1 follows the credited pick, including any rollover its picker makes.
+- Portfolios hold picks of running (locked) weeks too; until their first open is stored they are listed under `not_yet_priced` and left out of the totals. A pick whose stock stopped before its week is never in a portfolio.
+- Any known player can view any portfolio; only the picker can roll their own position (403 `not_your_position`).
+- New error codes: `week_not_final`, `invalid_month`, `prices_pending`, `not_your_position`, `position_not_found`, `position_not_frozen`, `rollover_conflict`.
+
+**Parts touched:** backend/app/api/ (standings, portfolios — new), backend/app/main.py, backend/app/services/ (valuation, standings, portfolios, rollovers — new; fetching), backend/app/db/models.py + repositories.py (core), backend/migrations/versions/0004 (new, core), backend/tests/integration/ (test_standings_portfolios_api.py — new; test_migrations.py), context/ (PLAN, ARCHITECTURE, README, CHANGELOG).
+
 ## 2026-12-03 — Phase 7: jobs, worker and admin CLI (branch phase-7-jobs)
 
 **What:** The scheduled jobs (snapshot_live, lock_week, fetch_prices, reconcile, finalize_week) in a new worker container, and Cole's admin CLI (open the first week, recompute, refetch, rename or delist a ticker).
