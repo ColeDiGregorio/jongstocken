@@ -2,6 +2,12 @@
 
 Every change gets an entry: date, phase or branch, what changed, and the parts it touched. Newest first.
 
+## 2026-12-03 — Contributor guide (branch contributor-guide)
+
+**What:** `CONTRIBUTING.md`: plain steps for Jon (or any new contributor) to see the site, set up a local copy, add a feature with Claude, test it and open a pull request; plus Cole's review, merge and deploy steps. RULES: contributors never push to `main`; only Cole updates the server. context/README links the guide.
+
+**Parts touched:** CONTRIBUTING.md (new), context/ (RULES, README, CHANGELOG). No code changes.
+
 ## 2026-12-03 — Frontend quick v1 (branch frontend-v1)
 
 **What:** A phone-first web app on top of /api/v1, built from context/DESIGN.md as one quick v1 (Cole's request: take liberties, keep it working with the build). Served by the api container at /, behind the same Cloudflare Access login.
