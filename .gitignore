@@ -22,3 +22,8 @@ backups/
 .idea/
 .vscode/
 .deepeval/
+
+# Built frontend copied in by the Docker build (or by hand for a local check)
+backend/static/
+frontend/node_modules/
+frontend/dist/

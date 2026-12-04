@@ -2,6 +2,26 @@
 
 Every change gets an entry: date, phase or branch, what changed, and the parts it touched. Newest first.
 
+## 2026-12-03 — Frontend quick v1 (branch frontend-v1)
+
+**What:** A phone-first web app on top of /api/v1, built from context/DESIGN.md as one quick v1 (Cole's request: take liberties, keep it working with the build). Served by the api container at /, behind the same Cloudflare Access login.
+
+- `frontend/` (new): React 19 + Vite 8 + TypeScript 7 (strict), React Router 8, TanStack Query, Inter. Screens: This week (pick card with live ticker check, submit/change, lock countdown; next week's picks; running week with live bars), Standings (weekly/monthly/overall × sum/wins/picks value), Portfolios (personal/shared, holdings, frozen/rolling, roll-over modal, players compared), History (weekly-returns dot plot, weeks list), Week detail, Rules.
+- Backend: `GET /api/v1/me` (`api/me.py`); `GET /api/v1/weeks/running` (`services/running.py`, `api/weeks.py`): the week in play with each pick's return so far (display only); `api/frontend.py`: serves the built app with an index.html fallback, JSON 404s kept under /api/. `api/errors.py`: `http_error` made public for it.
+- Build: `backend/Dockerfile` gets a Node stage that builds the frontend; `docker-compose.yml` passes `frontend/` as a build context to api and worker. CI: a `frontend` job (npm ci, typecheck + build, Vitest).
+- context/DESIGN.md (the spec, plus "Quick v1 build": what was built and every deviation), README (frontend commands), ARCHITECTURE, PLAN (decision row).
+- Tests: backend 351 passed (12 new: `test_running_week_api.py`, `test_frontend_serving.py`); frontend 6 (formatting). Checked by hand on a throwaway demo database (4 final weeks, 1 running, 1 open, fake prices): every screen at 375 px and 1280 px with no horizontal overflow and no console errors; the pick flow in a browser (SPY refused, NVDA saved, toast, API shows the change).
+
+**Parts touched:** frontend/ (new), backend/app/api/ (me, frontend — new; weeks, errors), backend/app/services/running.py (new), backend/app/main.py, backend/Dockerfile, backend/.dockerignore, backend/tests/ (2 new files), docker-compose.yml, .github/workflows/ci.yml, .gitignore, context/ (DESIGN — new; README, ARCHITECTURE, PLAN, CHANGELOG). No core files (domain/, models, migrations, config.py) changed.
+
+## 2026-12-03 — Phase 9 done; game live (branch phase-9-done)
+
+**What:** Phase 9 confirmed by Cole. Signed in from his phone, `GET /api/v1/participants` returned 200 (the api verified a real Access JWT). Week 1 opened on the server: held Tue Dec 8 – Mon Dec 14, picks lock Mon Dec 7, 4:00 PM ET (6,262 allowed tickers loaded). The Access session was raised from 1 week to 1 month at Cole's request.
+
+**Still open:** Aditya's email (Access policy + server `.env`).
+
+**Parts touched:** context/ (PLAN, DEPLOY, CHANGELOG). No code changes.
+
 ## 2026-12-03 — Phase 9: deployed to the L480 (branch phase-9-golive)
 
 **What:** jongstocken runs on the L480 at https://jongstocken.com behind Cloudflare Access. Docs record how it was set up.

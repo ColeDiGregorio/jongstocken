@@ -1,3 +1,15 @@
+# Stage 1: build the frontend (frontend/, passed in as the "frontend" build context by
+# docker-compose.yml) to static files.
+FROM node:24-alpine AS web
+WORKDIR /web
+COPY --from=frontend package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY --from=frontend index.html vite.config.ts tsconfig.json ./
+COPY --from=frontend public ./public
+COPY --from=frontend src ./src
+RUN npm run build
+
+# Stage 2: the api + worker image. The api serves the frontend from ./static.
 FROM python:3.12-slim
 
 COPY --from=ghcr.io/astral-sh/uv:0.9 /uv /uvx /bin/
@@ -14,6 +26,7 @@ COPY pyproject.toml uv.lock .python-version ./
 RUN uv sync --locked --no-dev --no-install-project
 
 COPY . .
+COPY --from=web /web/dist ./static
 
 RUN useradd --create-home appuser
 USER appuser

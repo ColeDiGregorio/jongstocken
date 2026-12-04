@@ -17,19 +17,19 @@ Updated at the end of every phase. A phase is **done** only after its "Done when
 | 6 | Scoring | Done (confirmed by Cole 2026-12-03; PR #7) |
 | 7 | Jobs | Done (confirmed by Cole 2026-12-03; PR #8) |
 | 8 | Standings + portfolios endpoints | Done (confirmed by Cole 2026-12-03; PR #9) |
-| 9 | Deploy | Deployed 2026-12-03 (PR #10): live at https://jongstocken.com behind Access; backups nightly to Google Drive. Waiting on: a signed-in API call (token check on a real Access JWT) and Aditya's email. Then Cole confirms |
+| 9 | Deploy | Done (confirmed by Cole 2026-12-03; PRs #10, #11): live at https://jongstocken.com behind Access; Cole signed in from his phone and /api/v1/participants returned 200; strangers redirected to the Access login. Aditya's email still to add |
 
 ## Handoff (where the build stands)
 
-Updated 2026-12-03. Phases 0–8 are on main (PRs #1, #2, #6, #7, #8, #9); phase 9 is on branch phase-9-deploy. One phase branch off main, one PR into main.
+Updated 2026-12-03. Phases 0–9 are done and on main (PRs #1, #2, #6–#11). The game is live. One phase branch off main, one PR into main.
 
 - Workflow with Cole: one branch per phase; commit locally; push and open the PR only when Cole says "push"; Cole merges; start the next phase only after he confirms.
 - Now: phase 9 is deployed (2026-12-03). Live at https://jongstocken.com via the `homelab` tunnel; code in `~/docker/jongstocken` on `ssh homelab` (read-only deploy key "homelab"); server `.env` written (prod, Tiingo, Access). Backups: `deploy/backup.sh` nightly at 08:00 UTC via `jongstocken-backup.timer`, copied to Google Drive (`gdrive:jongstocken-backups`, rclone scope drive.file).
-- Cloudflare (account of coledigregorio@gmail.com): Zero Trust team `jongstocken` (`jongstocken.cloudflareaccess.com`); Access app `jongstocken` (Public DNS destination jongstocken.com, 1-week session, One-time PIN login only); reusable policy `jongstocken players` (Cole, Jon). DNS: proxied CNAME jongstocken.com → the homelab tunnel. The `Allow emails` policy belongs to the Warp Login App; leave it.
-- Still to do: add Aditya's email (Access policy `jongstocken players` + `PLAYER_EMAIL_ADITYA` in the server `.env`, then `docker compose up -d`); pick the first week and run `open-first-week` on the server. After phase 9: the frontend (separate plan).
+- Cloudflare (account of coledigregorio@gmail.com): Zero Trust team `jongstocken` (`jongstocken.cloudflareaccess.com`); Access app `jongstocken` (Public DNS destination jongstocken.com, 1-month session (730h, raised from 1 week at Cole's request), One-time PIN login only); reusable policy `jongstocken players` (Cole, Jon). DNS: proxied CNAME jongstocken.com → the homelab tunnel. The `Allow emails` policy belongs to the Warp Login App; leave it.
+- Game: week 1 opened 2026-12-03 (`open-first-week 2026-12-08`): held Tue Dec 8 – Mon Dec 14, picks lock Mon Dec 7, 4:00 PM ET; 6,262 allowed tickers loaded. Participant ids: 1 Cole, 2 Jon, 3 Aditya. Picks go through /docs until the frontend exists.
+- Still to do: add Aditya's email (Access policy `jongstocken players` + `PLAYER_EMAIL_ADITYA` in the server `.env`, then `docker compose up -d`); Cole sends it 2026-12-04. Frontend quick v1 built on branch frontend-v1 (context/DESIGN.md); next: Cole reviews it, then deploy with `git pull && docker compose up -d --build` on the server.
 - Server facts (checked 2026-12-03): Ubuntu, Docker Compose, UTC clock; cloudflared is a systemd service reading `/etc/cloudflared/config.yml` (serves coledigregorio.com → :8080); another Postgres holds 127.0.0.1:5432, so jongstocken's db publishes no port in prod; rclone and a read-only deploy key added during phase 9.
 - Local dev: Docker via OrbStack (db, api, worker); `.env` exists (random DB password, Cole's Tiingo key, Cole's and Jon's emails; Aditya's email still a placeholder). Integration tests use the `jongstocken_test` database (README).
-- Before going live: Cole picks the first week and runs `python -m app.cli open-first-week DATE` in the worker container.
 
 ## Decisions made during the build
 
@@ -37,6 +37,7 @@ Decisions Cole made on problems the plan didn't foresee. Newest first; each also
 
 | Date | Phase | Decision |
 | --- | --- | --- |
+| 2026-12-03 | frontend | Cole asked for a quick v1 frontend in one go from context/DESIGN.md, with liberties. Built: React + Vite + TS served by the api container; backend additions `GET /me`, `GET /weeks/running`, static serving. Deviations from the spec are listed in DESIGN.md ("Quick v1 build"). |
 | 2026-12-03 | 9 | Access login is One-time PIN only: the account's only login method was Cloudflare dashboard SSO, which admits only Cloudflare account members, so Jon and Aditya couldn't have signed in. The players' allow policy is a new reusable policy, separate from the Warp Login App's. |
 | 2026-12-03 | 9 | The api verifies Cloudflare Access's signed JWT (`Cf-Access-Jwt-Assertion`, settings `CF_ACCESS_TEAM_DOMAIN` + `CF_ACCESS_AUD`) and takes the player's email from it; the plain email header is ignored once configured. Prod refuses to start without it. New dependency: PyJWT[crypto]. |
 | 2026-12-03 | 9 | Hosting: the L480's existing cloudflared service (one more ingress rule), code in `~/docker/jongstocken`; domain jongstocken.com bought on Cloudflare Registrar. Backups: nightly `deploy/backup.sh` (systemd timer) to `~/jongstocken-backups`, copied off the machine with rclone. |

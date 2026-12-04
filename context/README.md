@@ -9,7 +9,8 @@ Read in this order:
 3. **[ARCHITECTURE.md](ARCHITECTURE.md)** — layers, data model, extension points.
 4. **[DOS_AND_DONTS.md](DOS_AND_DONTS.md)** — quick checklist.
 5. **[CHANGELOG.md](CHANGELOG.md)** — what changed recently and which parts it touched.
-6. **[DEPLOY.md](DEPLOY.md)** — running it on the L480 behind Cloudflare Tunnel + Access, backups, updates.
+6. **[DESIGN.md](DESIGN.md)** — the frontend's design spec and what the quick v1 build changed. Read it before touching UI code.
+7. **[DEPLOY.md](DEPLOY.md)** — running it on the L480 behind Cloudflare Tunnel + Access, backups, updates.
 
 ## Everyday commands
 
@@ -52,6 +53,20 @@ For a quick dev database, `docker compose exec api python -m scripts.dev_seed` l
 Standings and portfolios: `/api/v1/standings/weekly/{week_id}`, `/standings/monthly/2026-12`, `/standings/overall`, `/portfolios/{participant_id}`, `/portfolios/shared` (all in /docs).
 
 With `ENV=dev`, requests without an Access header act as `DEV_USER_EMAIL`; add `-H "Cf-Access-Authenticated-User-Email: <email>"` to act as another player.
+
+## Frontend
+
+React + Vite + TypeScript in `frontend/` (context/DESIGN.md). With the api running (`docker compose up -d`):
+
+```bash
+cd frontend
+npm install
+npm run dev        # http://localhost:5173, proxies /api to :8000 (acts as DEV_USER_EMAIL)
+npm run build      # typecheck + production build to dist/
+npm test           # Vitest
+```
+
+In Docker the api image builds the frontend itself and serves it at http://127.0.0.1:8000/.
 
 ## Integration tests (real Postgres)
 
