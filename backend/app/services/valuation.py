@@ -1,7 +1,9 @@
 """Valuing $1 positions from stored prices: picks value (standings) and portfolios.
 
 A position is one pick, held forever: the pick's stock bought at its week's first open,
-then each rollover in order (domain/portfolio.py does the math).
+then each rollover in order (domain/portfolio.py does the math). The Wheel's positions
+(services/wheel_board.py) are valued the same way; anything with `key`, `legs` and
+`bought_on` can be.
 
 Every position in one answer is valued as of the same day, `as_of`: the latest trading day,
 up to the day asked for, on which every needed price is stored. Prices arrive after each
@@ -14,6 +16,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
+from typing import Protocol
 
 from sqlalchemy.orm import Session
 
@@ -49,6 +52,24 @@ class Position:
     @property
     def bought_on(self) -> date:
         return self.legs[0].bought_on
+
+    @property
+    def key(self) -> int:
+        """Values are keyed by this: the pick's id."""
+        return self.pick.id
+
+
+class Valued(Protocol):
+    """What value_positions needs from a position."""
+
+    @property
+    def key(self) -> int: ...
+
+    @property
+    def legs(self) -> tuple[LegInfo, ...]: ...
+
+    @property
+    def bought_on(self) -> date: ...
 
 
 def stopped_before_week(session: Session, pick: Pick, week: Week) -> bool:
@@ -97,7 +118,7 @@ def held_positions(session: Session, participant_id: int | None = None) -> list[
 Bars = dict[int, dict[date, Bar]]
 
 
-def _value(position: Position, bars: Bars, as_of: date, amount: Decimal) -> Decimal:
+def _value(position: Valued, bars: Bars, as_of: date, amount: Decimal) -> Decimal:
     legs = []
     for info in position.legs:
         if info.bought_on > as_of:
@@ -112,12 +133,12 @@ def _value(position: Position, bars: Bars, as_of: date, amount: Decimal) -> Deci
 @dataclass(frozen=True)
 class Valuation:
     as_of: date | None  # None when there was nothing to value
-    values: dict[int, Decimal]  # pick id → value at as_of's close, rounded to 8 places
-    not_yet_priced: list[Position]  # bought after as_of (e.g. this week's picks before 6 PM)
+    values: dict[int, Decimal]  # position key (pick id) → value at as_of's close, 8 places
+    not_yet_priced: list  # positions bought after as_of (e.g. this week's picks before 6 PM)
 
 
 def value_positions(
-    session: Session, positions: Iterable[Position], target: date, amount: Decimal = Decimal(1)
+    session: Session, positions: Iterable[Valued], target: date, amount: Decimal = Decimal(1)
 ) -> Valuation:
     """Value `amount` in each position as of `target` (a trading day), or the latest earlier
     trading day on which every price needed is stored."""
@@ -138,7 +159,7 @@ def value_positions(
     while True:
         try:
             values = {
-                p.pick.id: round_value(_value(p, bars, as_of, amount))
+                p.key: round_value(_value(p, bars, as_of, amount))
                 for p in positions
                 if p.bought_on <= as_of
             }

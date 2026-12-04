@@ -3,6 +3,8 @@
 Returns here are provisional: the latest stored close (split-adjusted, through
 domain.scoring.pick_return), moved by the latest live quote when one is newer. Official
 results still come only from finalize_week and week_results.
+
+The Wheel's stock (context/WHEEL_PLAN.md) gets the same return so far, beside the picks.
 """
 
 from dataclasses import dataclass
@@ -16,11 +18,12 @@ from app.db.models import LiveQuote, Participant, Security, Week
 from app.domain.calendar import running_week, session_close, to_eastern, trading_days
 from app.domain.scoring import StoppedBeforeWeekError, pick_return, round_return
 from app.services.prices import current_security, last_trade_date, stored_bars
+from app.services.wheel_board import WheelWeekView, wheel_week
 
 
 @dataclass(frozen=True)
 class LiveRow:
-    participant: Participant
+    participant: Participant | None  # None for the Wheel
     ticker: str  # today's ticker (after any renames)
     start_price: Decimal | None  # the week's first open; None until stored (after 6 PM ET)
     latest_price: Decimal | None
@@ -36,6 +39,8 @@ class RunningWeek:
     ended: bool  # past the last day's close (results come once finalize_week runs)
     rows: list[LiveRow]  # best return so far first; rows without one last
     missing: list[Participant]
+    wheel: WheelWeekView
+    wheel_row: LiveRow | None  # the Wheel's return so far, once it has spun
 
 
 def week_in_play(session: Session, now: datetime) -> Week | None:
@@ -49,7 +54,11 @@ def week_in_play(session: Session, now: datetime) -> Week | None:
 
 
 def _row(
-    session: Session, week: Week, pick_participant: Participant, security: Security, now: datetime
+    session: Session,
+    week: Week,
+    pick_participant: Participant | None,
+    security: Security,
+    now: datetime,
 ) -> LiveRow:
     current = current_security(session, security)
     today = to_eastern(now).date()
@@ -113,12 +122,20 @@ def running(session: Session, now: datetime) -> RunningWeek | None:
         rows.append(
             _row(session, week, participant, session.get_one(Security, pick.security_id), now)
         )
-    rows.sort(key=lambda r: (r.return_pct is None, -(r.return_pct or 0), r.participant.id))
+    rows.sort(key=lambda r: (r.return_pct is None, -(r.return_pct or 0), r.participant.id))  # type: ignore[union-attr]
     missing = [p for p in repo.list_participants(session) if p.id not in picked]
+    spun = repo.get_wheel_pick(session, week.id)
+    wheel_row = (
+        _row(session, week, None, session.get_one(Security, spun.security_id), now)
+        if spun is not None
+        else None
+    )
     return RunningWeek(
         week=week,
         started=week.start_date <= today,
         ended=now >= session_close(week.end_date),
         rows=rows,
         missing=missing,
+        wheel=wheel_week(session, week),
+        wheel_row=wheel_row,
     )

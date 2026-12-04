@@ -2,6 +2,18 @@
 
 Every change gets an entry: date, phase or branch, what changed, and the parts it touched. Newest first.
 
+## 2026-12-04 — The Wheel W2: API, "vs the Wheel" scoreboard, its portfolio (branch wheel-w2)
+
+**What:** Phase W2 of context/WHEEL_PLAN.md (W1 merged by Cole in PR #26). Read-only, computed on request; no new tables, settings or dependencies; existing response fields unchanged.
+
+- Week views (`/weeks/current`, `/weeks/{id}`, `/weeks/running`, `/standings/weekly/{id}`) get a `wheel` block: status (waiting / spun / sat_out / no_spin), ticker, pool size, spun at, official return once scored; the running week adds its return so far.
+- Weekly standings: each result gets `vs_wheel` (beat / lost / tied; null when not compared). Winners unchanged.
+- New router `api/wheel.py`: `GET /wheel/scoreboard?scope=overall|YYYY-MM` (per player: weeks, beat/lost/tied, sum of %, the Wheel's sum over the same weeks, edge; weeks at least one of us beat it and weeks it beat all of us; weeks not compared and why) and `GET /wheel/portfolio` ($1 per spin, held or cash; never in Shared).
+- `domain/wheel.py`: pure `versus` and `scoreboard`. `services/wheel_board.py` (new). `services/valuation.py`: values any position with `key`, `legs`, `bought_on` (picks unchanged). `services/running.py`: a row without a participant for the Wheel.
+- Tests: backend 487 passing (16 new: pure scoreboard incl. ties, void, no result, a player not yet playing; the 5-week history with the Wheel: overall and monthly scoreboards, not-compared reasons, vs_wheel incl. a missed pick, waiting → running return so far, portfolio with a stopped stock as cash, the Wheel absent from Shared and standings). Frontend build unchanged.
+
+**Parts touched:** backend/app (domain/wheel, services/wheel_board new, services/valuation, services/running, services/weeks, services/standings, api/schemas, api/weeks, api/standings, api/wheel new, main), backend/tests (unit/domain/test_wheel_versus new, integration/test_wheel_api new), context/ (WHEEL_PLAN, PLAN, ARCHITECTURE, README, CHANGELOG).
+
 ## 2026-12-04 — The Wheel W1: spin, results and prices (branch wheel-w1)
 
 **What:** Phase W1 of context/WHEEL_PLAN.md (decisions W-D1–W-D11, approved by Cole). The Wheel spins a random stock for every locked week and gets its own weekly return; the game's results never change.

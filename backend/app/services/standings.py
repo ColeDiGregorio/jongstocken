@@ -30,10 +30,12 @@ from app.domain.standings import (
     rank_by_sum,
     rank_by_wins,
 )
+from app.domain.wheel import Outcome
 from app.services.errors import ConflictError, InvalidInputError
 from app.services.results import finalize_after
 from app.services.valuation import load_position, value_positions
 from app.services.weeks import get_week
+from app.services.wheel_board import WheelWeekView, week_outcomes, wheel_week
 
 FINALIZED = ("final", "void")
 
@@ -54,12 +56,14 @@ class WeeklyRow:
     ticker: str | None  # as picked; None when there was no pick
     result: WeekResult
     credited_from: Participant | None  # missed pick: whose pick their $1 is credited in
+    vs_wheel: Outcome | None  # beat / lost / tied vs the Wheel; None when not compared
 
 
 @dataclass(frozen=True)
 class WeeklyStandings:
     week: Week
     rows: list[WeeklyRow]
+    wheel: WheelWeekView  # a benchmark beside the results; never a winner (WHEEL_PLAN W-D1)
 
     @property
     def void(self) -> bool:
@@ -77,6 +81,7 @@ def weekly(session: Session, week_id: int) -> WeeklyStandings:
     results = repo.list_week_results(session, week.id)
     picks = {p.participant_id: p for p in repo.list_picks(session, week.id)}
     credited = _credited_from(results)
+    outcomes = week_outcomes(session, week)
     rows = []
     for r in results:
         pick = picks.get(r.participant_id)
@@ -90,9 +95,10 @@ def weekly(session: Session, week_id: int) -> WeeklyStandings:
                     if r.missed and credited is not None
                     else None
                 ),
+                vs_wheel=outcomes.get(r.participant_id),
             )
         )
-    return WeeklyStandings(week, rows)
+    return WeeklyStandings(week, rows, wheel_week(session, week))
 
 
 # --- monthly and overall ------------------------------------------------------------------
