@@ -1,9 +1,11 @@
 // The Research section's API (backend/app/api/research.py, context/RESEARCH_PLAN.md).
 // Decimals arrive as strings; returns and percentages are fractions (0.05 = 5%).
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMemo } from "react";
 
 import { api } from "./client";
-import type { Dec } from "./types";
+import { movesWeek } from "../lib/research";
+import type { Dec, WeekSummary } from "./types";
 
 export interface Freshness {
   as_of: string;
@@ -289,3 +291,24 @@ export const useIpoCalendar = (w: GameWeek | undefined) =>
     enabled: Boolean(w),
     staleTime: HOUR,
   });
+
+/** For game screens: picks' tickers → their earnings report that can move this game week's
+ * return. Quietly empty when Research is off or Finnhub fails (game screens show no error). */
+export function useWeekEarnings(w: Pick<WeekSummary, "start_date" | "end_date"> | null | undefined) {
+  const q = useQuery({
+    queryKey: ["research", "calendar", "game-week", w?.start_date, w?.end_date],
+    queryFn: () => api<EarningsCalendar>(`/research/calendar/earnings?from=${w!.start_date}&to=${w!.end_date}`),
+    enabled: Boolean(w),
+    staleTime: HOUR,
+    retry: false,
+  });
+  const start = w?.start_date;
+  const end = w?.end_date;
+  return useMemo(() => {
+    const out = new Map<string, EarningsEvent>();
+    if (!q.data || !start || !end) return out;
+    for (const e of q.data.events)
+      if (!out.has(e.ticker) && movesWeek(e, { start_date: start, end_date: end })) out.set(e.ticker, e);
+    return out;
+  }, [q.data, start, end]);
+}

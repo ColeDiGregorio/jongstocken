@@ -2,6 +2,19 @@
 
 Every change gets an entry: date, phase or branch, what changed, and the parts it touched. Newest first.
 
+## 2026-12-04 — Research R4: links from the game into Research (branch research-game-links)
+
+**What:** The first Research change to game screens (context/RESEARCH_PLAN.md R4, approved by Cole). Display only: no game rules, endpoints or tables changed.
+
+- This week: rows in Picks and Running now open the pick's stock page; your pick shows "Research AVGO".
+- A History week's page: result and pick rows open the stock page.
+- Earnings badge ("Earnings Thu") on a pick whose company reports during its week, on This week. Counted only between the first day's open and the last day's close, the prices the week uses (a report before the first open or after the last close doesn't count). Your pick and the pick form's hint say it in words. If Research is off or Finnhub fails, nothing shows.
+- Plan: R4 and R5 (watchlist) added to RESEARCH_PLAN.md; R3 marked done; the price chart stays out (Cole).
+- New: `useWeekEarnings` (api/research), `movesWeek` and `weekdayShort` (lib/research), `EarningsBadge` and `earningsNote` (screens/research/parts), `.text-link`. Tests: 2 new frontend (22 in all).
+- Checked in headless Chrome at 375 px and 1280 px with sample weeks and earnings served to the browser (the local database has no picks); clicking a pick opens its stock page.
+
+**Parts touched:** frontend/src (screens/ThisWeek, screens/WeekDetail, api/research, lib/research, screens/research/parts, styles/app.css), frontend/tests, context/ (RESEARCH_PLAN, DESIGN, ARCHITECTURE, CHANGELOG). No backend changes.
+
 ## 2026-12-04 — Research R3: Market and Calendar tabs (branch research-market-calendar)
 
 **What:** The last two Research tabs (context/RESEARCH_PLAN.md R3, context/DESIGN.md "Research section").

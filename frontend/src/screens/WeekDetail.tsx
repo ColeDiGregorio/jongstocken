@@ -30,6 +30,7 @@ export default function WeekDetail() {
             {results.data.results.map((r) => (
               <Row
                 key={r.participant.id}
+                href={r.ticker ? `/research/${encodeURIComponent(r.ticker)}` : undefined}
                 lead={r.ticker ? <Monogram ticker={r.ticker} /> : <Avatar p={r.participant} />}
                 title={<>{r.ticker ?? r.participant.display_name}{r.ticker && <span className="meta" style={{ fontWeight: 400 }}>{r.participant.display_name}</span>}{r.is_winner && <Badge kind="good">Winner</Badge>}{r.missed && <Badge kind="warn">Missing</Badge>}</>}
                 meta={r.missed ? `Missed: counted as the week's worst return${r.credited_from ? ` ($1 credited in ${r.credited_from.display_name}'s pick)` : ""}` : `${price(r.start_price)} open → ${price(r.end_price)} close`}
@@ -42,7 +43,7 @@ export default function WeekDetail() {
         ) : (
           <div className="list">
             {week.data.picks.map((p) => (
-              <Row key={p.participant.id} lead={<Avatar p={p.participant} />} title={p.participant.display_name} meta={open ? `Changed ${when(p.updated_at)}` : "Results after the week ends"} value={p.ticker} />
+              <Row key={p.participant.id} href={`/research/${encodeURIComponent(p.ticker)}`} lead={<Avatar p={p.participant} />} title={p.participant.display_name} meta={open ? `Changed ${when(p.updated_at)}` : "Results after the week ends"} value={p.ticker} />
             ))}
             {week.data.missing.map((p) => (
               <Row key={p.id} lead={<Avatar p={p} />} title={p.display_name} meta={open ? undefined : "Missed: counts as the week's worst return"} value={open ? <Badge kind="neutral">No pick yet</Badge> : <Badge kind="warn">Missing</Badge>} />

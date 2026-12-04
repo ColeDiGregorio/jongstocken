@@ -912,3 +912,16 @@ a.news-row:hover .lrow-title {
     display: none;
   }
 }
+
+/* A link inside a line of text (R4: "Research AVGO" on This week). Underlined in the body
+   color, since --accent on small text is below 4.5:1. */
+.text-link {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-color: var(--text-muted);
+}
+
+.text-link:hover {
+  text-decoration-color: currentColor;
+}

@@ -10,7 +10,9 @@ A separate part of the site for looking up stocks before you pick: company facts
 | --- | --- | --- |
 | R1 | Finnhub client + research API (backend only) | Done (confirmed by Cole 2026-12-04; PR #15) |
 | R2 | Stock page (frontend) | Done (confirmed by Cole 2026-12-04; PR #16; FINNHUB_API_KEY added to the server `.env`) |
-| R3 | Market and Calendar tabs | Built on branch `research-market-calendar`, waiting for Cole |
+| R3 | Market and Calendar tabs | Done (confirmed by Cole 2026-12-04; PR #17; deployed) |
+| R4 | Links from the game into Research | Built on branch `research-game-links`, waiting for Cole |
+| R5 | Watchlist per player | After R4 |
 
 Same workflow as the game: one phase at a time, each on its own branch, with a CHANGELOG entry and manual test steps, then stop for Cole's confirmation.
 
@@ -106,11 +108,31 @@ Errors use the usual `{code, message}`: 503 `research_not_configured`, `research
 
 **Done when:** at both widths the Market tab shows status and news, and the Calendar shows this game week's earnings for allowed stocks only, with links that open the stock page.
 
+## Phase R4 — Links from the game into Research (approved by Cole 2026-12-04)
+
+The first change to game screens. Display only: no game rule, endpoint or table changes.
+
+**Build**
+
+- Picked tickers open their stock page: This week (your pick, the picks list, Running now) and a week's page under History. Portfolios is left alone (its rows hold a Roll over button, and a link can't contain a button).
+- An **earnings badge** ("Earnings Thu") on a pick whose company reports during that week, on This week only. One call to `/research/calendar/earnings` per week shown (cached 6 h on the server). A report counts only if it can move the week's return: not before the open on the first day (that's already in the start price, the open) and not after the close on the last day (after the end price). The pick form's hint also says when a checked ticker reports that week.
+- If Research is off or Finnhub fails, the badges just don't show; game screens never show a Research error.
+
+**Done when:** at both widths, tickers on This week and a History week open the stock page, and a pick that reports during its week shows the badge.
+
+## Phase R5 — Watchlist per player (approved by Cole 2026-12-04)
+
+**Build**
+
+- Table `watchlist_items` (migration 0006, core): `participant_id` FK, `ticker` (uppercase), `added_at`; primary key (participant, ticker). Your own list only; at most 25 stocks. Not a game fact; the game never reads it.
+- `GET /research/watchlist` (yours, newest first), `PUT /research/watchlist/{ticker}` (add; adding twice is fine), `DELETE /research/watchlist/{ticker}`. None of them calls Finnhub. 422 `watchlist_full` past 25.
+- Stock page header: a Watch / Watching toggle. `/research`: a "Your watchlist" card above Recently viewed, each row with price and today's change (the stock's cached overview) and the earnings badge for this game week.
+
+**Done when:** at both widths you can add and remove a stock from its page, the list shows on /research with prices, and another player doesn't see your list.
+
 ## Not in v1 (ideas for later, each needs Cole's OK)
 
-- **Watchlist per player:** needs a new table (migration, core review).
-- **Price chart:** needs paid Finnhub candles, or a second Tiingo budget.
-- **Links from the game into Research:** ticker names on This week and History opening the stock page, and an "earnings this week" badge on picks. Small, but it touches game screens.
+- **Price chart:** needs paid Finnhub candles, or a second Tiingo budget. Cole: not now (2026-12-04).
 - **Streaming prices** over Finnhub's websocket.
 
 ## Open questions for Cole
