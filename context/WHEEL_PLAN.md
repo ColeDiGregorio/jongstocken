@@ -1,6 +1,6 @@
 # The Wheel — Build Plan v1
 
-Dec 4, 2026 · @Cole · Status: **Plan approved by Cole 2026-12-04 (W-D1–W-D11).** W1–W3 merged (PRs #26–#28). W4 (the Wheel page and its slot machine) built on branch `wheel-w4`, waiting for Cole.
+Dec 4, 2026 · @Cole · Status: **Plan approved by Cole 2026-12-04 (W-D1–W-D11).** W1–W4 done and merged (PRs #26–#29). No Wheel work in progress.
 
 A benchmark that doesn't think: every week the Wheel "picks" one stock at random. It never wins a week and never takes a rank, but every week each player either **beat the Wheel** or **lost to it**, and that record is tracked. The question it answers: **are we better than random?**
 
@@ -13,7 +13,7 @@ The game itself doesn't change: winners, standings, the missed-pick penalty and 
 | W1 | The spin, the Wheel's results and prices (backend) | Done (PR #26, merged by Cole 2026-12-04) |
 | W2 | API: the Wheel in week views, "vs the Wheel" scoreboard, its portfolio (backend) | Done (PR #27, merged by Cole 2026-12-04) |
 | W3 | Frontend basics | Done (PR #28, merged by Cole 2026-12-04) |
-| W4 | The Wheel page: a slot machine that replays the week's spin and pulls random stocks for fun | Built (branch `wheel-w4`), waiting for Cole |
+| W4 | The Wheel page: a slot machine that replays the week's spin and pulls random stocks for fun | Done (PR #29, merged by Cole 2026-12-04) |
 
 Same workflow as the game: one phase at a time, each on its own branch, with a CHANGELOG entry and manual test steps, then stop for Cole's confirmation.
 
