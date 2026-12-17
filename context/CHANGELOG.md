@@ -2,6 +2,12 @@
 
 Every change gets an entry: date, phase or branch, what changed, and the parts it touched. Newest first.
 
+## 2026-12-17 — Docs: the Wheel W4 marked done (branch docs-wheel-w4-done)
+
+**What:** W4 was merged by Cole in PR #29 on 2026-12-04, but the docs still said "built, waiting for Cole". README and WHEEL_PLAN now show W1–W4 done (PRs #26–#29); PLAN's handoff notes the Wheel is done and on main. Docs only; no code changes.
+
+**Parts touched:** context/ (README, WHEEL_PLAN, PLAN, CHANGELOG).
+
 ## 2026-12-04 — The Wheel W4: its own page and a slot machine (branch wheel-w4)
 
 **What:** Cole asked for a casino slot machine on the Wheel's page that lands on the week's stock and can pull a random stock with details (decisions W-D12–W-D15 in context/WHEEL_PLAN.md). Nothing in the game changes; a pull is never stored.

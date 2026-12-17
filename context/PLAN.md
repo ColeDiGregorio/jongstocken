@@ -21,7 +21,7 @@ Updated at the end of every phase. A phase is **done** only after its "Done when
 
 ## Handoff (where the build stands)
 
-Updated 2026-12-04. Phases 0–9, the frontend and the Research section (R1–R7, context/RESEARCH_PLAN.md) are done, on main and live. **No development in progress**: Cole paused building on 2026-12-04. One phase branch off main, one PR into main.
+Updated 2026-12-04. Phases 0–9, the frontend and the Research section (R1–R7, context/RESEARCH_PLAN.md) are done, on main and live. The Wheel (W1–W4, context/WHEEL_PLAN.md) is done and on main (PRs #26–#29). **No development in progress**: Cole paused building on 2026-12-04. One phase branch off main, one PR into main.
 
 - Workflow with Cole: one branch per phase; commit locally; push and open the PR only when Cole says "push"; Cole merges; start the next phase only after he confirms.
 - Now: everything on main is deployed (last: PR #21, 2026-12-04). Live at https://jongstocken.com via the `homelab` tunnel; code in `~/docker/jongstocken` on `ssh homelab` (read-only deploy key "homelab"); server `.env` written (prod, Tiingo, Access). Backups: `deploy/backup.sh` nightly at 08:00 UTC via `jongstocken-backup.timer`, copied to Google Drive (`gdrive:jongstocken-backups`, rclone scope drive.file).
