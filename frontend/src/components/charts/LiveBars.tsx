@@ -1,49 +1,115 @@
-// "This week, live": each player's return so far as a bar around a zero line.
-import { pct } from "../../lib/format";
+// Zero-centered diverging live race chart with vertical dashed Wheel reference line
+// (context/REDESIGN_PLAN.md §5A, RD-D8).
+import type { ReactNode } from "react";
+import { Link } from "react-router";
+
+import { pct, sign } from "../../lib/format";
+import { divergingGeometry } from "../../lib/today";
+import { Return } from "../ui";
 
 export interface BarDatum {
   key: string;
   label: string;
+  ticker: string;
   color: string;
   value: number | null;
+  href?: string;
+  isMe?: boolean;
+  meta?: ReactNode;
+  badges?: ReactNode;
 }
 
-export function LiveBars({ data }: { data: BarDatum[] }) {
-  const values = data.map((d) => d.value).filter((v): v is number => v !== null);
-  if (values.length === 0) return null;
-  const lo = Math.min(0, ...values);
-  const hi = Math.max(0, ...values);
-  const span = Math.max(hi - lo, 0.01) * 1.08;
-  const at = (v: number) => ((v - lo) / span) * 100;
-  const zero = at(0);
+export function LiveBars({
+  data,
+  wheelValue = null,
+}: {
+  data: BarDatum[];
+  wheelValue?: number | null;
+}) {
+  if (data.length === 0) return null;
+  const { zero, pos, wheelPos } = divergingGeometry(
+    data.map((d) => d.value),
+    wheelValue,
+  );
+  const hasAny = data.some((d) => d.value !== null) || wheelValue !== null;
+
   return (
-    <div className="bars" role="img" aria-label={data.map((d) => `${d.label} ${pct(d.value)}`).join(", ")}>
-      {data.map((d, i) => {
-        const v = d.value;
-        const left = v === null ? zero : Math.min(at(v), zero);
-        const width = v === null ? 0 : Math.abs(at(v) - zero);
-        return (
-          <div className="bar-row" key={d.key}>
-            <span className="meta strong" style={{ color: "var(--text)" }}>{d.label}</span>
-            <div className="bar-track">
-              <div
-                className="bar-fill"
-                style={{
-                  left: `${left}%`,
-                  width: `${Math.max(width, 0.6)}%`,
-                  background: d.color,
-                  opacity: v === null ? 0.25 : 1,
-                  // grow out of the zero line, one bar after another
-                  transformOrigin: v !== null && v < 0 ? "right" : "left",
-                  animationDelay: `${120 + i * 90}ms`,
-                }}
-              />
-              <div className="bar-zero" style={{ left: `${zero}%` }} />
+    <div
+      className="race"
+      aria-label={`Live race: ${data.map((d) => `${d.label} ${d.ticker} ${pct(d.value)}`).join(", ")}`}
+    >
+      {hasAny && (
+        <div className="race-axis" aria-hidden>
+          <span className="race-axis-zero mono" style={{ left: `${zero}%` }}>
+            0%
+          </span>
+          {wheelPos !== null && wheelValue !== null && (
+            <span className="race-axis-wheel mono" style={{ left: `${wheelPos}%` }}>
+              Wheel {pct(wheelValue)}
+            </span>
+          )}
+        </div>
+      )}
+
+      <div className="race-rows">
+        {data.map((d, i) => {
+          const v = d.value;
+          const s = sign(v);
+          const left = v === null ? zero : Math.min(pos(v), zero);
+          const width = v === null ? 0 : Math.abs(pos(v) - zero);
+          const barColor = s > 0 ? "var(--gain)" : s < 0 ? "var(--loss)" : "var(--rule-strong)";
+
+          const inner = (
+            <>
+              <div className="race-top">
+                <div className="race-who">
+                  <i className="dot" style={{ background: d.color }} aria-hidden />
+                  <span className="strong">{d.label}</span>
+                  {d.isMe && <span className="meta">(You)</span>}
+                  <span className="mono strong race-ticker">{d.ticker}</span>
+                  {d.badges}
+                </div>
+                <span className="race-val">
+                  <Return v={v} strong />
+                </span>
+              </div>
+
+              {hasAny && (
+                <div className="race-track" aria-hidden>
+                  <div className="race-zero" style={{ left: `${zero}%` }} />
+                  {wheelPos !== null && (
+                    <div className="race-wheel-line" style={{ left: `${wheelPos}%` }} />
+                  )}
+                  {v !== null && (
+                    <div
+                      className="race-bar"
+                      style={{
+                        left: `${left}%`,
+                        width: `${Math.max(width, 0.8)}%`,
+                        background: barColor,
+                        transformOrigin: v < 0 ? "right" : "left",
+                        animationDelay: `${80 + i * 70}ms`,
+                      }}
+                    />
+                  )}
+                </div>
+              )}
+
+              {d.meta && <div className="race-meta meta">{d.meta}</div>}
+            </>
+          );
+
+          return d.href ? (
+            <Link key={d.key} to={d.href} className="race-row">
+              {inner}
+            </Link>
+          ) : (
+            <div key={d.key} className="race-row">
+              {inner}
             </div>
-            <span className="meta" style={{ textAlign: "right" }}>{pct(v)}</span>
-          </div>
-        );
-      })}
+          );
+        })}
+      </div>
     </div>
   );
 }

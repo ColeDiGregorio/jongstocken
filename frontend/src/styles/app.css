@@ -2066,3 +2066,301 @@ a.news-row:hover .lrow-title {
   line-height: 36px;
   padding: 0 14px;
 }
+
+/* ---------- Today broadsheet front page & diverging race (RD3) ---------- */
+
+.today-head {
+  padding-bottom: 14px;
+  margin-bottom: 20px;
+  border-bottom: 2px solid var(--rule-strong);
+}
+
+.today-head-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.today-headline {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.15;
+  margin: 0;
+}
+
+.today-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.today-main,
+.today-rail {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Phone slip trigger: shown only on phone (< 768px) when picks are open */
+.phone-slip {
+  padding: 14px 16px;
+}
+
+.phone-slip-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.phone-slip-wc {
+  width: 100%;
+  margin-top: 12px;
+  padding: 10px 0 0;
+  border: 0;
+  border-top: 1px dashed var(--rule);
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.desktop-only-action {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .today-headline {
+    font-size: 28px;
+  }
+  .phone-slip {
+    display: none;
+  }
+  .desktop-only-action {
+    display: flex;
+  }
+}
+
+@media (min-width: 1024px) {
+  .today-grid {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: 0;
+  }
+  .today-main {
+    padding-right: 24px;
+    border-right: 1px solid var(--rule);
+  }
+  .today-rail {
+    padding-left: 24px;
+  }
+}
+
+/* Diverging zero-centered live race chart */
+.race {
+  display: flex;
+  flex-direction: column;
+}
+
+.race-axis {
+  position: relative;
+  height: 22px;
+  margin-bottom: 4px;
+}
+
+.race-axis-zero,
+.race-axis-wheel {
+  position: absolute;
+  top: 2px;
+  transform: translateX(-50%);
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.race-axis-zero {
+  color: var(--text-muted);
+}
+
+.race-axis-wheel {
+  color: var(--wheel);
+  background: var(--canvas);
+  padding: 0 4px;
+}
+
+.race-rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.race-row {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 0;
+  min-height: 52px;
+  border-top: 1px solid var(--rule);
+  transition: background var(--ease);
+}
+
+.race-row:first-child {
+  border-top: 0;
+}
+
+a.race-row:hover {
+  background: var(--hover);
+  box-shadow: -8px 0 0 var(--hover), 8px 0 0 var(--hover);
+}
+
+.race-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.race-who {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.race-ticker {
+  font-size: 13px;
+  letter-spacing: 0.02em;
+}
+
+.race-val {
+  flex: none;
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+.race-track {
+  position: relative;
+  height: 16px;
+  background: var(--band);
+}
+
+.race-zero {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--rule-strong);
+  z-index: 2;
+}
+
+.race-wheel-line {
+  position: absolute;
+  top: -6px;
+  bottom: -6px;
+  width: 0;
+  border-left: 2px dashed var(--wheel);
+  z-index: 3;
+}
+
+.race-bar {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  z-index: 1;
+  transition: width 400ms var(--ease-out), left 400ms var(--ease-out);
+  animation: grow-x 560ms var(--ease-out) backwards;
+}
+
+.race-meta {
+  font-size: 12px;
+}
+
+/* Quiet dashed Wheel benchmark row under the live race */
+.wheel-bench {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+  padding: 12px 0;
+  min-height: 48px;
+  border-top: 1px dashed var(--wheel);
+  border-bottom: 1px dashed var(--wheel);
+}
+
+a.wheel-bench:hover {
+  background: var(--hover);
+  box-shadow: -8px 0 0 var(--hover), 8px 0 0 var(--hover);
+}
+
+.wheel-bench-main {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.wheel-bench-val {
+  flex: none;
+  white-space: nowrap;
+}
+
+.compact-row {
+  min-height: 48px;
+  padding: 8px 0;
+}
+
+.wc-quote {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--text);
+}
+
+/* Phone thumb-zone bottom sheet */
+.sheet-back {
+  place-items: end center;
+}
+
+.sheet-dialog {
+  max-width: 520px;
+  max-height: 88vh;
+  overflow-y: auto;
+  border: 0;
+  border-top: 2px solid var(--rule-strong);
+  padding: 18px 16px calc(24px + env(safe-area-inset-bottom));
+}
+
+.sheet-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.sheet-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.sheet-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}

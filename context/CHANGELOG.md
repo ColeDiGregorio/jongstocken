@@ -2,6 +2,18 @@
 
 Every change gets an entry: date, phase or branch, what changed, and the parts it touched. Newest first.
 
+## 2026-12-18 — Redesign RD3: Today broadsheet front page, diverging race chart & phone pick sheet (branch redesign-rd3)
+
+**What:** Phase RD3 of `context/REDESIGN_PLAN.md` (§5A, RD-D5, RD-D8). Rebuilds the Today (`/`) screen as a 12-column broadsheet front page with a dynamic headline, zero-centered diverging live race chart with vertical dashed Wheel benchmark line, 1-tap watchlist quick-swap chips, and a thumb-zone phone bottom sheet for pick + Wildcard editing.
+
+- **Dynamic Front-Page Headline (`frontend/src/lib/today.ts`, `frontend/src/screens/ThisWeek.tsx`):** Computes the Fraunces headline purely from `/weeks/running` + `/weeks/current` (leader + margin + ticker, tie, provisional ended, awaiting prices, open week, or empty state) with a live/status badge and `2px` strong editorial rule.
+- **Diverging Race Chart & Silent Wheel Benchmark (`frontend/src/components/charts/LiveBars.tsx`, `frontend/src/components/WheelParts.tsx`):** Upgraded `LiveBars` to zero-centered horizontal diverging bars (`--gain` right, `--loss` left, strong `0%` axis), sorted best return first, with a vertical dashed `--wheel` reference line labeled `Wheel +X.XX%` across all rows. Each clickable row links to `/research/:ticker` with player dot, ticker, `start → latest`, `Earnings`, and `Ahead of Wheel` / `Behind Wheel` badges. Added `WheelBenchmarkRow` (`— The Wheel · TICKER ($price) · return`) below the race linking to `/research/:ticker` (never `/wheel`).
+- **Action Column & 1-Tap Watchlist Swap (`frontend/src/screens/ThisWeek.tsx`):** Desktop uses a 7/5 broadsheet split with a `1px` vertical column rule. Right column houses Your Open Pick (`Card hero`), 1-tap Watchlist Quick-Swap keycap chips (`.btn.chip`, also available while viewing your current pick to jump straight into editing), Wildcard Quick Panel (Fraunces rule quote, `0–5` keycap wager selector, live stake text, `Season table →`), and compact ruled Next Week's Picks rows.
+- **Thumb-Zone Phone Bottom Sheet (`frontend/src/components/PickSheet.tsx`):** On `< 768px`, replaces the inline forms with a compact "Your week slip" summary card that opens `PickSheet` in the thumb zone with a `Regular Pick | Wildcard` keycap switcher, ticker validation, watchlist chips, and `0–5` wager keycaps.
+- **Tests:** `npm run build` and `npm test` pass (63 tests across 10 files, including 3 new test suites in `frontend/tests/today.test.ts`).
+
+**Parts touched:** `frontend/src/screens/ThisWeek.tsx`, `frontend/src/components/charts/LiveBars.tsx`, `frontend/src/components/PickSheet.tsx` (new), `frontend/src/components/WheelParts.tsx`, `frontend/src/lib/today.ts` (new), `frontend/src/styles/app.css`, `frontend/tests/today.test.ts` (new), `context/CHANGELOG.md`.
+
 ## 2026-12-18 — Redesign RD2: masthead shell, ⌘K quick jump, 4-tab phone nav & hide Wheel UI (branch redesign-rd2)
 
 **What:** Phase RD2 of `context/REDESIGN_PLAN.md` (RD-D4, RD-D5, RD-D6, RD-D10). Replaces the v1 232px desktop sidebar and cramped phone top-bar text links with the broadsheet shell, adds `⌘K` Quick Jump, and retires the Wheel spinner UI while keeping the Wheel backend and silent benchmark untouched.
