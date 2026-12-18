@@ -12,6 +12,8 @@ How to set up your computer and send changes to Cole: [CONTRIBUTING.md](../CONTR
 - Picks **lock Monday at 4 PM ET**. The week runs **Tuesday open → Monday close**.
 - Best % change wins the week. A missed pick counts as the week's worst return.
 - Every pick also puts **$1** into that stock, held forever. That's your portfolio.
+- **The Wheel** draws a random stock each week after the lock as a silent benchmark (never wins or ranks; shows inline as a dashed reference).
+- **The Wildcard** is an optional weekly side game (a random rule, a stock that fits it, and a 0–5 point wager) tracked on its own `/wildcard` page without touching Standings.
 
 The full rules are on the site's Rules page and in [PLAN.md](PLAN.md).
 
@@ -64,7 +66,7 @@ backend/tests/  Tests. unit/ = fast, no database. integration/ = real database.
 backend/migrations/  Database changes.                            ← Cole's (ask first)
 
 frontend/src/
-  screens/     One file per page (ThisWeek, Standings, Portfolios, History, Rules);
+  screens/     One file per page (ThisWeek, Standings, Portfolios, History, Wildcard, Rules);
                research/ holds the Research pages (ResearchHome, Stock, Market, Calendar).
   components/  Shared building blocks: ui/ (cards, rows, badges), charts/.
   api/         How the website calls the backend: types.ts, hooks.ts, client.ts.
@@ -208,6 +210,8 @@ Handy pages:
 | **Finnhub** | The data service behind Research (free key, about 50 calls a minute) |
 | **Research** | The Stocks, Market and Calendar tabs: look-up only, never part of scoring |
 | **watchlist** | Your own list of stocks on Research (others don't see it) |
+| **the Wheel** | Weekly random-stock benchmark shown inline; never wins or ranks |
+| **the Wildcard** | Optional weekly side game (random restriction + 0–5 pt wager) on `/wildcard` |
 | **fake provider** | Made-up prices for local testing |
 
 More detail when you need it:
