@@ -2,6 +2,12 @@
 
 Every change gets an entry: date, phase or branch, what changed, and the parts it touched. Newest first.
 
+## 2026-12-18 — Plan: the Wildcard — plan approved; nothing built (branch wildcard-plan)
+
+**What:** New plan context/WILDCARD_PLAN.md (WC-D1–WC-D21, phases WC1–WC3), approved by Cole 2026-12-18. The 2026-12-17 draft made season points the headline of Standings and had finalize wait for Wildcard prices; revision 2 makes the Wildcard an optional side game: its own page and season table, Standings and finalize unchanged, its own draw and scoring jobs, Finnhub only for sector and market-cap rules (no key → ticker rules only), Wildcard and Regular points never added together. Cole took the recommended answers to the open questions: a Wildcard needs a regular pick, a void week has no Wildcard, no combined total, a 0 wager still takes a place, wagers stay visible and editable until the lock. Docs only; no code changes.
+
+**Parts touched:** context/ (WILDCARD_PLAN new, PLAN, README, CHANGELOG).
+
 ## 2026-12-17 — Docs: last deploy is PR #29 (branch docs-deployed-pr29)
 
 **What:** PLAN's handoff said the last deploy was PR #21. Checked the server on 2026-12-17: its checkout is at #29 (`4af75a2`), api and worker were rebuilt right after #29 merged, the database is at migration 0007 and /health is ok. The handoff now says #29. Docs only; no code changes.
