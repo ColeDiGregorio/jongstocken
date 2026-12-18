@@ -5,10 +5,10 @@ import { Link } from "react-router";
 import { ApiError, api } from "../api/client";
 import { useCurrentWeek, useMe, useRunningWeek } from "../api/hooks";
 import { useWatchlist, useWeekEarnings, type EarningsEvent } from "../api/research";
-import type { Participant, Pick, RunningWeek, TickerCheck, Week, WildcardCheck, WildcardPick } from "../api/types";
+import type { Participant, Pick, RunningWeek, TickerCheck, Week } from "../api/types";
 import { PickSheet, type SheetTab } from "../components/PickSheet";
 import { WheelBenchmarkRow } from "../components/WheelParts";
-import { StatusBadge, WildcardPickRows, WildcardPlaceRows, seenText } from "../components/WildcardParts";
+import { StatusBadge, WildcardOpen, WildcardPlaceRows } from "../components/WildcardParts";
 import { LiveBars } from "../components/charts/LiveBars";
 import {
   Avatar,
@@ -20,7 +20,6 @@ import {
   Rule,
   Skeleton,
   SkeletonRows,
-  Tabs,
   useToast,
 } from "../components/ui";
 import { day, errorMessage, price, range, when, whenLong } from "../lib/format";
@@ -28,7 +27,7 @@ import { playerColor } from "../lib/players";
 import { stockHref, weekdayShort } from "../lib/research";
 import { sortRunningPicks, todayHeadline } from "../lib/today";
 import { aheadOf } from "../lib/wheel";
-import { WAGERS, WILDCARD_NAME, stakeText, wagerText, wildcardError } from "../lib/wildcard";
+import { WILDCARD_NAME } from "../lib/wildcard";
 import { EarningsBadge, earningsNote } from "./research/parts";
 
 /** "Research AAPL", and when it reports earnings during the week. */
@@ -628,215 +627,6 @@ function WildcardOpenCard() {
         <Link className="text-link" to="/wildcard">Season table →</Link>
       </p>
     </Card>
-  );
-}
-
-function RuleQuote({ label, note }: { label: string; note: string }) {
-  return (
-    <div className="stack" style={{ gap: 4 }}>
-      <span className="micro">This week's rule</span>
-      <blockquote className="wc-quote">“{label}”</blockquote>
-      <span className="meta">{note}</span>
-    </div>
-  );
-}
-
-function WildcardOpen({
-  week,
-  me,
-  defaultEditing = false,
-  onSaved,
-}: {
-  week: Week;
-  me: Participant;
-  defaultEditing?: boolean;
-  onSaved?: () => void;
-}) {
-  const w = week.wildcard;
-  const mine = w.picks.find((p) => p.participant.id === me.id) ?? null;
-  const hasRegular = week.picks.some((p) => p.participant.id === me.id);
-  const others = w.picks.filter((p) => p.participant.id !== me.id);
-  return (
-    <div className="stack" style={{ gap: 14 }}>
-      <RuleQuote
-        label={w.rule!.label}
-        note={`Pick one stock that fits and wager 0–5 points. Locks ${whenLong(week.lock_at)}.`}
-      />
-      {hasRegular ? (
-        <WildcardForm week={week} me={me} mine={mine} defaultEditing={defaultEditing} onSaved={onSaved} />
-      ) : (
-        <p className="meta" style={{ margin: 0 }}>
-          {mine ? `Your Wildcard is ${mine.ticker} (${wagerText(mine.wager).toLowerCase()}). ` : ""}
-          Make your regular pick first, then you can {mine ? "change" : "enter"} the Wildcard.
-        </p>
-      )}
-      {others.length > 0 ? (
-        <div className="stack" style={{ gap: 6 }}>
-          <span className="micro">Everyone's Wildcards</span>
-          <WildcardPickRows picks={w.picks} meId={me.id} />
-        </div>
-      ) : (
-        <span className="meta">Nobody else has a Wildcard in yet.</span>
-      )}
-    </div>
-  );
-}
-
-function useWildcardCheck(raw: string) {
-  const [state, setState] = useState<{ ticker: string; check: WildcardCheck | null; error: unknown; busy: boolean }>({
-    ticker: "",
-    check: null,
-    error: null,
-    busy: false,
-  });
-  useEffect(() => {
-    const t = raw.trim().toUpperCase();
-    if (!t) {
-      setState({ ticker: "", check: null, error: null, busy: false });
-      return;
-    }
-    setState((s) => ({ ...s, ticker: t, busy: true }));
-    let live = true;
-    const timer = setTimeout(async () => {
-      try {
-        const check = await api<WildcardCheck>(`/wildcard/check?ticker=${encodeURIComponent(t)}`);
-        if (live) setState({ ticker: t, check, error: null, busy: false });
-      } catch (error) {
-        if (live) setState({ ticker: t, check: null, error, busy: false });
-      }
-    }, 400);
-    return () => {
-      live = false;
-      clearTimeout(timer);
-    };
-  }, [raw]);
-  return state;
-}
-
-function WildcardForm({
-  week,
-  me,
-  mine,
-  defaultEditing = false,
-  onSaved,
-}: {
-  week: Week;
-  me: Participant;
-  mine: WildcardPick | null;
-  defaultEditing?: boolean;
-  onSaved?: () => void;
-}) {
-  const [editing, setEditing] = useState(defaultEditing || mine === null);
-  const [raw, setRaw] = useState("");
-  const [wager, setWager] = useState<number>(mine?.wager ?? 1);
-  const [serverError, setServerError] = useState<string | null>(null);
-  const check = useWildcardCheck(raw);
-  const toast = useToast();
-  const qc = useQueryClient();
-
-  const save = useMutation({
-    mutationFn: (body: { ticker: string; wager: number }) =>
-      api<WildcardPick>(`/weeks/${week.id}/wildcard/${me.id}`, { method: "PUT", body: JSON.stringify(body) }),
-    onSuccess: (pick) => {
-      toast(`${WILDCARD_NAME} saved: ${pick.ticker}, ${wagerText(pick.wager).toLowerCase()}`);
-      setEditing(false);
-      setRaw("");
-      qc.invalidateQueries({ queryKey: ["weeks"] });
-      qc.invalidateQueries({ queryKey: ["wildcard"] });
-      onSaved?.();
-    },
-    onError: (err) => {
-      setServerError(wildcardError(err));
-      if (err instanceof ApiError && err.code === "pick_locked") qc.invalidateQueries({ queryKey: ["weeks"] });
-    },
-  });
-
-  useEffect(() => {
-    setServerError(null);
-  }, [raw, wager]);
-
-  if (!editing && mine) {
-    return (
-      <div className="row-wrap" style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
-        <div className="stack" style={{ gap: 2 }}>
-          <span className="micro">Your Wildcard</span>
-          <span className="hero-num">{mine.ticker}</span>
-          <span className="meta">
-            {wagerText(mine.wager)} · {stakeText(mine.wager)}
-          </span>
-          <span className="meta">
-            {[seenText(mine), `Saved ${when(mine.updated_at)}`].filter(Boolean).join(" · ")}
-          </span>
-        </div>
-        <button type="button" className="btn small" onClick={() => { setWager(mine.wager); setEditing(true); }}>
-          Change
-        </button>
-      </div>
-    );
-  }
-
-  const typed = raw.trim().toUpperCase();
-  const ticker = typed || mine?.ticker || "";
-  const fresh = check.ticker === typed && !check.busy;
-  const taken = fresh && check.check?.taken_by && check.check.taken_by.id !== me.id ? check.check.taken_by : null;
-  const ok = typed ? fresh && Boolean(check.check?.fits) && !taken : Boolean(mine) && wager !== mine?.wager;
-  let hint: { text: string; tone: "" | "good" | "bad" } = {
-    text: mine ? `Leave blank to keep ${mine.ticker} and change only the wager.` : "Type a ticker to check it against the rule.",
-    tone: "",
-  };
-  if (serverError) hint = { text: serverError, tone: "bad" };
-  else if (typed && check.busy) hint = { text: "Checking…", tone: "" };
-  else if (typed && check.error) hint = { text: wildcardError(check.error), tone: "bad" };
-  else if (taken) hint = { text: `${typed} is already ${taken.display_name}'s Wildcard. Pick another.`, tone: "bad" };
-  else if (typed && check.check?.fits) hint = { text: ["Fits the rule", seenText(check.check)].filter(Boolean).join(" · "), tone: "good" };
-  else if (typed && check.check) hint = { text: check.check.reason ?? "Doesn't fit the rule.", tone: "bad" };
-
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    if (ok) save.mutate({ ticker, wager });
-  };
-
-  return (
-    <form onSubmit={submit} className="stack" style={{ gap: 12 }}>
-      <span className="micro">Your Wildcard{mine ? ` · now ${mine.ticker}, ${wagerText(mine.wager).toLowerCase()}` : ""}</span>
-      <div className="field">
-        <label className="sr-only" htmlFor="wildcard-ticker">Wildcard ticker</label>
-        <input
-          id="wildcard-ticker"
-          className="input"
-          placeholder={mine ? mine.ticker : "Ticker that fits the rule"}
-          autoComplete="off"
-          autoCapitalize="characters"
-          spellCheck={false}
-          value={raw}
-          maxLength={12}
-          onChange={(e) => setRaw(e.target.value.toUpperCase())}
-          aria-describedby="wildcard-hint"
-        />
-        <span id="wildcard-hint" className={`hint ${hint.tone}`} aria-live="polite">{hint.text}</span>
-      </div>
-      <div className="stack" style={{ gap: 6 }}>
-        <span className="micro" id="wager-label">Wager (0–5)</span>
-        <Tabs
-          segmented
-          label="Wager"
-          value={String(wager)}
-          onChange={(v) => setWager(Number(v))}
-          options={WAGERS.map((n) => ({ value: String(n), label: String(n) }))}
-        />
-        <span className="meta">{stakeText(wager)}.</span>
-      </div>
-      <div className="row-wrap">
-        <button className="btn primary" type="submit" disabled={!ok || save.isPending}>
-          {save.isPending ? "Saving…" : mine ? "Save" : "Enter Wildcard"}
-        </button>
-        {mine && !defaultEditing && (
-          <button type="button" className="btn small ghost" onClick={() => { setEditing(false); setRaw(""); setWager(mine.wager); }}>
-            Keep {mine.ticker}
-          </button>
-        )}
-      </div>
-    </form>
   );
 }
 

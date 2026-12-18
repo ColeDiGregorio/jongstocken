@@ -2549,3 +2549,76 @@ a.wheel-bench:hover {
 .dot-row.selected .dot-hit {
   fill: var(--band);
 }
+
+/* ---------- RD5: Wildcard 7/5 broadsheet & Rules editorial reading column ---------- */
+
+/* Phone: Active rule on top → Wildcard & Regular tables → Past weeks archive.
+   Desktop (>= 1024px): Left 7 cols = Tables; Right 5 cols = Active rule + Past weeks archive. */
+.wildcard-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.wildcard-active,
+.wildcard-tables,
+.wildcard-archive {
+  min-width: 0;
+}
+
+@media (min-width: 1024px) {
+  .wildcard-split {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    grid-template-rows: auto 1fr;
+    gap: 0;
+  }
+  .wildcard-tables {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    padding-right: 24px;
+    border-right: 1px solid var(--rule);
+  }
+  .wildcard-active {
+    grid-column: 2;
+    grid-row: 1;
+    padding-left: 24px;
+    margin-bottom: 20px;
+  }
+  .wildcard-archive {
+    grid-column: 2;
+    grid-row: 2;
+    padding-left: 24px;
+  }
+}
+
+/* Rules broadsheet feature article (68ch measure) */
+.rules-article {
+  max-width: 68ch;
+}
+
+.rules-article .prose {
+  max-width: 68ch;
+  font-size: 15px;
+  line-height: 1.65;
+}
+
+.rules-article .prose h2 {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  margin: 28px 0 10px;
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
+}
+
+.rules-article .prose h2:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.rules-article .prose li {
+  margin-bottom: 8px;
+}
