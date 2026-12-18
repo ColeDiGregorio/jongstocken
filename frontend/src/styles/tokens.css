@@ -94,12 +94,4 @@
   --ease: 120ms ease;
   --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
   --ease-press: 80ms ease;
-
-  /* ---- legacy aliases (v1 names) ----
-     Still read by charts that later phases restyle (WeeklyDots, ResearchCharts: RD4, RD6).
-     Delete each alias once nothing reads it. */
-  --border: var(--rule);
-  --divider: var(--rule);
-  --border-strong: var(--rule-field);
-  --accent: var(--text);
 }

@@ -2,6 +2,22 @@
 
 Every change gets an entry: date, phase or branch, what changed, and the parts it touched. Newest first.
 
+## 2026-12-18 — Redesign RD6: Research split-pane, upgraded Finnhub charts & v2 docs (branch redesign-rd6)
+
+**What:** Final phase (RD6) of `context/REDESIGN_PLAN.md` (§5F, RD-D7, RD-D9). Converts desktop Research into a 4/8 master-detail split-pane with 1-click "Pick [TICKER]" CTA, upgrades all Finnhub charts, adds 700ms directional live tick flashes, restyles Market & Calendar, removes the last temporary v1 token aliases, and updates `context/DESIGN.md` & `context/README.md` to v2.
+
+- **Research Split-Pane & 1-Click Pick CTA (`frontend/src/screens/research/ResearchHome.tsx`, `frontend/src/screens/research/Stock.tsx`):** Desktop (`>= 1024px`) pins the live Search + Watchlist (with `ERN` urgent badge, live quote flash, and active indicator) + Recently Viewed rail on the left and the Stock Tearsheet on the right. Tearsheet header includes `ALLOWED`/`NOT ALLOWED`, exchange, cap, P/E, urgent `EARNINGS` tag, live price with 700ms `--tick-up`/`--tick-down` flash, `★ Watching` keycap, and 1-click primary Claret `Pick [TICKER]` keycap (submits/swaps your open-week pick with toast confirmation, or shows disabled `✓ Your Wk N pick` / `Picked by [Name]` when already picked). Phone renders a horizontal scrollable watchlist chip strip above the single-column tearsheet.
+- **Upgraded Finnhub Charts (`frontend/src/components/charts/ResearchCharts.tsx`):**
+  - `RangeBar`: 52-week gauge with `% from high` readout and inverted-ink pin.
+  - `RecBars`: Wall St Consensus stacked Buy/Hold/Sell bar with latest headline count (`Buy · Hold · Sell · N analysts`) and monthly trend.
+  - `PairedEpsBars`: Paired Actual (solid `--gain` beat / `--loss` miss) vs Estimate (dashed `--band`) clickable quarterly bars updating a live headline readout (`Q4 '26: Actual $X vs Est $Y · BEAT/MISS`).
+  - `ColumnBars` & tabbed Fundamentals panel (`Quarterly EPS | Annual Revenue | Insider Sentiment`): Annual Revenue columns with YoY `%` growth printed above, and zero-centered Insider MSPR bars (`−100` to `+100`).
+- **Live Tick Flash, Market & Calendar (`frontend/src/screens/research/parts.tsx`, `Market.tsx`, `Calendar.tsx`, `MarketStrip.tsx`):** Added `useTickFlash` (`700ms` directional `--tick-up`/`--tick-down` flash across Stock header, Watchlist, and `MarketStrip`); restyled `Market.tsx` (8/4 broadsheet) and `Calendar.tsx` (flat broadsheet panels).
+- **Cleanup & Docs:** Removed the final legacy v1 token aliases (`--border`, `--divider`, `--border-strong`, `--accent`) from `tokens.css` and unused `ResearchTabs`; updated `context/DESIGN.md`, `context/README.md`, and `context/REDESIGN_PLAN.md` to mark v2 RD1–RD6 complete.
+- **Tests:** Frontend `npm run build` and `npm test` (63/63 passing across 10 files) and backend `uv run pytest` (365/365 unit tests passing; 225 integration tests skipped without `TEST_DATABASE_URL`) all green.
+
+**Parts touched:** `frontend/src/components/charts/ResearchCharts.tsx`, `frontend/src/screens/research/ResearchHome.tsx`, `frontend/src/screens/research/Stock.tsx`, `frontend/src/screens/research/Market.tsx`, `frontend/src/screens/research/Calendar.tsx`, `frontend/src/screens/research/parts.tsx`, `frontend/src/components/MarketStrip.tsx`, `frontend/src/styles/app.css`, `frontend/src/styles/tokens.css`, `context/DESIGN.md`, `context/README.md`, `context/REDESIGN_PLAN.md`, `context/CHANGELOG.md`.
+
 ## 2026-12-18 — Redesign RD5: Wildcard 7/5 broadsheet & Rules editorial pass (branch redesign-rd5)
 
 **What:** Phase RD5 of `context/REDESIGN_PLAN.md` (§5E, §5G). Restyles Wildcard into a 7/5 broadsheet split with an inline active rule & `0–5` wager card, deduplicates Wildcard form logic into `WildcardParts.tsx`, and restyles Rules as a `68ch` broadsheet feature article reflecting the silent Wheel benchmark.

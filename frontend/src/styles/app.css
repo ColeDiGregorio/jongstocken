@@ -2622,3 +2622,186 @@ a.wheel-bench:hover {
 .rules-article .prose li {
   margin-bottom: 8px;
 }
+
+/* ---------- RD6: Research split-pane, upgraded Finnhub charts & 700ms tick flash ---------- */
+
+.research-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.research-rail,
+.research-tearsheet,
+.research-desk-empty {
+  min-width: 0;
+}
+
+/* On phone/tablet (< 1024px): /research/:ticker hides the left rail (uses horizontal watchlist strip);
+   /research hides the empty tearsheet prompt. */
+@media (max-width: 1023px) {
+  .research-rail-desktop,
+  .research-desk-empty {
+    display: none;
+  }
+}
+
+@media (min-width: 1024px) {
+  .research-split {
+    grid-template-columns: minmax(280px, 4fr) minmax(0, 8fr);
+    gap: 0;
+  }
+  .research-rail {
+    padding-right: 24px;
+    border-right: 1px solid var(--rule);
+    position: sticky;
+    top: 112px;
+    max-height: calc(100vh - 132px);
+    overflow-y: auto;
+  }
+  .research-tearsheet,
+  .research-desk-empty {
+    padding-left: 24px;
+  }
+  .watchlist-strip {
+    display: none;
+  }
+}
+
+/* Phone horizontal scrollable watchlist quick-chips on Stock tearsheet */
+.watchlist-strip {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin-bottom: 14px;
+  padding-bottom: 3px;
+}
+
+.watchlist-strip a {
+  flex: none;
+}
+
+/* Stock tearsheet editorial header */
+.tearsheet-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tearsheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Paired Actual-vs-Estimate Quarterly EPS chart */
+.eps-readout {
+  padding: 8px 10px;
+  background: var(--band);
+  border-left: 3px solid var(--claret);
+  font-size: 13px;
+}
+
+.paired-eps {
+  display: grid;
+  gap: 8px;
+}
+
+.paired-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 4px;
+  border: 1px solid transparent;
+  background: transparent;
+  cursor: pointer;
+  transition: background var(--ease), border-color var(--ease);
+}
+
+.paired-col:hover {
+  background: var(--hover);
+}
+
+.paired-col.active {
+  background: var(--band);
+  border-color: var(--rule-strong);
+}
+
+.paired-plot {
+  position: relative;
+  width: 100%;
+  max-width: 54px;
+  height: 76px;
+}
+
+.paired-zero {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--rule-strong);
+}
+
+.paired-bar {
+  position: absolute;
+  width: 42%;
+}
+
+.paired-bar.est {
+  left: 4%;
+  background: var(--band);
+  border: 1px dashed var(--text-muted);
+}
+
+.paired-bar.act {
+  right: 4%;
+}
+
+.paired-bar.act.beat {
+  background: var(--gain);
+}
+
+.paired-bar.act.miss {
+  background: var(--loss);
+}
+
+.paired-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  background: var(--band);
+  border: 1px dashed var(--text-muted);
+}
+
+/* 700ms directional live quote tick flash (zero layout shift) */
+.tick-up {
+  animation: tick-up-flash 700ms var(--ease-out);
+}
+
+.tick-down {
+  animation: tick-down-flash 700ms var(--ease-out);
+}
+
+@keyframes tick-up-flash {
+  from {
+    background: var(--tick-up);
+  }
+  to {
+    background: transparent;
+  }
+}
+
+@keyframes tick-down-flash {
+  from {
+    background: var(--tick-down);
+  }
+  to {
+    background: transparent;
+  }
+}

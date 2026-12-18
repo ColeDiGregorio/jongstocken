@@ -1,10 +1,26 @@
 // Pieces shared by the Research screens.
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import type { EarningsEvent, Freshness, NewsItem } from "../../api/research";
 import { Badge } from "../../components/ui";
 import { day, when } from "../../lib/format";
 import { earningsHour, safeUrl, weekdayShort } from "../../lib/research";
+
+/** Tracks live quote ticks and returns a re-keyable flash class (`tick-up` / `tick-down`) for 700ms. */
+export function useTickFlash(value: string | null | undefined, enabled = true) {
+  const prev = useRef<number | null>(null);
+  const [flash, setFlash] = useState<{ dir: "up" | "down" | null; seq: number }>({ dir: null, seq: 0 });
+  useEffect(() => {
+    if (!enabled || value === null || value === undefined || value === "") return;
+    const n = Number(value);
+    if (!Number.isFinite(n)) return;
+    if (prev.current !== null && n !== prev.current) {
+      setFlash((f) => ({ dir: n > prev.current! ? "up" : "down", seq: f.seq + 1 }));
+    }
+    prev.current = n;
+  }, [value, enabled]);
+  return flash;
+}
 
 /** Shown in a card's header when the server could only give its last answer. */
 export function Fresh({ f }: { f: Freshness | undefined }) {
@@ -39,15 +55,6 @@ export const Ext = ({ href, children, className }: { href: string; children: Rea
     {children}
   </a>
 );
-
-export const RESEARCH_TABS = [
-  { to: "/research", label: "Stocks", end: true },
-  { to: "/research/market", label: "Market", end: false },
-  { to: "/research/calendar", label: "Calendar", end: false },
-];
-
-/** Superseded by the Research sub-bar in App.tsx (RD2); kept as a no-op until RD6 cleans up screens. */
-export const ResearchTabs = () => null;
 
 /** A headline that opens in a new tab: source and time underneath. */
 export const NewsRow = ({ n }: { n: NewsItem }) => (

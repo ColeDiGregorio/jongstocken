@@ -1,6 +1,6 @@
 # Jongstocken — Frontend Redesign Plan v2 ("Modern Financial Broadsheet")
 
-2026-12-18 · @Cole · Status: **Design direction locked in; ready to build phase-by-phase.**
+2026-12-18 · @Cole · Status: **Phases RD1–RD6 implemented.**
 
 This document is the complete, self-contained specification for redesigning the Jongstocken frontend across desktop and mobile. A new AI session reading [RULES.md](RULES.md), [PLAN.md](PLAN.md), and this file has everything needed to implement the redesign cleanly without changing any backend rules, scoring, or API contracts.
 

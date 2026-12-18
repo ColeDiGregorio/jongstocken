@@ -9,6 +9,7 @@ import { Link } from "react-router";
 import { type IndexQuote, type LiveTrade, useIndexes, useLivePrices } from "../api/research";
 import { pct, price, sign, when } from "../lib/format";
 import { livePrice, stockHref } from "../lib/research";
+import { useTickFlash } from "../screens/research/parts";
 import { Return, Skeleton } from "./ui";
 
 const NO_TICKERS: string[] = [];
@@ -18,6 +19,7 @@ const COPIES = [0, 1, 2, 3];
 
 function Item({ q, trade, copy }: { q: IndexQuote; trade: LiveTrade | undefined; copy: boolean }) {
   const now = livePrice(q, trade);
+  const flash = useTickFlash(now.price, now.live);
   const s = sign(now.change_pct);
   const dir = s > 0 ? "up" : s < 0 ? "down" : "flat";
   const label = `${q.label}: ${now.change_pct === null ? "no quote" : `${dir} ${pct(now.change_pct)} today`}. Tracked by ${q.ticker}, an ETF, at ${price(now.price)}.`;
@@ -29,8 +31,7 @@ function Item({ q, trade, copy }: { q: IndexQuote; trade: LiveTrade | undefined;
       </span>
       <span className="ms-etf">
         <span className="mono">{q.ticker}</span>{" "}
-        {/* Re-keyed on each live trade so the soft flash plays again. */}
-        <span key={now.live ? now.price ?? "" : "quote"} className={now.live ? "ms-tick" : undefined}>
+        <span key={flash.seq} className={flash.dir ? `tick-${flash.dir}` : undefined}>
           {price(now.price)}
         </span>
       </span>

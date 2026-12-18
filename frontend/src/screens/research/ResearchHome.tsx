@@ -1,7 +1,7 @@
-// /research: find a stock, your own watchlist, and what the three of you looked at lately
-// (shared).
+// /research: Desktop master-detail split-pane (persistent Search + Live Watchlist + Recent on left,
+// overview or Stock Tearsheet on right; context/REDESIGN_PLAN.md §5F RD6).
 import { useEffect, useState, type FormEvent } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 
 import { useMe, useParticipants } from "../../api/hooks";
 import {
@@ -17,27 +17,93 @@ import {
   type LiveTrade,
   type WatchItem,
 } from "../../api/research";
-import { Card, Empty, ErrorNote, Monogram, Return, Row, Skeleton, SkeletonRows } from "../../components/ui";
+import { Badge, Card, Empty, ErrorNote, Monogram, Return, Row, Skeleton, SkeletonRows } from "../../components/ui";
 import { price, when } from "../../lib/format";
-import { livePrice } from "../../lib/research";
-import { EarningsBadge, ResearchFooter, ResearchTabs } from "./parts";
+import { livePrice, stockHref, weekdayShort } from "../../lib/research";
+import { ResearchFooter, useTickFlash } from "./parts";
 
 export default function ResearchHome() {
+  const watchlist = useWatchlist();
+  const recent = useRecent();
+  const quickTickers = [
+    ...(watchlist.data ?? []).map((w) => w.ticker),
+    ...(recent.data ?? []).map((r) => r.ticker),
+  ].filter((t, i, arr) => arr.indexOf(t) === i).slice(0, 10);
+
   return (
     <>
-      <ResearchTabs />
       <div className="page-head">
-        <h1 className="page-title">Research</h1>
-      </div>
-      <div className="grid">
-        <div className="grid split">
-          <SearchCard />
-          <WatchlistCard />
+        <div className="stack" style={{ gap: 2 }}>
+          <span className="micro">Finnhub desk · quotes, fundamentals & filings</span>
+          <h1 className="page-title">Research</h1>
         </div>
-        <RecentCard />
+      </div>
+
+      <div className="research-split">
+        <aside className="research-rail" aria-label="Stock search and watchlist">
+          <ResearchRail />
+        </aside>
+
+        <section className="research-desk-empty">
+          <Card flat label="Stock tearsheet">
+            <div className="stack" style={{ gap: 14 }}>
+              <h2 className="section-title">Select a stock to open its tearsheet</h2>
+              <p className="meta" style={{ margin: 0 }}>
+                Pick any company from your Watchlist, Recently Viewed, or search on the left — or press{" "}
+                <kbd className="kbd">⌘K</kbd> from anywhere.
+              </p>
+              {quickTickers.length > 0 && (
+                <div className="stack" style={{ gap: 6 }}>
+                  <span className="micro">Quick open</span>
+                  <div className="row-wrap" style={{ gap: 6 }}>
+                    {quickTickers.map((t) => (
+                      <Link key={t} to={stockHref(t)} className="btn chip">
+                        {t}
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              )}
+              <div className="row-wrap" style={{ gap: 8, marginTop: 4 }}>
+                <Link to="/research/market" className="btn small">US Market & News →</Link>
+                <Link to="/research/calendar" className="btn small">Earnings & IPO Calendar →</Link>
+              </div>
+            </div>
+          </Card>
+        </section>
       </div>
       <ResearchFooter />
     </>
+  );
+}
+
+/** Persistent left pane shared by /research and /research/:ticker on desktop (>= 1024px). */
+export function ResearchRail({ activeTicker }: { activeTicker?: string }) {
+  return (
+    <div className="stack" style={{ gap: 16 }}>
+      <SearchCard />
+      <WatchlistCard activeTicker={activeTicker} />
+      <RecentCard activeTicker={activeTicker} />
+    </div>
+  );
+}
+
+/** Phone horizontal scrollable watchlist chips at the top of Stock pages (< 1024px). */
+export function PhoneWatchlistStrip({ activeTicker }: { activeTicker: string }) {
+  const list = useWatchlist();
+  if (!list.data || list.data.length === 0) return null;
+  return (
+    <nav className="watchlist-strip" aria-label="Your watchlist">
+      {list.data.map((w) => (
+        <Link
+          key={w.ticker}
+          to={stockHref(w.ticker)}
+          className={`btn chip${w.ticker === activeTicker ? " active" : ""}`}
+        >
+          {w.ticker}
+        </Link>
+      ))}
+    </nav>
   );
 }
 
@@ -61,8 +127,8 @@ function SearchCard() {
     const typed = text.trim();
     if (!typed) return;
     const first = hits.data?.[0];
-    // Enter opens the top hit, or the typed ticker itself (it may not be an allowed stock).
     navigate(`/research/${encodeURIComponent(first && q === typed ? first.ticker : typed.toUpperCase())}`);
+    setText("");
   };
 
   return (
@@ -72,7 +138,7 @@ function SearchCard() {
         <input
           id="research-q"
           className="input plain"
-          placeholder="Ticker or company name"
+          placeholder="Ticker or company name…"
           autoComplete="off"
           autoCapitalize="characters"
           spellCheck={false}
@@ -80,56 +146,68 @@ function SearchCard() {
           onChange={(e) => setText(e.target.value)}
         />
       </form>
-      <div style={{ marginTop: 8 }}>
-        {!q ? (
-          <p className="meta" style={{ margin: "8px 0 0" }}>
-            Search lists allowed stocks only. Type any ticker and press Enter to look up one that isn't.
-          </p>
-        ) : hits.isPending ? (
-          <SkeletonRows n={3} />
-        ) : hits.isError ? (
-          <ErrorNote error={hits.error} retry={() => hits.refetch()} />
-        ) : hits.data.length === 0 ? (
-          <Empty>No allowed stock matches “{q}”. Press Enter to look up {q.toUpperCase()} anyway.</Empty>
-        ) : (
-          <div className="list">
-            {hits.data.map((h) => (
-              <Row
-                key={h.ticker}
-                href={`/research/${encodeURIComponent(h.ticker)}`}
-                lead={<Monogram ticker={h.ticker} />}
-                title={h.ticker}
-                meta={[h.name, h.exchange].filter(Boolean).join(" · ")}
-              />
-            ))}
-          </div>
-        )}
-      </div>
+      {q && (
+        <div style={{ marginTop: 8 }}>
+          {hits.isPending ? (
+            <SkeletonRows n={3} />
+          ) : hits.isError ? (
+            <ErrorNote error={hits.error} retry={() => hits.refetch()} />
+          ) : hits.data.length === 0 ? (
+            <Empty>No allowed stock matches “{q}”. Press Enter to look up {q.toUpperCase()} anyway.</Empty>
+          ) : (
+            <div className="list">
+              {hits.data.slice(0, 8).map((h) => (
+                <Row
+                  key={h.ticker}
+                  href={`/research/${encodeURIComponent(h.ticker)}`}
+                  lead={<Monogram ticker={h.ticker} />}
+                  title={<span className="mono strong">{h.ticker}</span>}
+                  meta={[h.name, h.exchange].filter(Boolean).join(" · ")}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </Card>
   );
 }
 
-function WatchlistCard() {
+function WatchlistCard({ activeTicker }: { activeTicker?: string }) {
   const list = useWatchlist();
-  const week = useGameWeeks().data?.[0]; // the game week containing today
+  const week = useGameWeeks().data?.[0];
   const earnings = useWeekEarnings(week);
   const live = useLivePrices(list.data?.map((w) => w.ticker) ?? []);
   const n = list.data?.length ?? 0;
+
   return (
     <Card
       label="Your watchlist"
-      right={n > 0 ? <span className="meta">{live.size > 0 ? "Live · " : ""}{n} of {WATCHLIST_MAX}</span> : undefined}
+      right={
+        n > 0 ? (
+          <span className="meta mono">
+            {live.size > 0 ? "LIVE · " : ""}
+            {n}/{WATCHLIST_MAX}
+          </span>
+        ) : undefined
+      }
     >
       {list.isPending ? (
         <SkeletonRows n={3} />
       ) : list.isError ? (
         <ErrorNote error={list.error} retry={() => list.refetch()} />
       ) : n === 0 ? (
-        <Empty>Tap Watch on a stock's page to keep it here. Only you see your list.</Empty>
+        <Empty>Tap Watch on a stock's tearsheet to keep it here.</Empty>
       ) : (
         <div className="list">
           {list.data.map((w) => (
-            <WatchRow key={w.ticker} w={w} e={earnings.get(w.ticker)} t={live.get(w.ticker)} />
+            <WatchRow
+              key={w.ticker}
+              w={w}
+              e={earnings.get(w.ticker)}
+              t={live.get(w.ticker)}
+              active={w.ticker === activeTicker}
+            />
           ))}
         </div>
       )}
@@ -137,29 +215,58 @@ function WatchlistCard() {
   );
 }
 
-/** One watched stock with today's price and change: its cached overview, moved by live
- * trades while the market trades. */
-function WatchRow({ w, e, t }: { w: WatchItem; e: EarningsEvent | undefined; t: LiveTrade | undefined }) {
+function WatchRow({
+  w,
+  e,
+  t,
+  active,
+}: {
+  w: WatchItem;
+  e: EarningsEvent | undefined;
+  t: LiveTrade | undefined;
+  active: boolean;
+}) {
   const o = useOverview(w.ticker);
   const now = o.data ? livePrice(o.data, t) : null;
+  const flash = useTickFlash(now?.price, Boolean(now?.live));
+
   return (
-    <Row
-      href={`/research/${encodeURIComponent(w.ticker)}`}
-      lead={<Monogram ticker={w.ticker} />}
-      title={<>{w.ticker}<EarningsBadge e={e} /></>}
-      meta={o.data?.name ?? w.name ?? undefined}
-      value={o.isPending ? <Skeleton h={14} w={56} /> : price(now?.price ?? null)}
-      sub={now ? <Return v={now.change_pct} /> : undefined}
-    />
+    <Link
+      to={stockHref(w.ticker)}
+      className={`lrow compact-row archive-row${active ? " selected" : ""}`}
+    >
+      <div className="lrow-body">
+        <span className="lrow-title">
+          <span className="mono strong">{w.ticker}</span>
+          {e && <Badge kind="urgent">ERN {weekdayShort(e.date)}</Badge>}
+        </span>
+        {(o.data?.name ?? w.name) && (
+          <span className="meta" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            {o.data?.name ?? w.name}
+          </span>
+        )}
+      </div>
+      <div className="lrow-value">
+        {o.isPending ? (
+          <Skeleton h={14} w={52} />
+        ) : (
+          <span key={flash.seq} className={`mono strong${flash.dir ? ` tick-${flash.dir}` : ""}`}>
+            {price(now?.price ?? null)}
+          </span>
+        )}
+        {now && <span className="meta"><Return v={now.change_pct} /></span>}
+      </div>
+    </Link>
   );
 }
 
-function RecentCard() {
+function RecentCard({ activeTicker }: { activeTicker?: string }) {
   const recent = useRecent();
   const me = useMe();
   const people = useParticipants();
   const nameOf = (id: number) =>
     id === me.data?.id ? "You" : (people.data?.find((p) => p.id === id)?.display_name ?? "Someone");
+
   return (
     <Card label="Recently viewed">
       {recent.isPending ? (
@@ -170,14 +277,21 @@ function RecentCard() {
         <Empty>Stocks any of you open show up here.</Empty>
       ) : (
         <div className="list">
-          {recent.data.map((r) => (
-            <Row
+          {recent.data.slice(0, 8).map((r) => (
+            <Link
               key={r.ticker}
-              href={`/research/${encodeURIComponent(r.ticker)}`}
-              lead={<Monogram ticker={r.ticker} />}
-              title={r.ticker}
-              meta={`${r.name ? `${r.name} · ` : ""}${nameOf(r.viewed_by)}, ${when(r.viewed_at)}`}
-            />
+              to={stockHref(r.ticker)}
+              className={`lrow compact-row archive-row${r.ticker === activeTicker ? " selected" : ""}`}
+            >
+              <Monogram ticker={r.ticker} />
+              <div className="lrow-body">
+                <span className="lrow-title mono strong">{r.ticker}</span>
+                <span className="meta">
+                  {r.name ? `${r.name} · ` : ""}
+                  {nameOf(r.viewed_by)}, {when(r.viewed_at)}
+                </span>
+              </div>
+            </Link>
           ))}
         </div>
       )}
