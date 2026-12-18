@@ -11,8 +11,8 @@
 | # | Phase | Status |
 | --- | --- | --- |
 | WC1 | Backend core: tables, rule draw, Wildcard scoring job, points | Done (merged by Cole 2026-12-18; PR #33) |
-| WC2 | API: Wildcard picks, week views, Wildcard season table | Built, waiting for confirmation (branch `wildcard-wc2`) |
-| WC3 | Frontend: Wildcard card, Wildcard page, Rules | Not started |
+| WC2 | API: Wildcard picks, week views, Wildcard season table | Done (merged by Cole 2026-12-18; PR #34) |
+| WC3 | Frontend: Wildcard card, Wildcard page, Rules | Built, waiting for confirmation (branch `wildcard-wc3`) |
 
 Same workflow as the game: one phase at a time, each on its own branch, with a CHANGELOG entry and manual test steps, then stop for Cole's confirmation.
 
@@ -146,11 +146,19 @@ All Wildcard routes live in a new router, `api/wildcard.py`. Existing endpoints 
 
 **Done when** `npm run build` and `npm test` pass and the screens work on the local stack in light and dark, at phone and desktop widths, and This week, Standings and History look and behave as before with no Wildcard drawn.
 
+**As built** (2026-12-18):
+
+- No backend changes. Types in `api/types.ts` (`WildcardWeek`, `WildcardPick`, `WildcardCheck`, `WildcardSeason`, …), `useWildcardSeason` in `api/hooks.ts`, display helpers in `lib/wildcard.ts` (name, wager words, places so far, error words), pieces in `components/WildcardParts.tsx`, page `screens/Wildcard.tsx`.
+- **This week:** the Wildcard card shows only once a rule is drawn for the open or the running week, so with none drawn the page is as before. Open week: the rule, your Wildcard (ticker box with a live check against `/wildcard/check`, a 0–5 segmented wager, default 1; an empty box keeps your stock so only the wager changes), everyone's picks and wagers. Without a regular pick it says to make that first. Running week: places so far by return (provisional, ties share the higher place, worked out in the browser like the Wheel's Ahead / Behind), a pick whose player's regular pick is missing tagged "Not entered"; once scored, the API's places and points.
+- **Week detail** (History → a week): a Wildcard card under the Wheel's, only when a rule was drawn: picks and wagers while open, then places, returns and points. The History list itself is unchanged.
+- **Standings:** one muted line at the bottom linking to `/wildcard`.
+- **Nav:** "Wildcard" (new `Icons.wildcard`, a card with a star) after "The Wheel" in the Game group and the tablet bar; on phones a top-bar link beside The Wheel and Rules.
+
 ## Recorded (2026-12-18)
 
 - `context/PLAN.md`: a row in "Decisions made during the build" and the handoff line. Game rules are unchanged.
 - `context/README.md`: in the reading list. `context/CHANGELOG.md`: "Plan: the Wildcard — plan approved; nothing built."
-- Branch `wildcard-plan`, merged in PR #32. WC1 built on `wildcard-wc1`. During the build, update `context/ARCHITECTURE.md` (tables, jobs) and `context/DESIGN.md` (WC3).
+- Branch `wildcard-plan`, merged in PR #32. WC1–WC3 built on `wildcard-wc1`, `wildcard-wc2`, `wildcard-wc3`. During the build, update `context/ARCHITECTURE.md` (tables, jobs) and `context/DESIGN.md` (WC3).
 
 ## Verification
 

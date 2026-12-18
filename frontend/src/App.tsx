@@ -16,7 +16,9 @@ import Standings from "./screens/Standings";
 import ThisWeek from "./screens/ThisWeek";
 import WeekDetail from "./screens/WeekDetail";
 import Wheel from "./screens/Wheel";
+import Wildcard from "./screens/Wildcard";
 import { WHEEL_NAME } from "./lib/wheel";
+import { WILDCARD_NAME } from "./lib/wildcard";
 
 const NAV = [
   { to: "/", label: "This week", icon: Icons.week, end: true },
@@ -24,10 +26,13 @@ const NAV = [
   { to: "/portfolios", label: "Portfolios", icon: Icons.portfolio },
   { to: "/history", label: "History", icon: Icons.history },
   { to: "/wheel", label: WHEEL_NAME, icon: Icons.wheel, phoneTop: true },
+  { to: "/wildcard", label: WILDCARD_NAME, icon: Icons.wildcard, phoneTop: true },
 ];
 
-// The phone's bottom bar has room for five; the Wheel sits in the phone's top bar instead.
+// The phone's bottom bar has room for five; the Wheel and the Wildcard sit in the phone's
+// top bar instead.
 const TABBAR = NAV.filter((n) => !("phoneTop" in n));
+const PHONE_TOP = NAV.filter((n) => "phoneTop" in n);
 
 // The Research section sits apart from the game (context/RESEARCH_PLAN.md).
 // Stocks covers /research and every stock page, so its active state comes from researchTab.
@@ -101,7 +106,9 @@ function Layout() {
           <NavLink to="/rules" className={cls}>Rules</NavLink>
         </nav>
         <div className="topbar-end">
-          <NavLink to="/wheel" className="meta tabbar-rules">{WHEEL_NAME}</NavLink>
+          {PHONE_TOP.map((n) => (
+            <NavLink key={n.to} to={n.to} className="meta tabbar-rules">{n.label}</NavLink>
+          ))}
           <NavLink to="/rules" className="meta tabbar-rules">Rules</NavLink>
           <ThemeSwitch />
         </div>
@@ -145,6 +152,7 @@ export const router = createBrowserRouter([
       { path: "/history", element: <History /> },
       { path: "/history/:weekId", element: <WeekDetail /> },
       { path: "/wheel", element: <Wheel /> },
+      { path: "/wildcard", element: <Wildcard /> },
       { path: "/research", element: <ResearchHome /> },
       { path: "/research/market", element: <Market /> },
       { path: "/research/calendar", element: <Calendar /> },

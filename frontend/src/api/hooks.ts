@@ -12,6 +12,7 @@ import type {
   WheelPortfolio,
   WheelReel,
   WheelScoreboard,
+  WildcardSeason,
 } from "./types";
 
 const FIVE_MIN = 5 * 60_000;
@@ -95,3 +96,12 @@ export const useWheelPortfolio = () =>
 /** Tickers to blur past on the slot machine's reels; one sample per visit is plenty. */
 export const useWheelReel = () =>
   useQuery({ queryKey: ["wheel", "reel"], queryFn: () => api<WheelReel>("/wheel/reel?n=40"), staleTime: Infinity });
+
+// ---- the Wildcard (context/WILDCARD_PLAN.md) ----
+
+export const useWildcardSeason = (year: number | null) =>
+  useQuery({
+    queryKey: ["wildcard", "season", year],
+    queryFn: () => api<WildcardSeason>(`/wildcard/season/${year}`),
+    enabled: year !== null,
+  });

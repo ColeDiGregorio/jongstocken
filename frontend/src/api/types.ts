@@ -30,6 +30,107 @@ export interface Week extends WeekSummary {
   picks: Pick[];
   missing: Participant[];
   wheel: WheelWeek;
+  wildcard: WildcardWeek;
+}
+
+// ---- The Wildcard: an optional side game (context/WILDCARD_PLAN.md). Never in Standings. ----
+
+export type WildcardKind = "ticker_starts" | "ticker_length" | "sector" | "market_cap";
+
+export interface WildcardRule {
+  kind: WildcardKind;
+  label: string; // "Four-letter tickers"
+  params: Record<string, string | number>;
+  drawn_at: string;
+}
+
+/** What Finnhub said when a stock was checked (sector and market-cap rules). */
+export interface WildcardSeen {
+  industry: string | null;
+  market_cap: Dec | null; // dollars
+  as_of: string | null;
+}
+
+export interface WildcardPick {
+  participant: Participant;
+  ticker: string;
+  wager: number;
+  seen: WildcardSeen | null;
+  submitted_at: string;
+  updated_at: string;
+  entered: boolean | null; // null until the week is final
+  why_not: "missed_regular_pick" | "stopped_before_week" | null;
+  start_price: Dec | null;
+  end_price: Dec | null;
+  return_pct: Dec | null;
+  place: number | null;
+  points: number | null; // once scored
+}
+
+export type WildcardStatus = "not_drawn" | "open" | "running" | "scoring" | "scored";
+
+export interface WildcardWeek {
+  status: WildcardStatus;
+  rule: WildcardRule | null;
+  picks: WildcardPick[];
+}
+
+export interface RunningWildcardPick extends WildcardPick {
+  latest_price: Dec | null;
+  return_so_far: Dec | null; // provisional
+  as_of: string | null;
+  source: "live" | "close" | null;
+}
+
+export interface RunningWildcard extends WildcardWeek {
+  picks: RunningWildcardPick[];
+}
+
+export interface WildcardCheck {
+  week: WeekSummary;
+  rule: WildcardRule;
+  ticker: string;
+  fits: boolean;
+  reason: string | null; // why not, with what was seen
+  seen: WildcardSeen | null;
+  taken_by: Participant | null;
+}
+
+export interface WildcardSeasonRow {
+  participant: Participant;
+  rank: number;
+  points: number;
+  entries: number;
+  wins: number;
+  wagered: number;
+}
+
+export interface RegularSeasonRow {
+  participant: Participant;
+  rank: number;
+  points: number;
+  wins: number;
+  weeks: number;
+}
+
+export interface WildcardSeason {
+  year: number;
+  seasons: number[];
+  wildcard: WildcardSeasonRow[];
+  regular: RegularSeasonRow[];
+  weeks: {
+    week: WeekSummary;
+    rule: string | null;
+    wildcard_status: "not_drawn" | "scoring" | "scored";
+    players: {
+      participant: Participant;
+      regular_points: number | null;
+      wildcard_points: number | null;
+      wager: number | null;
+      entered: boolean;
+    }[];
+  }[];
+  pending: WeekSummary[];
 }
 
 // ---- The Wheel: a random-stock benchmark (context/WHEEL_PLAN.md). Never wins or ranks. ----
@@ -122,6 +223,7 @@ export interface RunningWeek {
   picks: LivePick[];
   missing: Participant[];
   wheel: RunningWheel;
+  wildcard: RunningWildcard;
 }
 
 export interface WeeklyResult {
