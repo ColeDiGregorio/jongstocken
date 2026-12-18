@@ -1,4 +1,6 @@
-# jongstocken — Frontend Design Spec v1
+# jongstocken — Frontend Design Spec v1 (Superseded by v2)
+
+> **Superseded 2026-12-18:** The frontend was redesigned to **v2 ("Modern Financial Broadsheet")** in phases RD1–RD6. Read **[REDESIGN_PLAN.md](REDESIGN_PLAN.md)** as the active visual, token, navigation, and screen spec before touching UI code. The state contracts below (loading skeletons, error notes, stale freshness, empty states, Cloudflare Access reload banner) remain in effect.
 
 Dec 3, 2026 · @Cole
 

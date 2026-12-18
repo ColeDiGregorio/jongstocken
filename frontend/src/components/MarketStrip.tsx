@@ -9,6 +9,7 @@ import { Link } from "react-router";
 import { type IndexQuote, type LiveTrade, useIndexes, useLivePrices } from "../api/research";
 import { pct, price, sign, when } from "../lib/format";
 import { livePrice, stockHref } from "../lib/research";
+import { useTickFlash } from "../screens/research/parts";
 import { Return, Skeleton } from "./ui";
 
 const NO_TICKERS: string[] = [];
@@ -18,6 +19,7 @@ const COPIES = [0, 1, 2, 3];
 
 function Item({ q, trade, copy }: { q: IndexQuote; trade: LiveTrade | undefined; copy: boolean }) {
   const now = livePrice(q, trade);
+  const flash = useTickFlash(now.price, now.live);
   const s = sign(now.change_pct);
   const dir = s > 0 ? "up" : s < 0 ? "down" : "flat";
   const label = `${q.label}: ${now.change_pct === null ? "no quote" : `${dir} ${pct(now.change_pct)} today`}. Tracked by ${q.ticker}, an ETF, at ${price(now.price)}.`;
@@ -29,8 +31,7 @@ function Item({ q, trade, copy }: { q: IndexQuote; trade: LiveTrade | undefined;
       </span>
       <span className="ms-etf">
         <span className="mono">{q.ticker}</span>{" "}
-        {/* Re-keyed on each live trade so the soft flash plays again. */}
-        <span key={now.live ? now.price ?? "" : "quote"} className={now.live ? "ms-tick" : undefined}>
+        <span key={flash.seq} className={flash.dir ? `tick-${flash.dir}` : undefined}>
           {price(now.price)}
         </span>
       </span>
@@ -38,16 +39,17 @@ function Item({ q, trade, copy }: { q: IndexQuote; trade: LiveTrade | undefined;
   );
 }
 
-export default function MarketStrip() {
+export default function MarketStrip({ inline = false }: { inline?: boolean }) {
   const q = useIndexes();
   const tickers = q.data ? q.data.items.map((i) => i.ticker) : NO_TICKERS;
   const live = useLivePrices(tickers);
 
   // Research off or Finnhub down: no strip (game screens never show a Research error).
   if (q.isError) return null;
+  const wrapCls = inline ? "market-strip market-strip-inline" : "market-strip";
   if (q.isPending)
     return (
-      <section className="market-strip" aria-label="Markets" aria-busy="true">
+      <section className={wrapCls} aria-label="Markets" aria-busy="true">
         <div className="market-strip-inner">
           {[0, 1, 2, 3].map((i) => (
             <span key={i} className="ms-item ms-skeleton">
@@ -62,7 +64,7 @@ export default function MarketStrip() {
   const anyLive = items.some((i) => livePrice(i, live.get(i.ticker)).live);
   const latest = items.map((i) => i.quote_time).filter((t): t is string => t !== null).sort().at(-1);
   return (
-    <section className="market-strip" aria-label="Markets">
+    <section className={wrapCls} aria-label="Markets">
       <div className="market-strip-inner">
         <div className="ms-viewport">
           <div className="ms-track">

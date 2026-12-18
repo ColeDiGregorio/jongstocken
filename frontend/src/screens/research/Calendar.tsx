@@ -7,7 +7,7 @@ import { useEarningsCalendar, useGameWeeks, useIpoCalendar, type GameWeek } from
 import { Badge, Card, Empty, ErrorNote, Monogram, Row, SkeletonRows, Tabs } from "../../components/ui";
 import { bigMoney, compact, day, money, range } from "../../lib/format";
 import { groupEarnings, inWeek } from "../../lib/research";
-import { Fresh, ResearchFooter, ResearchTabs, ShowMore } from "./parts";
+import { Fresh, ResearchFooter, ShowMore } from "./parts";
 
 type Kind = "earnings" | "ipo";
 const WEEK_LABELS = ["This week", "Next week", "Week after"];
@@ -28,9 +28,11 @@ export default function Calendar() {
 
   return (
     <>
-      <ResearchTabs />
-      <div className="page-head">
-        <h1 className="page-title">Calendar</h1>
+      <div className="page-head" style={{ flexWrap: "wrap" }}>
+        <div className="stack" style={{ gap: 2 }}>
+          <span className="micro">Game-week schedule · Tue to Mon</span>
+          <h1 className="page-title">Calendar</h1>
+        </div>
         <Tabs
           segmented
           label="Show"
@@ -106,6 +108,7 @@ function Earnings({ week }: { week: GameWeek | undefined }) {
       </p>
       {days.map((d, i) => (
         <Card
+          flat
           key={d.date}
           label={day(d.date)}
           right={
@@ -160,7 +163,7 @@ function Ipos({ week }: { week: GameWeek | undefined }) {
   if (q.isError) return <Card label="IPOs"><ErrorNote error={q.error} retry={() => q.refetch()} /></Card>;
   const ipos = q.data.ipos;
   return (
-    <Card label="IPOs" right={<Fresh f={q.data.freshness} />}>
+    <Card flat label="IPOs" right={<Fresh f={q.data.freshness} />}>
       {ipos.length === 0 ? (
         <Empty>No IPOs this week.</Empty>
       ) : (

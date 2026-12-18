@@ -1,4 +1,5 @@
-// The design system (context/DESIGN.md, "Components"). Screens are built only from these.
+// The design system (context/REDESIGN_PLAN.md §3, "Modern Financial Broadsheet").
+// Screens are built from these primitives.
 import {
   createContext,
   useCallback,
@@ -7,6 +8,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type ButtonHTMLAttributes,
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
@@ -20,16 +22,21 @@ import { useCountUp } from "../../lib/motion";
 import { THEME_LABEL, nextTheme, useTheme } from "../../lib/theme";
 import { playerColor } from "../../lib/players";
 
-/** `hero` marks the page's one hero card (a soft accent glow; context/DESIGN.md "Polish pass"). */
-export function Card({ label, right, children, className = "", hero = false }: {
+/**
+ * Ruled ledger panel. `hero` frames the page's primary focus panel in `--rule-strong`;
+ * `flat` drops the outer box in favor of a 2px top editorial rule.
+ */
+export function Card({ label, right, children, className = "", hero = false, flat = false }: {
   label?: ReactNode;
   right?: ReactNode;
   children: ReactNode;
   className?: string;
   hero?: boolean;
+  flat?: boolean;
 }) {
+  const cls = ["card", hero ? "hero" : "", flat ? "flat" : "", className].filter(Boolean).join(" ");
   return (
-    <section className={`card${hero ? " hero" : ""} ${className}`}>
+    <section className={cls}>
       {(label || right) && (
         <div className="card-head">
           {label ? <h2 className="micro" style={{ margin: 0 }}>{label}</h2> : <span />}
@@ -41,7 +48,42 @@ export function Card({ label, right, children, className = "", hero = false }: {
   );
 }
 
-export type BadgeKind = "info" | "warn" | "good" | "neutral";
+/** Editorial horizontal rule (`default`, `strong` 2px ink, or `dashed` benchmark divider). */
+export const Rule = ({ kind = "default", className = "" }: {
+  kind?: "default" | "strong" | "dashed";
+  className?: string;
+}) => (
+  <hr className={["rule", kind === "default" ? "" : kind, className].filter(Boolean).join(" ")} />
+);
+
+export type ButtonVariant = "secondary" | "primary" | "chip" | "ghost";
+
+/** Tactile keycap button (context/REDESIGN_PLAN.md RD-D3). */
+export function Button({
+  variant = "secondary",
+  size = "md",
+  active = false,
+  className = "",
+  type = "button",
+  ...rest
+}: ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: ButtonVariant;
+  size?: "md" | "sm";
+  active?: boolean;
+}) {
+  const cls = [
+    "btn",
+    variant === "secondary" ? "" : variant,
+    size === "sm" ? "small" : "",
+    active ? "active" : "",
+    className,
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return <button type={type} className={cls} aria-pressed={variant === "chip" ? active : rest["aria-pressed"]} {...rest} />;
+}
+
+export type BadgeKind = "info" | "warn" | "good" | "loss" | "urgent" | "neutral";
 
 /** `pulse` adds a slow pulsing dot, for things that are live right now. */
 export const Badge = ({ kind, children, pulse = false }: { kind: BadgeKind; children: ReactNode; pulse?: boolean }) => (
@@ -91,7 +133,7 @@ export function Return({ v, strong = false, animate = false }: {
   const cls = s > 0 ? "gain" : s < 0 ? "loss" : "";
   const arrow = s > 0 ? "▲ " : s < 0 ? "▼ " : "";
   return (
-    <span className={`${cls} ${strong ? "strong" : ""}`}>
+    <span className={`mono ${cls}${strong ? " strong" : ""}`}>
       {v === null || v === undefined ? "—" : (
         <>
           <span aria-hidden style={{ fontSize: "0.75em" }}>{arrow}</span>
@@ -135,11 +177,15 @@ export function Tabs<T extends string>({ value, options, onChange, segmented = f
   segmented?: boolean;
   label: string;
 }) {
-  // A pill that slides to the selected tab. It's measured after layout; until then (and if it
-  // can't be), the selected button keeps its own background from the CSS.
+  // Non-segmented tabs get a sliding 2px claret underline. Segmented switches render as
+  // tactile keycap chips, so they skip the sliding bar.
   const ref = useRef<HTMLDivElement>(null);
   const [pill, setPill] = useState<{ x: number; w: number; moving: boolean } | null>(null);
   useLayoutEffect(() => {
+    if (segmented) {
+      setPill(null);
+      return;
+    }
     const el = ref.current;
     if (!el || typeof ResizeObserver === "undefined") return;
     const place = () => {
@@ -150,15 +196,15 @@ export function Tabs<T extends string>({ value, options, onChange, segmented = f
     const ro = new ResizeObserver(place);
     el.querySelectorAll("button").forEach((b) => ro.observe(b));
     return () => ro.disconnect();
-  }, [value, options.length]);
+  }, [segmented, value, options.length]);
   return (
     <div
       ref={ref}
-      className={`${segmented ? "segmented" : "tabs"}${pill ? " has-pill" : ""}`}
+      className={`${segmented ? "segmented" : "tabs"}${!segmented && pill ? " has-pill" : ""}`}
       role="tablist"
       aria-label={label}
     >
-      {pill && (
+      {!segmented && pill && (
         <span
           className={`tab-pill${pill.moving ? " moving" : ""}`}
           style={{ width: pill.w, transform: `translateX(${pill.x}px)` }}

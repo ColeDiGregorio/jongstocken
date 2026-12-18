@@ -9,7 +9,7 @@ Read in this order:
 3. **[ARCHITECTURE.md](ARCHITECTURE.md)** — layers, data model, extension points.
 4. **[DOS_AND_DONTS.md](DOS_AND_DONTS.md)** — quick checklist.
 5. **[CHANGELOG.md](CHANGELOG.md)** — what changed recently and which parts it touched.
-6. **[DESIGN.md](DESIGN.md)** — the frontend's design spec and what the quick v1 build changed. Read it before touching UI code.
+6. **[REDESIGN_PLAN.md](REDESIGN_PLAN.md)** — the active frontend v2 design spec ("Modern Financial Broadsheet": FT Salmon Paper / Warm Charcoal tokens, Fraunces / Source Sans 3 / IBM Plex Mono, Top Newspaper Masthead + `⌘K`, 4-tab phone nav, silent Wheel benchmark). Phases RD1–RD6 are done. (Legacy v1 spec and state contracts: **[DESIGN.md](DESIGN.md)**.)
 7. **[DEPLOY.md](DEPLOY.md)** — running it on the L480 behind Cloudflare Tunnel + Access, backups, updates.
 8. **[RESEARCH_PLAN.md](RESEARCH_PLAN.md)** — the Research section (Finnhub): a separate part of the site for looking up stocks. Phases R1–R7 are done and live.
 9. **[WHEEL_PLAN.md](WHEEL_PLAN.md)** — the Wheel: a random-stock benchmark every week; tracks who lost to it. W1–W4 done and merged (PRs #26–#29).
