@@ -14,6 +14,7 @@ from app.api import (
     tickers,
     weeks,
     wheel,
+    wildcard,
 )
 from app.api.deps import current_player
 from app.api.errors import install_error_handlers
@@ -38,6 +39,7 @@ for feature in (
     portfolios,
     research,
     wheel,
+    wildcard,
 ):
     api_v1.include_router(feature.router, dependencies=[Depends(current_player)])
 app.include_router(api_v1)

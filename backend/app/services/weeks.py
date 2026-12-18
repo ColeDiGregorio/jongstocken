@@ -11,6 +11,7 @@ from app.db.models import Participant, Pick, Security, Week
 from app.domain.calendar import previous_week, to_eastern, week_containing, week_open_for_picks
 from app.services.errors import ConflictError, NotFoundError
 from app.services.wheel_board import WheelWeekView, wheel_week
+from app.services.wildcard_board import WildcardWeekView, wildcard_week
 
 
 @dataclass(frozen=True)
@@ -29,6 +30,7 @@ class WeekView:
     picks: list[PickView]
     missing: list[Participant]  # active players without a pick
     wheel: WheelWeekView  # the Wheel's stock, once spun (context/WHEEL_PLAN.md)
+    wildcard: WildcardWeekView  # the Wildcard's rule and picks (context/WILDCARD_PLAN.md)
 
 
 def picks_open_at(week: Week) -> datetime:
@@ -105,4 +107,5 @@ def week_view(session: Session, week: Week, now: datetime) -> WeekView:
         picks=picks,
         missing=missing,
         wheel=wheel_week(session, week),
+        wildcard=wildcard_week(session, week),
     )

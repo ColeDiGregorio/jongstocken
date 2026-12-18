@@ -197,6 +197,17 @@ class Freshness:
 
 
 @dataclass(frozen=True)
+class CompanyFacts:
+    """A company's industry and market cap from its Finnhub profile (the Wildcard's check,
+    context/WILDCARD_PLAN.md WC-D9). Same cache as the stock page's profile."""
+
+    ticker: str
+    industry: str | None  # Finnhub's `finnhubIndustry`
+    market_cap: Decimal | None  # dollars
+    freshness: Freshness
+
+
+@dataclass(frozen=True)
 class SearchHit:
     ticker: str
     name: str | None
@@ -666,6 +677,21 @@ class Research:
         return self.cache.get_or_fetch((kind, *key), TTL[kind], lambda: call(client))
 
     # --- stocks ---------------------------------------------------------------------------
+
+    def company(self, raw: str) -> CompanyFacts | None:
+        """Industry and market cap from the cached profile (one Finnhub call when it isn't
+        cached). None when Finnhub has no profile for the stock."""
+        ticker = _ticker(raw)
+        cached = self._fetch("profile", ticker, call=lambda c: c.profile(ticker))
+        p = _dict(cached.value)
+        if not p:
+            return None
+        return CompanyFacts(
+            ticker=ticker,
+            industry=_text(p.get("finnhubIndustry")),
+            market_cap=_millions(p.get("marketCapitalization")),
+            freshness=_freshness(cached),
+        )
 
     def overview(self, session: Session, raw: str) -> Overview:
         ticker = _ticker(raw)

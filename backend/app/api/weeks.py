@@ -10,10 +10,18 @@ from pydantic import BaseModel
 
 from app.api.deps import NowDep, SessionDep
 from app.api.errors import ApiError
-from app.api.schemas import ParticipantOut, WeekOut, WeekSummaryOut, WheelWeekOut
+from app.api.schemas import (
+    ParticipantOut,
+    WeekOut,
+    WeekSummaryOut,
+    WheelWeekOut,
+    WildcardPickOut,
+    WildcardWeekOut,
+)
 from app.domain.calendar import to_eastern
 from app.services import weeks as svc
 from app.services.running import running
+from app.services.wildcard_board import wildcard_week
 
 router = APIRouter(tags=["weeks"])
 
@@ -43,6 +51,19 @@ class RunningWheelOut(WheelWeekOut):
     source: Literal["live", "close"] | None
 
 
+class RunningWildcardPickOut(WildcardPickOut):
+    """A Wildcard pick with its return so far, like a pick's."""
+
+    latest_price: Decimal | None
+    return_so_far: Decimal | None  # provisional
+    as_of: datetime | None
+    source: Literal["live", "close"] | None
+
+
+class RunningWildcardOut(WildcardWeekOut):
+    picks: list[RunningWildcardPickOut]  # type: ignore[assignment]
+
+
 class RunningWeekOut(BaseModel):
     week: WeekSummaryOut
     started: bool
@@ -50,6 +71,14 @@ class RunningWeekOut(BaseModel):
     picks: list[LivePickOut]  # best return so far first
     missing: list[ParticipantOut]
     wheel: RunningWheelOut
+    wildcard: RunningWildcardOut
+
+
+def _with_live_start(fields: dict, live) -> dict:
+    """The week's first open from stored prices until the official one is scored."""
+    if fields["start_price"] is None and live is not None:
+        fields["start_price"] = live.start_price
+    return fields
 
 
 # Declared before /weeks/{week_id} so "running" isn't read as an id.
@@ -62,6 +91,8 @@ def running_week(session: SessionDep, now: NowDep) -> RunningWeekOut:
     if view is None:
         raise ApiError(status.HTTP_404_NOT_FOUND, "no_running_week", "No week is running yet.")
     live = view.wheel_row
+    wild = wildcard_week(session, view.week, now)
+    base = WildcardWeekOut.of(wild)
     wheel = WheelWeekOut.of(view.wheel).model_dump()
     if live is not None and wheel["start_price"] is None:
         wheel["start_price"] = live.start_price
@@ -88,6 +119,20 @@ def running_week(session: SessionDep, now: NowDep) -> RunningWeekOut:
             return_so_far=live.return_pct if live else None,
             as_of=to_eastern(live.as_of) if live and live.as_of else None,
             source=live.source if live else None,  # type: ignore[arg-type]
+        ),
+        wildcard=RunningWildcardOut(
+            status=base.status,
+            rule=base.rule,
+            picks=[
+                RunningWildcardPickOut(
+                    **_with_live_start(WildcardPickOut.fields(p), p.live),
+                    latest_price=p.live.latest_price if p.live else None,
+                    return_so_far=p.live.return_pct if p.live else None,
+                    as_of=to_eastern(p.live.as_of) if p.live and p.live.as_of else None,
+                    source=p.live.source if p.live else None,  # type: ignore[arg-type]
+                )
+                for p in wild.picks
+            ],
         ),
     )
 

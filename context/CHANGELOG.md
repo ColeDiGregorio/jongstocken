@@ -2,6 +2,18 @@
 
 Every change gets an entry: date, phase or branch, what changed, and the parts it touched. Newest first.
 
+## 2026-12-18 — The Wildcard WC2: API (branch wildcard-wc2)
+
+**What:** Phase WC2 of context/WILDCARD_PLAN.md (WC1 merged by Cole in PR #33). Making a Wildcard pick, checking a stock against the rule, the Wildcard in week views, and a season's tables. No new tables or migrations. Standings and every existing field are unchanged.
+
+- New router `api/wildcard.py`: `PUT /weeks/{id}/wildcard/{participant_id}` with `{ticker, wager}` (errors `not_your_pick`, `pick_locked`, `wildcard_not_drawn`, `regular_pick_required`, `invalid_wager`, `invalid_ticker`, `ticker_not_allowed`, `ticker_taken`, `wildcard_rule_not_met` with what was seen, `wildcard_unverifiable`, `wildcard_check_unavailable`); `GET /wildcard/check?ticker=`; `GET /wildcard/season/{year}` (Wildcard and Regular tables, never added together; week-by-week breakdown; weeks still scoring listed apart).
+- New services: `services/wildcard_picks.py` (submit, check) and `services/wildcard_board.py` (the week's `wildcard` block, the season).
+- `services/research.py`: `Research.company` (industry and market cap from the cached profile). `services/running.py`: `_row` renamed `live_row` so the Wildcard's running picks get a return so far. `services/wildcard.py`: `Seen` (what a pick was checked against).
+- Week views (`/weeks/current`, `/weeks/{id}`, `/weeks/running`) gain a `wildcard` block: status, rule, picks with wager, what was seen, entered / why not, official return, place and points; `/weeks/running` also each pick's return so far.
+- Tests: 590 passing with Postgres (16 new, `tests/integration/test_wildcard_api.py`): the 5-week history with Wildcards gives hand-checked season tables for 2026 and 2027 (a week still scoring left out), week views, standings identical with and without Wildcards, every refusal, ticker rules with no Finnhub call, sector and market-cap checks from recorded profiles (saved, not re-asked on a wager change), Finnhub down or not set up, the picker's check, and the running week's returns so far. Every existing test passes unchanged.
+
+**Parts touched:** backend/app (api/wildcard new, api/schemas, api/weeks, main, services/wildcard_picks new, services/wildcard_board new, services/wildcard, services/weeks, services/running, services/research), backend/tests/integration/test_wildcard_api.py new, context/ (WILDCARD_PLAN, PLAN, ARCHITECTURE, README, CHANGELOG). Core for Cole's review: none (no domain, models or migration changes).
+
 ## 2026-12-18 — The Wildcard WC1: backend core (branch wildcard-wc1)
 
 **What:** Phase WC1 of context/WILDCARD_PLAN.md (plan merged in PR #32). The Wildcard's tables, its weekly rule draw, its scoring job and its points, all beside the game: lock, finalize, `week_results`, standings, portfolios and the Wheel are unchanged and never wait for it. No API or frontend yet (WC2, WC3).
