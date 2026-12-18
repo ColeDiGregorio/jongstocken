@@ -10,7 +10,7 @@
 
 | # | Phase | Status |
 | --- | --- | --- |
-| WC1 | Backend core: tables, rule draw, Wildcard scoring job, points | Not started |
+| WC1 | Backend core: tables, rule draw, Wildcard scoring job, points | Built, waiting for confirmation (branch `wildcard-wc1`) |
 | WC2 | API: Wildcard picks, week views, Wildcard season table | Not started |
 | WC3 | Frontend: Wildcard card, Wildcard page, Rules | Not started |
 
@@ -104,6 +104,15 @@ WC-D2–WC-D8, WC-D10, WC-D11 and WC-D13 confirmed by Cole 2026-12-17; the rest 
 - with a Wildcard price missing, the game's week still goes final on time;
 - with no Finnhub key, lock, finalize and the Wheel run unchanged and the draw picks a ticker rule.
 
+**As built** (2026-12-18):
+
+- `domain/wildcard.py` (catalog, `draw`, `fits`, `SECTOR_GROUPS`) and `domain/wildcard_points.py` (`places`, `wildcard_points`, `regular_points`, `wildcard_season`, `regular_season`); pure, with unit tests.
+- **Sector groups** (one constant, `SECTOR_GROUPS`): Technology = Technology, Semiconductors, Communications, Telecommunication. Health care = Health Care, Biotechnology, Pharmaceuticals, Life Sciences Tools & Services. Financials = Banking, Financial Services, Insurance. Energy & utilities = Energy, Utilities. Consumer = retail, food and drink, autos, apparel, leisure, Media. Industrials = machinery, aerospace, transport, building, plus Chemicals, Metals & Mining, Packaging, Paper & Forest. **Real Estate fits no group.** Checked against 21 recorded profiles (AAPL, MSFT, NVDA, T, JNJ, AMGN, JPM, BRK.B, XOM, NEE, KO, AMZN, TSLA, NFLX, CAT, BA, UPS, DOW, FCX, PLD, unknown).
+- **The draw** picks a kind first (each kind equally likely, never last week's unless nothing else is left), then a rule of that kind. "Last week" is the week just before by date; if it had no rule, any kind may come up.
+- **Entered** = a Wildcard pick whose player's regular pick isn't missed in `week_results` and whose stock didn't stop before the week (`services/wildcard.py: entries`). Only entered picks are fetched and scored; `rescore_all` clears a pick that is no longer entered.
+- `week_points` gives each pick's place and points (status `waiting` / `scoring` / `scored`), computed on request for WC2.
+- Wildcard picks reference `wildcard_rules.week_id`, so the database refuses a Wildcard pick for a week with no rule.
+
 ## Phase WC2 — API
 
 **Build**
@@ -134,7 +143,7 @@ All Wildcard routes live in a new router, `api/wildcard.py`. Existing endpoints 
 
 - `context/PLAN.md`: a row in "Decisions made during the build" and the handoff line. Game rules are unchanged.
 - `context/README.md`: in the reading list. `context/CHANGELOG.md`: "Plan: the Wildcard — plan approved; nothing built."
-- Branch `wildcard-plan`. Next: build WC1 with the `build-phase` skill. During the build, update `context/ARCHITECTURE.md` (tables, jobs) and `context/DESIGN.md` (WC3).
+- Branch `wildcard-plan`, merged in PR #32. WC1 built on `wildcard-wc1`. During the build, update `context/ARCHITECTURE.md` (tables, jobs) and `context/DESIGN.md` (WC3).
 
 ## Verification
 

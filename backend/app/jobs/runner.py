@@ -20,6 +20,7 @@ from app.services.lifecycle import lock_due_weeks
 from app.services.live import snapshot_live
 from app.services.results import finalize_due_weeks
 from app.services.wheel import score_wheel, spin_due_weeks
+from app.services.wildcard import draw_due_weeks, finnhub_configured, score_due_weeks
 
 log = logging.getLogger("jobs")
 
@@ -33,6 +34,10 @@ JOBS: dict[str, Job] = {
     "finalize_week": finalize_due_weeks,
     "spin_wheel": lambda session, provider, now: spin_due_weeks(session, provider, now),
     "score_wheel": score_wheel,
+    "draw_wildcard": lambda session, _provider, now: draw_due_weeks(
+        session, now, finnhub=finnhub_configured()
+    ),
+    "score_wildcard": score_due_weeks,
 }
 
 

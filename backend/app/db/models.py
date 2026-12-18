@@ -1,6 +1,7 @@
 """The eight fact tables (context/PLAN.md, "Data model"), the Wheel's table (wheel_picks,
-context/WHEEL_PLAN.md), plus display tables: live_quotes (game), research_views and
-watchlist_items (Research section).
+context/WHEEL_PLAN.md), the Wildcard's tables (wildcard_rules, wildcard_picks,
+wildcard_pick_history; context/WILDCARD_PLAN.md), plus display tables: live_quotes
+(game), research_views and watchlist_items (Research section).
 
 Portfolios and standings are computed from the facts, never stored by hand.
 Prices are NUMERIC(14,4), returns NUMERIC(12,8); timestamps are timestamptz (UTC).
@@ -10,6 +11,7 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import (
+    JSON,
     Boolean,
     CheckConstraint,
     Date,
@@ -216,6 +218,74 @@ class WheelPick(Base):
             name="scored_together",
         ),
     )
+
+
+WILDCARD_KINDS = ("ticker_starts", "ticker_length", "sector", "market_cap")
+
+
+class WildcardRule(Base):
+    """The Wildcard's restriction for a week (context/WILDCARD_PLAN.md, approved by Cole
+    2026-12-18): drawn by the draw_wildcard job while the week takes picks. A fact. An
+    optional side game: the game's scoring, standings and portfolios never read it."""
+
+    __tablename__ = "wildcard_rules"
+
+    week_id: Mapped[int] = mapped_column(ForeignKey("weeks.id"), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(20))
+    params: Mapped[dict] = mapped_column(JSON)  # e.g. {"letter": "A"}, {"band": "under_2b"}
+    label: Mapped[str] = mapped_column(Text)  # what players see, e.g. "Four-letter tickers"
+    drawn_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+    __table_args__ = (CheckConstraint(_in("kind", WILDCARD_KINDS), name="kind"),)
+
+
+class WildcardPick(Base):
+    """A player's Wildcard stock and wager (0-5) for a week. Stock, wager and what Finnhub
+    said (`check`, for sector and market-cap rules) are facts. The prices and return are
+    derived (filled by score_wildcard once the week is final, rebuilt by recompute), NULL
+    until then and for a pick that isn't entered."""
+
+    __tablename__ = "wildcard_picks"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    week_id: Mapped[int] = mapped_column(ForeignKey("wildcard_rules.week_id"))
+    participant_id: Mapped[int] = mapped_column(ForeignKey("participants.id"))
+    security_id: Mapped[int] = mapped_column(ForeignKey("securities.id"))
+    wager: Mapped[int] = mapped_column(Integer)
+    # What Finnhub said (industry, market cap, when); None for a ticker rule.
+    check: Mapped[dict | None] = mapped_column(JSON)
+    submitted_at: Mapped[datetime] = _now()
+    updated_at: Mapped[datetime] = _now()
+    start_price: Mapped[Decimal | None] = mapped_column(PRICE)
+    end_price: Mapped[Decimal | None] = mapped_column(PRICE)
+    return_pct: Mapped[Decimal | None] = mapped_column(RETURN)
+
+    __table_args__ = (
+        UniqueConstraint("week_id", "participant_id"),
+        UniqueConstraint("week_id", "security_id"),
+        CheckConstraint("wager BETWEEN 0 AND 5", name="wager_range"),
+        CheckConstraint(
+            "(start_price IS NULL) = (end_price IS NULL)"
+            " AND (start_price IS NULL) = (return_pct IS NULL)",
+            name="scored_together",
+        ),
+    )
+
+
+class WildcardPickHistory(Base):
+    """Every Wildcard stock or wager change before the lock (the first submission too)."""
+
+    __tablename__ = "wildcard_pick_history"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    wildcard_pick_id: Mapped[int] = mapped_column(
+        ForeignKey("wildcard_picks.id", ondelete="CASCADE"), index=True
+    )
+    old_security_id: Mapped[int | None] = mapped_column(ForeignKey("securities.id"))
+    new_security_id: Mapped[int] = mapped_column(ForeignKey("securities.id"))
+    old_wager: Mapped[int | None] = mapped_column(Integer)  # None = first submission
+    new_wager: Mapped[int] = mapped_column(Integer)
+    changed_at: Mapped[datetime] = _now()
 
 
 class LiveQuote(Base):

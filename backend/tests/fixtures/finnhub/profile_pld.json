@@ -1,0 +1,19 @@
+{
+  "status_code": 200,
+  "json": {
+    "ticker": "PLD",
+    "name": "Prologis, Inc.",
+    "country": "US",
+    "currency": "USD",
+    "estimateCurrency": "USD",
+    "exchange": "NEW YORK STOCK EXCHANGE, INC.",
+    "ipo": "1997-11-21",
+    "marketCapitalization": 125134.1275697304,
+    "logo": "https://static2.finnhub.io/file/publicdatany/finnhubimage/stock_logo/942959032636.png",
+    "shareOutstanding": 950.51,
+    "finnhubIndustry": "Real Estate",
+    "phone": "14153949000",
+    "weburl": "https://www.prologis.com",
+    "floatingShare": 948.02
+  }
+}

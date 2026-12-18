@@ -1,0 +1,19 @@
+{
+  "status_code": 200,
+  "json": {
+    "ticker": "JNJ",
+    "name": "Johnson & Johnson",
+    "country": "US",
+    "currency": "USD",
+    "estimateCurrency": "USD",
+    "exchange": "NEW YORK STOCK EXCHANGE, INC.",
+    "ipo": "1944-09-25",
+    "marketCapitalization": 608856.9217674144,
+    "logo": "https://static2.finnhub.io/file/publicdatany/finnhubimage/stock_logo/JNJ.png",
+    "shareOutstanding": 2407.31,
+    "finnhubIndustry": "Pharmaceuticals",
+    "phone": "17325242455",
+    "weburl": "https://www.jnj.com/",
+    "floatingShare": 2405.72
+  }
+}

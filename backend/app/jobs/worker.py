@@ -13,9 +13,13 @@ schedule here, and a job that runs late or twice changes nothing.
 | finalize_week | every hour on the hour (acts from 7:00 PM on a week's last day) |
 | spin_wheel    | every hour at :05 (acts on a locked week the Wheel hasn't spun) |
 | score_wheel   | every hour at :10 (acts once the week is final)               |
+| draw_wildcard | every hour at :05 (acts on a week taking picks without a rule) |
+| score_wildcard| every hour at :15 (acts once the week is final)               |
 
-spin_wheel at :05 runs just after each lock (1:00 PM or 4:00 PM). On start, lock_week,
-finalize_week, spin_wheel and score_wheel run once to catch up on anything missed while down.
+spin_wheel and draw_wildcard at :05 run just after each lock (1:00 PM or 4:00 PM). On start,
+lock_week, finalize_week, spin_wheel, score_wheel, draw_wildcard and score_wildcard run once
+to catch up on anything missed while down. The Wildcard's jobs are separate, so the game's
+lock and finalize never wait for it (context/WILDCARD_PLAN.md WC-D12, WC-D14).
 
 Run: python -m app.jobs.worker
 """
@@ -44,9 +48,18 @@ SCHEDULE: dict[str, list[dict]] = {
     "finalize_week": [dict(minute=0)],
     "spin_wheel": [dict(minute=5)],
     "score_wheel": [dict(minute=10)],
+    "draw_wildcard": [dict(minute=5)],
+    "score_wildcard": [dict(minute=15)],
 }
 
-CATCH_UP = ("lock_week", "finalize_week", "spin_wheel", "score_wheel")
+CATCH_UP = (
+    "lock_week",
+    "finalize_week",
+    "spin_wheel",
+    "score_wheel",
+    "draw_wildcard",
+    "score_wildcard",
+)
 
 
 def _safe(name: str) -> None:

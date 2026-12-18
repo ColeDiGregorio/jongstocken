@@ -1,0 +1,19 @@
+{
+  "status_code": 200,
+  "json": {
+    "ticker": "AMZN",
+    "name": "Amazon.com Inc",
+    "country": "US",
+    "currency": "USD",
+    "estimateCurrency": "USD",
+    "exchange": "NASDAQ NMS - GLOBAL MARKET",
+    "ipo": "1997-05-15",
+    "marketCapitalization": 2805252.237046058,
+    "logo": "https://static2.finnhub.io/file/publicdatany/finnhubimage/stock_logo/AMZN.png",
+    "shareOutstanding": 10813.14,
+    "finnhubIndustry": "Retail",
+    "phone": "12062661000",
+    "weburl": "https://www.amazon.com/",
+    "floatingShare": 9853.66
+  }
+}

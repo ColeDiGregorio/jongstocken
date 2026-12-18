@@ -1,6 +1,6 @@
-"""snapshot_live: latest intraday prices for the running picks (and the Wheel's running
-stock), every 15 minutes in market hours. Stored in live_quotes (a display cache); never
-used for results."""
+"""snapshot_live: latest intraday prices for the running picks (and the Wheel's and the
+Wildcard's running stocks), every 15 minutes in market hours. Stored in live_quotes (a
+display cache); never used for results."""
 
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -24,8 +24,8 @@ class SnapshotResult:
 
 
 def running_securities(session: Session, now: datetime) -> list[Security]:
-    """Stocks of the picks, and the Wheel's stock, in weeks running at `now` (locked,
-    started, not yet ended)."""
+    """Stocks of the picks, the Wheel's stock and the Wildcard picks, in weeks running at
+    `now` (locked, started, not yet ended)."""
     today = to_eastern(now).date()
     out: dict[int, Security] = {}
     for week in repo.list_weeks_by_status(session, "locked"):
@@ -35,6 +35,7 @@ def running_securities(session: Session, now: datetime) -> list[Security]:
         spun = repo.get_wheel_pick(session, week.id)
         if spun is not None:
             held.append(spun.security_id)
+        held += [w.security_id for w in repo.list_wildcard_picks(session, [week.id])]
         for security_id in held:
             sec = current_security(session, session.get_one(Security, security_id))
             if sec.last_trade_date is None:
