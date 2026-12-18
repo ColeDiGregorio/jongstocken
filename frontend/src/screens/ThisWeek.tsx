@@ -419,7 +419,7 @@ function WheelCard() {
           <Row
             lead={<WheelAvatar />}
             title={next ? `Spins ${whenLong(next.wheel.spins_at)}` : "Spins when picks lock"}
-            meta={<>When picks lock, it lands on a random stock nobody picked. Can you beat it? <Link className="text-link" to="/wheel">Try the machine</Link></>}
+            meta="When picks lock, it lands on a random stock nobody picked. Can you beat it?"
           />
         </div>
       </Card>
@@ -476,8 +476,7 @@ function WheelCard() {
       <p className="meta" style={{ margin: "12px 0 0" }}>
         {r.started
           ? `So far, by return${r.ended ? " · provisional until results are final" : ""}. Beat, lost or tied is settled when the week is final.`
-          : `Starts ${day(r.week.start_date)} at the open, like your picks.`}{" "}
-        <Link className="text-link" to="/wheel">Spin it yourself</Link>
+          : `Starts ${day(r.week.start_date)} at the open, like your picks.`}
       </p>
       {nextSpin}
     </Card>

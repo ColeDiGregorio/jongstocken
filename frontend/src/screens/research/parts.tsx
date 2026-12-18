@@ -1,6 +1,5 @@
 // Pieces shared by the Research screens.
 import { useState, type ReactNode } from "react";
-import { NavLink } from "react-router";
 
 import type { EarningsEvent, Freshness, NewsItem } from "../../api/research";
 import { Badge } from "../../components/ui";
@@ -47,16 +46,8 @@ export const RESEARCH_TABS = [
   { to: "/research/calendar", label: "Calendar", end: false },
 ];
 
-/** Stocks / Market / Calendar pills, for widths without the side nav (styled like Tabs). */
-export const ResearchTabs = () => (
-  <nav className="tabs research-tabs" aria-label="Research">
-    {RESEARCH_TABS.map((t) => (
-      <NavLink key={t.to} to={t.to} end={t.end}>
-        {t.label}
-      </NavLink>
-    ))}
-  </nav>
-);
+/** Superseded by the Research sub-bar in App.tsx (RD2); kept as a no-op until RD6 cleans up screens. */
+export const ResearchTabs = () => null;
 
 /** A headline that opens in a new tab: source and time underneath. */
 export const NewsRow = ({ n }: { n: NewsItem }) => (

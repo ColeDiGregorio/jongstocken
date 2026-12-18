@@ -38,16 +38,17 @@ function Item({ q, trade, copy }: { q: IndexQuote; trade: LiveTrade | undefined;
   );
 }
 
-export default function MarketStrip() {
+export default function MarketStrip({ inline = false }: { inline?: boolean }) {
   const q = useIndexes();
   const tickers = q.data ? q.data.items.map((i) => i.ticker) : NO_TICKERS;
   const live = useLivePrices(tickers);
 
   // Research off or Finnhub down: no strip (game screens never show a Research error).
   if (q.isError) return null;
+  const wrapCls = inline ? "market-strip market-strip-inline" : "market-strip";
   if (q.isPending)
     return (
-      <section className="market-strip" aria-label="Markets" aria-busy="true">
+      <section className={wrapCls} aria-label="Markets" aria-busy="true">
         <div className="market-strip-inner">
           {[0, 1, 2, 3].map((i) => (
             <span key={i} className="ms-item ms-skeleton">
@@ -62,7 +63,7 @@ export default function MarketStrip() {
   const anyLive = items.some((i) => livePrice(i, live.get(i.ticker)).live);
   const latest = items.map((i) => i.quote_time).filter((t): t is string => t !== null).sort().at(-1);
   return (
-    <section className="market-strip" aria-label="Markets">
+    <section className={wrapCls} aria-label="Markets">
       <div className="market-strip-inner">
         <div className="ms-viewport">
           <div className="ms-track">

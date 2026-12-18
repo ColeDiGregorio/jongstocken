@@ -10,7 +10,6 @@ import type {
   WeekSummary,
   WeeklyStandings,
   WheelPortfolio,
-  WheelReel,
   WheelScoreboard,
   WildcardSeason,
 } from "./types";
@@ -92,10 +91,6 @@ export const useWheelScoreboard = (scope: string) =>
 
 export const useWheelPortfolio = () =>
   useQuery({ queryKey: ["wheel", "portfolio"], queryFn: () => api<WheelPortfolio>("/wheel/portfolio") });
-
-/** Tickers to blur past on the slot machine's reels; one sample per visit is plenty. */
-export const useWheelReel = () =>
-  useQuery({ queryKey: ["wheel", "reel"], queryFn: () => api<WheelReel>("/wheel/reel?n=40"), staleTime: Infinity });
 
 // ---- the Wildcard (context/WILDCARD_PLAN.md) ----
 

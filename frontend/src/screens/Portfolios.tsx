@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
-import { Link, Navigate, useSearchParams } from "react-router";
+import { Navigate, useSearchParams } from "react-router";
 
 import { ApiError, api } from "../api/client";
 import { useMe, useParticipants, usePortfolio, usePortfolios, useWeeks } from "../api/hooks";
@@ -8,7 +8,6 @@ import type { Participant, Portfolio, Position, Rollover, WeekSummary } from "..
 import { Avatar, Badge, Card, CountUp, Empty, ErrorNote, Modal, Monogram, Return, Row, Skeleton, SkeletonRows, Tabs, useToast } from "../components/ui";
 import { day, errorMessage, money, price, range } from "../lib/format";
 import { stockHref } from "../lib/research";
-import { WHEEL_NAME } from "../lib/wheel";
 
 type Who = string; // participant id as a string, or "shared"
 
@@ -17,14 +16,14 @@ const ratio = (gain: string, cost: string) => (Number(cost) ? Number(gain) / Num
 export default function Portfolios() {
   const me = useMe();
   const people = useParticipants();
-  // ?show=shared opens Shared first. The Wheel's portfolio moved to its own page (W4).
+  // ?show=shared opens Shared first. Retired ?show=wheel redirects to /.
   const [params] = useSearchParams();
   const [who, setWho] = useState<Who | null>(() => (params.get("show") === "shared" ? "shared" : null));
   useEffect(() => {
     if (who === null && me.data) setWho(String(me.data.id));
   }, [me.data, who]);
 
-  if (params.get("show") === "wheel") return <Navigate to="/wheel" replace />;
+  if (params.get("show") === "wheel") return <Navigate to="/" replace />;
   const ordered = [...(people.data ?? [])].sort((a, b) => (a.id === me.data?.id ? -1 : b.id === me.data?.id ? 1 : a.id - b.id));
   const sel = who ?? (me.data ? String(me.data.id) : null);
   const target = sel === null ? null : sel === "shared" ? "shared" : Number(sel);
@@ -217,9 +216,6 @@ function Compared({ people }: { people: Participant[] }) {
           ))}
         </div>
       )}
-      <p className="meta" style={{ margin: "12px 0 0" }}>
-        Better than random? <Link className="text-link" to="/wheel">See {WHEEL_NAME}'s portfolio</Link>
-      </p>
     </Card>
   );
 }

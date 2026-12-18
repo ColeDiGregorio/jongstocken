@@ -108,37 +108,23 @@ input {
   font-weight: 600;
 }
 
-/* ---------- shell (restyled in place; RD2 replaces it with the masthead and 4-tab bar) ---------- */
+/* ---------- shell: Top Newspaper Masthead (>= 768px) + 4-Tab Phone Shell (< 768px) ---------- */
 
 .shell {
   min-height: 100vh;
-}
-
-.sidenav {
-  display: none;
-}
-
-.topbar {
-  position: sticky;
-  top: 0;
-  z-index: 10;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 52px;
-  padding: 0 16px;
-  background: var(--canvas);
-  border-bottom: 2px solid var(--rule-strong);
+  flex-direction: column;
 }
 
 .brand {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 8px;
   font-family: var(--font-display);
   font-weight: 700;
   letter-spacing: -0.015em;
   font-size: 20px;
+  line-height: 1;
 }
 
 .brand img {
@@ -146,8 +132,82 @@ input {
   height: 22px;
 }
 
+/* Desktop & Tablet masthead (hidden on phones < 768px) */
+.masthead-wrap {
+  display: none;
+}
+
+/* Phone compact masthead (< 768px): title + lock subline left, icon-only Rules + Theme right */
+.phone-masthead {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 54px;
+  padding: 6px 12px 6px 16px;
+  background: var(--canvas);
+  border-bottom: 2px solid var(--rule-strong);
+}
+
+.phone-masthead-brand {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.phone-masthead-sub {
+  font-size: 10px;
+  line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.phone-masthead-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-key);
+  color: var(--text-muted);
+  transition: color var(--ease), background var(--ease);
+}
+
+.icon-btn:hover,
+.icon-btn.active {
+  color: var(--text);
+  background: var(--hover);
+}
+
+.icon-btn.active {
+  color: var(--claret);
+}
+
+.icon-btn svg {
+  width: 20px;
+  height: 20px;
+}
+
+.tape-below {
+  display: block;
+}
+
 .main {
-  padding: 20px 16px calc(96px + env(safe-area-inset-bottom));
+  flex: 1 0 auto;
+  width: 100%;
+  padding: 16px 16px calc(88px + env(safe-area-inset-bottom));
   max-width: var(--content-max);
   margin: 0 auto;
 }
@@ -162,6 +222,55 @@ input {
   border-bottom: 1px solid var(--rule);
 }
 
+/* 3-button keycap sub-bar (Standings/Portfolios/History on phone; Stocks/Market/Calendar on Research) */
+.subbar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 16px;
+  padding-bottom: 2px;
+}
+
+.subbar a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--rule-field);
+  border-radius: var(--radius-key);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 2px 0 var(--key-shadow), inset 0 1px 0 var(--key-highlight);
+  transition: transform var(--ease-press), box-shadow var(--ease-press), border-color var(--ease);
+}
+
+.subbar a:hover {
+  border-color: var(--rule-strong);
+}
+
+.subbar a:active {
+  transform: translateY(2px);
+  box-shadow: 0 0 0 var(--key-shadow);
+}
+
+.subbar a.active {
+  background: var(--text);
+  color: var(--canvas);
+  border-color: var(--text);
+  box-shadow: 0 2px 0 var(--claret);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .subbar a:active {
+    transform: none;
+  }
+}
+
+/* Phone 4-tab sticky bottom bar */
 .tabbar {
   position: fixed;
   left: 0;
@@ -169,7 +278,7 @@ input {
   bottom: 0;
   z-index: 10;
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   padding: 0 0 env(safe-area-inset-bottom);
   background: var(--surface);
   border-top: 1px solid var(--rule-strong);
@@ -181,7 +290,7 @@ input {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 3px;
   min-height: 56px;
   font-size: 11px;
   font-weight: 600;
@@ -189,7 +298,6 @@ input {
   transition: color var(--ease);
 }
 
-/* The active tab: a 2px claret rule along its top edge. */
 .tabbar a.active {
   color: var(--text);
 }
@@ -198,8 +306,8 @@ input {
   content: "";
   position: absolute;
   top: -1px;
-  left: 18%;
-  right: 18%;
+  left: 16%;
+  right: 16%;
   border-top: 2px solid var(--claret);
 }
 
@@ -207,94 +315,412 @@ input {
   color: var(--claret);
 }
 
-.tabbar svg,
-.sidenav svg {
+.tabbar svg {
   width: 20px;
   height: 20px;
 }
 
+/* Quiet colophon footer (hidden on phone where the bottom bar anchors the viewport) */
+.colophon {
+  display: none;
+}
+
+/* Keyboard key badge */
+.kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border: 1px solid var(--rule-field);
+  border-radius: 3px;
+  background: var(--canvas);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1;
+}
+
 @media (min-width: 768px) {
-  .main {
-    padding: 28px 24px 48px;
-  }
-  .tabbar {
+  .phone-masthead,
+  .tabbar,
+  .phone-only {
     display: none;
   }
-  .topnav {
-    display: flex;
-    gap: 4px;
+
+  .masthead-wrap {
+    display: block;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: var(--canvas);
   }
+
+  .edition-bar {
+    background: var(--band);
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .edition-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    max-width: var(--content-max);
+    margin: 0 auto;
+    min-height: 36px;
+    padding: 0 24px;
+  }
+
+  .edition-dateline {
+    flex: none;
+    white-space: nowrap;
+  }
+
+  .edition-tape {
+    display: none;
+  }
+
+  .edition-utils {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: none;
+  }
+
+  .edition-player {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .edition-link {
+    color: var(--text-muted);
+    font-weight: 600;
+    white-space: nowrap;
+    transition: color var(--ease);
+  }
+
+  .edition-link:hover,
+  .edition-link.active {
+    color: var(--text);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .edition-bar .theme-switch {
+    height: 26px;
+    min-width: 26px;
+    padding: 0 8px;
+    font-size: 11px;
+    box-shadow: 0 1px 0 var(--key-shadow);
+  }
+
+  .edition-bar .theme-switch svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .masthead {
+    background: var(--canvas);
+    border-bottom: 2px solid var(--rule-strong);
+  }
+
+  .masthead-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    max-width: var(--content-max);
+    margin: 0 auto;
+    min-height: 58px;
+    padding: 0 24px;
+  }
+
+  .masthead-brand-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: none;
+  }
+
+  .masthead-brand {
+    font-size: 24px;
+  }
+
+  .masthead-lock {
+    display: none;
+  }
+
+  .masthead-nav {
+    display: flex;
+    align-items: stretch;
+    gap: 2px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .masthead-nav a {
+    display: inline-flex;
+    align-items: center;
+    height: 58px;
+    padding: 0 10px;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -2px;
+    color: var(--text-muted);
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: color var(--ease), border-color var(--ease);
+  }
+
+  .masthead-nav a:hover {
+    color: var(--text);
+  }
+
+  .masthead-nav a.active {
+    color: var(--text);
+    border-bottom-color: var(--claret);
+  }
+
+  .cmd-trigger {
+    flex: none;
+    gap: 6px;
+    padding: 0 10px;
+    color: var(--text-muted);
+  }
+
+  .cmd-trigger-icon {
+    display: inline-flex;
+  }
+
+  .cmd-trigger-icon svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .cmd-trigger-label {
+    display: none;
+  }
+
+  .research-subbar {
+    display: inline-flex;
+    grid-template-columns: none;
+    gap: 6px;
+    margin-bottom: 18px;
+  }
+
+  .research-subbar a {
+    min-height: 34px;
+    padding: 0 14px;
+  }
+
+  .main {
+    padding: 24px 24px 48px;
+  }
+
+  .colophon {
+    display: block;
+    background: var(--band);
+    border-top: 1px solid var(--rule);
+    margin-top: auto;
+  }
+
+  .colophon-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    max-width: var(--content-max);
+    margin: 0 auto;
+    min-height: 44px;
+    padding: 0 24px;
+  }
+
+  .colophon-links {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .colophon .theme-switch {
+    height: 26px;
+    min-width: 26px;
+    padding: 0 8px;
+    font-size: 11px;
+    box-shadow: 0 1px 0 var(--key-shadow);
+  }
+
   .hero-num {
     font-size: 32px;
   }
+
   .page-title {
     font-size: 26px;
   }
+
   .page-head {
     margin-bottom: 24px;
   }
 }
 
-.topnav {
-  display: none;
-}
-
 @media (min-width: 1024px) {
-  .topbar {
+  .tape-below {
     display: none;
   }
-  .sidenav {
-    position: fixed;
-    inset: 0 auto 0 0;
-    width: 232px;
-    display: flex;
-    flex-direction: column;
-    gap: 24px;
-    padding: 24px 16px;
-    border-right: 1px solid var(--rule);
-    background: var(--canvas);
+
+  .edition-tape {
+    display: block;
+    flex: 1 1 auto;
+    min-width: 0;
   }
-  .sidenav .brand {
-    padding: 0 10px 14px;
-    border-bottom: 2px solid var(--rule-strong);
+
+  .masthead-brand {
+    font-size: 28px;
   }
-  .navgroup {
-    display: flex;
-    flex-direction: column;
+
+  .masthead-lock {
+    display: inline-flex;
   }
-  .navgroup .micro {
-    padding: 0 10px 6px;
+
+  .masthead-nav {
+    gap: 6px;
   }
-  .navgroup a {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    height: 38px;
-    padding: 0 10px;
-    border-left: 3px solid transparent;
-    color: var(--text-muted);
-    font-weight: 600;
-    transition: background var(--ease), color var(--ease), border-color var(--ease);
+
+  .masthead-nav a {
+    padding: 0 12px;
   }
-  .navgroup a svg {
-    flex: none;
+
+  .cmd-trigger-label {
+    display: inline;
   }
-  .navgroup a:hover {
-    color: var(--text);
-    background: var(--hover);
-  }
-  .navgroup a.active {
-    color: var(--text);
-    background: var(--band);
-    border-left-color: var(--claret);
-  }
-  .navgroup a.active svg {
-    color: var(--claret);
-  }
+
   .main {
-    margin-left: 232px;
-    padding: 32px;
+    padding: 28px 24px 56px;
   }
+}
+
+/* ---------- ⌘K command palette ---------- */
+
+.cmd-back {
+  place-items: start center;
+  padding: 12vh 16px 24px;
+}
+
+.cmd-dialog {
+  width: 100%;
+  max-width: 540px;
+  background: var(--surface);
+  border: 2px solid var(--rule-strong);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: pop-in 180ms var(--ease-out);
+}
+
+.cmd-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px 10px 14px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.cmd-icon {
+  display: inline-flex;
+  color: var(--text-muted);
+  flex: none;
+}
+
+.cmd-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.cmd-input {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  border: 0;
+  background: transparent;
+  font-size: 15px;
+  color: var(--text);
+}
+
+.cmd-input:focus {
+  outline: none;
+}
+
+.cmd-input::placeholder {
+  color: var(--text-muted);
+}
+
+.cmd-esc {
+  padding: 0 4px;
+}
+
+.cmd-list {
+  max-height: min(56vh, 380px);
+  overflow-y: auto;
+  padding: 6px 0;
+}
+
+.cmd-group {
+  padding: 8px 14px 4px;
+}
+
+.cmd-item {
+  width: 100%;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 14px;
+  border: 0;
+  border-left: 3px solid transparent;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  color: var(--text);
+}
+
+.cmd-item.active {
+  background: var(--band);
+  border-left-color: var(--claret);
+}
+
+.cmd-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 60%;
+}
+
+.cmd-empty {
+  margin: 0;
+  padding: 20px 14px;
+  text-align: center;
+}
+
+.cmd-foot {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 14px;
+  background: var(--band);
+  border-top: 1px solid var(--rule);
+  font-size: 11px;
+}
+
+.cmd-foot > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 
 /* ---------- grid ---------- */
@@ -511,8 +937,7 @@ input {
 }
 
 .tabs button,
-.tabs a,
-.topnav a {
+.tabs a {
   height: 36px;
   padding: 0 10px;
   border: 0;
@@ -529,15 +954,13 @@ input {
 }
 
 .tabs button[aria-selected="true"],
-.tabs a.active,
-.topnav a.active {
+.tabs a.active {
   color: var(--text);
   border-bottom-color: var(--claret);
 }
 
 .tabs button:hover,
-.tabs a:hover,
-.topnav a:hover {
+.tabs a:hover {
   color: var(--text);
 }
 
@@ -801,276 +1224,6 @@ a.lrow:hover::before {
   margin: 12px 0 0;
   padding-top: 12px;
   border-top: 1px dashed var(--wheel);
-}
-
-/* The slot machine on the Wheel page (W4). A --wheel body with a row of --jackpot lights,
-   three white reel windows and a payline; a lever on the right from tablet width. */
-.slot {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 14px 14px 16px;
-  border-radius: 18px;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--wheel) 88%, white), color-mix(in srgb, var(--wheel) 78%, black));
-  box-shadow: inset 0 1px 0 var(--key-highlight), 0 10px 24px -12px rgba(15, 23, 42, 0.45);
-}
-
-.slot-lights {
-  display: flex;
-  justify-content: space-between;
-  padding: 0 6px;
-}
-
-.slot-lights i {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--jackpot);
-  box-shadow: 0 0 6px var(--jackpot);
-  animation: bulb 1.3s ease-in-out infinite;
-}
-
-.slot.spinning .slot-lights i {
-  animation-duration: 0.45s;
-}
-
-.slot.won .slot-lights i {
-  animation: bulb-win 0.25s steps(2) 6;
-}
-
-@keyframes bulb {
-  50% {
-    opacity: 0.35;
-    box-shadow: none;
-  }
-}
-
-@keyframes bulb-win {
-  50% {
-    opacity: 0.15;
-  }
-}
-
-.slot-body {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.slot-window {
-  position: relative;
-  flex: 1;
-  min-width: 0;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  padding: 8px;
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--wheel) 55%, black);
-  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.35);
-}
-
-.slot-reel {
-  height: 156px; /* 3 rows of 52px */
-  overflow: hidden;
-  border-radius: 8px;
-  background: linear-gradient(180deg, var(--band), var(--surface) 30%, var(--surface) 70%, var(--band));
-  box-shadow: inset 0 8px 10px -8px rgba(0, 0, 0, 0.35), inset 0 -8px 10px -8px rgba(0, 0, 0, 0.35);
-}
-
-.slot-strip {
-  will-change: transform;
-}
-
-.slot-cell {
-  display: grid;
-  place-items: center;
-  font-family: var(--font-mono);
-  font-size: 19px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  color: var(--text);
-  white-space: nowrap;
-}
-
-.slot-payline {
-  position: absolute;
-  left: 4px;
-  right: 4px;
-  top: 50%;
-  height: 54px;
-  transform: translateY(-50%);
-  border-top: 2px solid var(--jackpot);
-  border-bottom: 2px solid var(--jackpot);
-  background: var(--jackpot-soft);
-  border-radius: 4px;
-  pointer-events: none;
-}
-
-.slot.won .slot-payline {
-  animation: payline-win 1.4s var(--ease-out);
-}
-
-@keyframes payline-win {
-  0%,
-  40% {
-    box-shadow: 0 0 0 3px var(--jackpot-soft), 0 0 22px var(--jackpot);
-  }
-}
-
-.slot-lever {
-  display: none;
-}
-
-/* The roulette wheel on the Wheel page (W4): a static rim and track, a rotor with 37 pockets
-   that turns, a ball on its own orbit, and a hub that shows the stock once the ball stops. */
-.roulette {
-  position: relative;
-  width: min(100%, 320px);
-  aspect-ratio: 1;
-  margin: 4px auto 0;
-  container-type: inline-size;
-  border-radius: 50%;
-  filter: drop-shadow(0 10px 18px rgba(15, 23, 42, 0.28));
-}
-
-.roulette svg,
-.roulette-rotor,
-.roulette-orbit,
-.roulette-base {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-
-.roulette-rotor,
-.roulette-orbit {
-  will-change: transform;
-}
-
-.roulette-ball {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 5%;
-  height: 5%;
-  margin: -2.5% 0 0 -2.5%;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #fff, #d9dde3 60%, #9aa1ab);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
-}
-
-.roulette-hub {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 30%;
-  height: 30%;
-  transform: translate(-50%, -50%);
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: radial-gradient(circle at 40% 35%, var(--surface), var(--band));
-  border: 2px solid var(--jackpot);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
-}
-
-.roulette-ticker {
-  font-family: var(--font-mono);
-  font-weight: 700;
-  font-size: 6.5cqw;
-  letter-spacing: -0.03em;
-  color: var(--text);
-  white-space: nowrap;
-  animation: hub-pop 420ms var(--ease-out);
-}
-
-.roulette.spinning .roulette-ticker {
-  animation: hub-wait 0.9s ease-in-out infinite;
-  color: var(--text-muted);
-}
-
-.roulette.won .roulette-hub {
-  animation: payline-win 1.4s var(--ease-out);
-}
-
-@keyframes hub-pop {
-  from {
-    transform: scale(0.4);
-    opacity: 0;
-  }
-}
-
-@keyframes hub-wait {
-  50% {
-    opacity: 0.35;
-  }
-}
-
-/* Two columns at every width (the Wheel page's narrow side card). */
-.kv-grid.two {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-@media (min-width: 768px) {
-  .slot-lever {
-    position: relative;
-    display: block;
-    flex: none;
-    width: 28px;
-    height: 150px;
-    padding: 0;
-    border: 0;
-    background: none;
-    cursor: pointer;
-  }
-  .slot-lever:disabled {
-    cursor: default;
-  }
-  .slot-stick {
-    position: absolute;
-    left: 11px;
-    bottom: 24px;
-    width: 6px;
-    height: 100px;
-    border-radius: 3px;
-    background: linear-gradient(90deg, var(--border-strong), var(--surface), var(--border-strong));
-    transform-origin: bottom center;
-    transition: transform 200ms var(--ease-out);
-  }
-  .slot-knob {
-    position: absolute;
-    left: 2px;
-    top: 6px;
-    width: 24px;
-    height: 24px;
-    border-radius: 50%;
-    background: radial-gradient(circle at 35% 30%, #fff8, transparent 45%), var(--jackpot);
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
-    transition: transform 200ms var(--ease-out);
-    z-index: 1;
-  }
-  .slot-lever.pulled .slot-knob {
-    transform: translateY(92px);
-  }
-  .slot-lever.pulled .slot-stick {
-    transform: scaleY(-0.1);
-  }
-  .slot-lever::after {
-    /* the lever's base on the side of the machine */
-    content: "";
-    position: absolute;
-    left: 4px;
-    bottom: 14px;
-    width: 20px;
-    height: 14px;
-    border-radius: 4px;
-    background: color-mix(in srgb, var(--wheel) 55%, black);
-  }
-  .slot-cell {
-    font-size: 24px;
-  }
 }
 
 .vs-list {
@@ -1458,17 +1611,6 @@ a.lrow:hover::before {
   white-space: nowrap;
 }
 
-/* Rules link in the top bar: phones only (tablet has the full top nav). */
-.tabbar-rules {
-  padding: 8px 4px;
-}
-
-@media (min-width: 768px) {
-  .tabbar-rules {
-    display: none;
-  }
-}
-
 /* ---------- research (context/RESEARCH_PLAN.md) ---------- */
 
 .input.plain {
@@ -1610,17 +1752,6 @@ a.news-row:hover .lrow-title {
   text-align: center;
 }
 
-/* Research tabs (R3): Stocks / Market / Calendar pills where there's no side nav. */
-.research-tabs {
-  margin-bottom: 12px;
-}
-
-@media (min-width: 1024px) {
-  .research-tabs {
-    display: none;
-  }
-}
-
 /* A link inside a line of text (R4: "Research AVGO" on This week). Underlined in the body
    color, since --accent on small text is below 4.5:1. */
 .text-link {
@@ -1708,35 +1839,27 @@ a.news-row:hover .lrow-title {
   height: 16px;
 }
 
-.topbar-end {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
 /* On phones the switch is icon-only (44px for touch); the label shows from tablet width. */
 @media (max-width: 767px) {
-  .topbar .theme-switch {
+  .phone-masthead .theme-switch {
     width: 44px;
     height: 44px;
     padding: 0;
     border-color: transparent;
     background: transparent;
+    color: var(--text-muted);
     box-shadow: none;
   }
-  .topbar .theme-switch span {
+  .phone-masthead .theme-switch:hover {
+    color: var(--text);
+    background: var(--hover);
+  }
+  .phone-masthead .theme-switch:active {
+    transform: none;
+  }
+  .phone-masthead .theme-switch span {
     display: none;
   }
-}
-
-/* Desktop: the switch sits at the bottom of the nav, above "Signed in". */
-.sidenav .theme-switch {
-  margin: auto 10px 0;
-  align-self: flex-start;
-}
-
-.sidenav .you {
-  margin-top: 0;
 }
 
 /* The brand mark is a dark tile; in dark mode give it a hairline so it doesn't vanish. */
@@ -1926,8 +2049,20 @@ a.news-row:hover .lrow-title {
   }
 }
 
-@media (min-width: 1024px) {
-  .market-strip {
-    margin-left: 232px;
-  }
+/* Inline desktop variant inside the Edition Utility Bar */
+.market-strip-inline {
+  background: transparent;
+  border-bottom: 0;
+  animation: none;
+}
+
+.market-strip-inline .market-strip-inner {
+  max-width: none;
+  min-height: 36px;
+  padding-right: 0;
+}
+
+.market-strip-inline .ms-item {
+  line-height: 36px;
+  padding: 0 14px;
 }

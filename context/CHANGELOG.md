@@ -2,6 +2,18 @@
 
 Every change gets an entry: date, phase or branch, what changed, and the parts it touched. Newest first.
 
+## 2026-12-18 — Redesign RD2: masthead shell, ⌘K quick jump, 4-tab phone nav & hide Wheel UI (branch redesign-rd2)
+
+**What:** Phase RD2 of `context/REDESIGN_PLAN.md` (RD-D4, RD-D5, RD-D6, RD-D10). Replaces the v1 232px desktop sidebar and cramped phone top-bar text links with the broadsheet shell, adds `⌘K` Quick Jump, and retires the Wheel spinner UI while keeping the Wheel backend and silent benchmark untouched.
+
+- **Top Newspaper Masthead (`frontend/src/App.tsx`, `frontend/src/lib/nav.ts`, `frontend/src/components/MarketStrip.tsx`):** Removed the desktop left sidebar completely. Desktop/tablet (`>= 768px`) now uses an Edition Utility Bar (`EDITION WK NN · Day, Date ET`, inline scrolling `MarketStrip` on `>= 1024px`, signed-in player, `Rules`, `ThemeSwitch`), Main Masthead (`Jongstocken`, claret lock countdown badge, horizontal primary nav `Today · Standings · Portfolios · History · Wildcard · Research` with `2px` claret active underline, and `⌘K` Quick Jump trigger), and a quiet Colophon footer.
+- **Global `⌘K` Command Palette (`frontend/src/components/CommandPalette.tsx`):** Opens via `⌘K` / `Ctrl+K`, `/` (guarded against focused form inputs), or the masthead button. Searches your watchlist instantly, Finnhub/allowed tickers with a `250ms` debounce, and all direct routes with keyboard navigation (`↑`/`↓`/`Enter`/`Esc`).
+- **Phone 4-Tab Shell (`< 768px`):** Compact masthead with title + lock subline and icon-only `Rules` + `ThemeSwitch` buttons (`44px` touch targets; zero text links in the top bar), slim market tape below, 4-tab sticky bottom bar (`Today · Standings · Research · Wildcard`), and 3-button keycap sub-bars for Standings (`Standings | Portfolios | History`) and Research (`Stocks | Market | Calendar`, also shown on desktop/tablet Research pages).
+- **Hide Wheel UI (RD-D6):** Removed `Wheel.tsx`, `SlotMachine.tsx`, `RouletteWheel.tsx`, `lib/slot.ts`, `tests/slot.test.ts`, unused `useWheelReel`, Wheel machine CSS (~270 lines), and retired `--jackpot`/`--roulette-*` tokens; removed `/wheel` links from `App.tsx`, `ThisWeek.tsx`, and `Portfolios.tsx`; `/wheel` and `/portfolios?show=wheel` redirect cleanly to `/`. Backend Wheel jobs and `/api/v1/wheel/*` remain untouched.
+- **Tests:** `npm run build` and `npm test` pass (60 tests across 9 files, including 7 new tests in `frontend/tests/navigation.test.ts`).
+
+**Parts touched:** `frontend/src/App.tsx`, `frontend/src/lib/nav.ts` (new), `frontend/src/components/CommandPalette.tsx` (new), `frontend/src/components/MarketStrip.tsx`, `frontend/src/api/hooks.ts`, `frontend/src/screens/ThisWeek.tsx`, `frontend/src/screens/Portfolios.tsx`, `frontend/src/screens/research/parts.tsx`, `frontend/src/styles/app.css`, `frontend/src/styles/tokens.css`, `frontend/tests/navigation.test.ts` (new), deleted `Wheel.tsx`/`SlotMachine.tsx`/`RouletteWheel.tsx`/`lib/slot.ts`/`tests/slot.test.ts`, `context/CHANGELOG.md`.
+
 ## 2026-12-18 — Redesign RD1: design system foundation (branch redesign-rd1)
 
 **What:** Phase RD1 of `context/REDESIGN_PLAN.md` ("Modern Financial Broadsheet"). Replaces v1 SaaS tokens, Inter font, rounded drop-shadow cards, and glassmorphism with the broadsheet visual foundation while keeping all routes, layout shell, and backend contracts intact (those move in RD2–RD6).
