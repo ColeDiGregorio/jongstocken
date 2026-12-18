@@ -1,0 +1,19 @@
+{
+  "status_code": 200,
+  "json": {
+    "ticker": "UPS",
+    "name": "United Parcel Service Inc",
+    "country": "US",
+    "currency": "USD",
+    "estimateCurrency": "USD",
+    "exchange": "NEW YORK STOCK EXCHANGE, INC.",
+    "ipo": "1999-11-10",
+    "marketCapitalization": 92097.10194700002,
+    "logo": "https://static2.finnhub.io/file/publicdatany/finnhubimage/stock_logo/UPS.png",
+    "shareOutstanding": 850.78,
+    "finnhubIndustry": "Logistics & Transportation",
+    "phone": "14048286000",
+    "weburl": "https://www.ups.com/",
+    "floatingShare": 749.19
+  }
+}

@@ -2,6 +2,21 @@
 
 Every change gets an entry: date, phase or branch, what changed, and the parts it touched. Newest first.
 
+## 2026-12-18 — The Wildcard WC1: backend core (branch wildcard-wc1)
+
+**What:** Phase WC1 of context/WILDCARD_PLAN.md (plan merged in PR #32). The Wildcard's tables, its weekly rule draw, its scoring job and its points, all beside the game: lock, finalize, `week_results`, standings, portfolios and the Wheel are unchanged and never wait for it. No API or frontend yet (WC2, WC3).
+
+- Migration `0008` + `db/models.py` (core, for Cole's review): `wildcard_rules`, `wildcard_picks` (wager CHECK 0–5, unique stock per week among Wildcards, refers to the week's rule), `wildcard_pick_history`.
+- `domain/wildcard.py`: the restriction catalog (first letter and length need 150 allowed stocks; sector and market-cap rules only with a Finnhub key), the draw (never last week's kind) and `fits`. Sector groups are one constant, `SECTOR_GROUPS`, checked against 19 newly recorded Finnhub profiles; Real Estate fits no group (a choice made in the build; easy to change).
+- `domain/wildcard_points.py`: Wildcard points (1st +wager, last −wager, middle 0, ties share the higher place), Regular points (+5/+3/+1, missed 0) and both season tables with shared ranks. Never added together.
+- `services/wildcard.py`: jobs `draw_wildcard` (hourly at :05 and on worker start) and `score_wildcard` (hourly at :15 and on start), `reroll`, `rescore_all` (in `cli.py recompute`), `entries` and `week_points`.
+- `services/fetching.py: price_needs`: running Wildcard stocks, fetched after everything the game needs; never held after their week. `services/live.py`: their live quotes.
+- `cli.py`: `run draw_wildcard`, `run score_wildcard`, `wildcard reroll WEEK_ID`; `recompute` also rebuilds the Wildcard. `startup_check.py`: the missing-Finnhub warning also says the Wildcard draws ticker rules only (still a warning, never a refusal).
+- `scripts/record_finnhub_fixtures.py`: 19 more profiles (about 45 requests in all).
+- Tests: 574 passing with Postgres (360 unit). New: 56 unit (draw, floor, `fits` per kind incl. BRK-B and every recorded profile, every points case) and 24 integration (the full week lock → draw → picks → finalize → score with hand-checked points; `week_results` unchanged and recompute unchanged with the Wildcard removed; finalize goes final with a Wildcard price missing; no Finnhub key → ticker rule; missed regular pick, void week, one entrant, stopped stocks; recompute; price order; re-roll and CLI; reruns change nothing); migration test covers 0008.
+
+**Parts touched:** backend/app (domain/wildcard new, domain/wildcard_points new, services/wildcard new, db/models, db/repositories, services/fetching, services/live, jobs/runner, jobs/worker, cli, startup_check), backend/migrations/versions/0008 new, backend/scripts/record_finnhub_fixtures.py, backend/tests (unit/domain/test_wildcard_rules new, test_wildcard_points new, integration/test_wildcard_jobs new, test_migrations; fixtures/finnhub 19 new profiles), context/ (WILDCARD_PLAN, PLAN, ARCHITECTURE, README, CHANGELOG). Core for Cole's review: domain/, db/models, migrations/.
+
 ## 2026-12-18 — Plan: the Wildcard — plan approved; nothing built (branch wildcard-plan)
 
 **What:** New plan context/WILDCARD_PLAN.md (WC-D1–WC-D21, phases WC1–WC3), approved by Cole 2026-12-18. The 2026-12-17 draft made season points the headline of Standings and had finalize wait for Wildcard prices; revision 2 makes the Wildcard an optional side game: its own page and season table, Standings and finalize unchanged, its own draw and scoring jobs, Finnhub only for sector and market-cap rules (no key → ticker rules only), Wildcard and Regular points never added together. Cole took the recommended answers to the open questions: a Wildcard needs a regular pick, a void week has no Wildcard, no combined total, a 0 wager still takes a place, wagers stay visible and editable until the lock. Docs only; no code changes.

@@ -1,7 +1,7 @@
 """Record real Finnhub responses as test fixtures (tests never call Finnhub).
 
 Run by hand, rarely: `uv run python scripts/record_finnhub_fixtures.py [name.json ...]`
-(names record just those files). Uses FINNHUB_API_KEY from .env and about 21 requests (a
+(names record just those files). Uses FINNHUB_API_KEY from .env and about 45 requests (a
 second apart). The key goes in a
 header and responses contain no key. Long lists are cut to keep the fixtures small.
 """
@@ -22,6 +22,27 @@ API = "https://finnhub.io/api/v1"
 REQUESTS = {
     "profile_aapl.json": "/stock/profile2?symbol=AAPL",
     "profile_unknown.json": "/stock/profile2?symbol=NOTAREALXYZ",
+    # The Wildcard's sector groups (context/WILDCARD_PLAN.md): one stock per Finnhub
+    # industry it maps, plus a few it doesn't.
+    "profile_nvda.json": "/stock/profile2?symbol=NVDA",
+    "profile_msft.json": "/stock/profile2?symbol=MSFT",
+    "profile_t.json": "/stock/profile2?symbol=T",
+    "profile_nflx.json": "/stock/profile2?symbol=NFLX",
+    "profile_jnj.json": "/stock/profile2?symbol=JNJ",
+    "profile_amgn.json": "/stock/profile2?symbol=AMGN",
+    "profile_jpm.json": "/stock/profile2?symbol=JPM",
+    "profile_brk_b.json": "/stock/profile2?symbol=BRK.B",
+    "profile_xom.json": "/stock/profile2?symbol=XOM",
+    "profile_nee.json": "/stock/profile2?symbol=NEE",
+    "profile_ko.json": "/stock/profile2?symbol=KO",
+    "profile_amzn.json": "/stock/profile2?symbol=AMZN",
+    "profile_tsla.json": "/stock/profile2?symbol=TSLA",
+    "profile_cat.json": "/stock/profile2?symbol=CAT",
+    "profile_ba.json": "/stock/profile2?symbol=BA",
+    "profile_ups.json": "/stock/profile2?symbol=UPS",
+    "profile_dow.json": "/stock/profile2?symbol=DOW",
+    "profile_fcx.json": "/stock/profile2?symbol=FCX",
+    "profile_pld.json": "/stock/profile2?symbol=PLD",
     "quote_aapl.json": "/quote?symbol=AAPL",
     "quote_brk_b.json": "/quote?symbol=BRK.B",
     "quote_unknown.json": "/quote?symbol=NOTAREALXYZ",

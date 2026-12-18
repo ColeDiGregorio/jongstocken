@@ -1,0 +1,19 @@
+{
+  "status_code": 200,
+  "json": {
+    "ticker": "DOW",
+    "name": "Dow Inc.",
+    "country": "US",
+    "currency": "USD",
+    "estimateCurrency": "USD",
+    "exchange": "NEW YORK STOCK EXCHANGE, INC.",
+    "ipo": "2019-03-20",
+    "marketCapitalization": 18639.960930063924,
+    "logo": "https://static2.finnhub.io/file/publicdatany/finnhubimage/stock_logo/DOW.png",
+    "shareOutstanding": 723.88,
+    "finnhubIndustry": "Chemicals",
+    "phone": "13026587581",
+    "weburl": "https://investors.dow.com/",
+    "floatingShare": 722.31
+  }
+}

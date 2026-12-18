@@ -36,6 +36,9 @@ Docker Compose with three containers: `db` (Postgres 16), `api` (FastAPI), `work
 | research_views | Research section only (not a fact): shared recently viewed stocks, one row per ticker |
 | watchlist_items | Research section only (not a fact): each player's own watchlist, primary key (participant, ticker), at most 25 |
 | wheel_picks | The Wheel (WHEEL_PLAN.md): its random stock per week (a fact: the spin), plus its prices and return (derived, NULL until scored). The game never reads it |
+| wildcard_rules | The Wildcard (WILDCARD_PLAN.md): the week's restriction (kind, params, label, drawn_at). A fact. The game never reads it |
+| wildcard_picks | The Wildcard: each player's stock and wager (0–5) and what Finnhub said (`check`), facts; prices and return derived (NULL until scored, and for a pick not entered). Unique (week, participant) and (week, security); refers to `wildcard_rules` |
+| wildcard_pick_history | The Wildcard: every stock or wager change before the lock |
 
 Portfolios and standings are computed from the facts, never stored by hand.
 
@@ -106,6 +109,8 @@ Schema details worth knowing (`backend/app/db/models.py`, migration `0002`):
 | finalize_week | hourly | a locked week's last day, from 7:00 PM |
 | spin_wheel | hourly at :05 | a locked week the Wheel hasn't spun |
 | score_wheel | hourly at :10 | a final or void week with a spin and no Wheel return |
+| draw_wildcard | hourly at :05 | a week taking picks (open, before its lock) without a Wildcard rule |
+| score_wildcard | hourly at :15 | a final week with an entered Wildcard pick and no return |
 
 ## The Wheel (WHEEL_PLAN.md, W1–W4)
 
@@ -115,6 +120,14 @@ Schema details worth knowing (`backend/app/db/models.py`, migration `0002`):
 - **Result** (`score_wheel`, job): once the week is final or void, fills its prices, then `pick_return` from stored bars into `start_price`, `end_price`, `return_pct`. A stock that stopped before the week leaves it NULL (sat out). `rescore_all` (cli.py recompute) rebuilds from stored prices.
 - **Prices:** `price_needs` adds the Wheel's stocks (running with the running picks; held forever after, void weeks included). `running_securities` adds its running stock for live quotes.
 - **Reading it** (W2, `services/wheel_board.py`): `wheel_week` (the `wheel` block in week views and weekly standings: waiting / spun / sat_out / no_spin), `week_outcomes` (each player's `vs_wheel`), `wheel_scoreboard` (overall or a month; pure `domain/wheel.py: versus`, `scoreboard` on effective returns), `wheel_portfolio` (`WheelPosition`s valued by `services/valuation.value_positions`, which takes anything with `key`, `legs`, `bought_on`). Router `api/wheel.py`: `/wheel/scoreboard`, `/wheel/portfolio`; and for the Wheel page's slot machine (W4, `services/wheel_machine.py`): `/wheel/pull` (a random stock just for fun, never stored) and `/wheel/reel` (tickers for the reels). `/weeks/running` adds the Wheel's return so far (`running._row` with no participant).
+
+## The Wildcard (WILDCARD_PLAN.md, WC1)
+
+- An optional side game beside the weekly pick. Tables `wildcard_rules`, `wildcard_picks`, `wildcard_pick_history` (migration 0008). The game's lock, finalize, scoring, standings and portfolios never read them and never wait for them; `lifecycle.py` and `results.py` don't know it exists.
+- `domain/wildcard.py` (pure): `Rule(kind, params, label)`; `count_tickers` / `candidate_rules` (ticker rules need 150 active allowed stocks; sector and market-cap rules only with Finnhub); `draw(rules, last_kind, rng, exclude)` (a kind first, never last week's unless nothing else is left, then a rule); `fits(rule, ticker, profile)` (`ticker_letters`: BRK-B → BRK; `SECTOR_GROUPS` maps Finnhub's `finnhubIndustry`; `CAP_BANDS` in dollars).
+- `domain/wildcard_points.py` (pure): `places` (1, 1, 3), `wildcard_points` (1st +wager, last = place equal to the number of entrants −wager, else 0; under 2 entrants 0), `regular_points` (+5/+3/+1, missed 0), `wildcard_season`, `regular_season` (shared ranks). Points are computed on request, never stored, and never added together.
+- `services/wildcard.py`: `draw_due_weeks` (job `draw_wildcard`; `finnhub_configured()` from `FINNHUB_API_KEY`; `RNG = secrets.SystemRandom()`, tests replace it), `reroll` (`cli.py wildcard reroll WEEK_ID`: open week, before the lock, no Wildcard picks), `entries` (entered = regular pick not missed in `week_results`, Wildcard stock didn't stop before the week; so a void week has none), `score_due_weeks` (job `score_wildcard`: fetches missing prices, `pick_return` into the pick; a missing price only delays the Wildcard), `rescore_all` (`cli.py recompute`), `week_points` (places and points for one week: `waiting` / `scoring` / `scored`).
+- **Prices:** `price_needs` adds running Wildcard stocks last (`Need.wildcard_only`), only while the week is locked; never held afterwards. `running_securities` adds them for live quotes.
 
 ## Standings, portfolios and rollovers (phase 8)
 

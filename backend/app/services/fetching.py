@@ -6,6 +6,8 @@ What needs prices:
   position has held (the pick's stock, then each rollover), from the day it was bought.
 - The Wheel's stocks (context/WHEEL_PLAN.md): its running stock with the running picks,
   then every stock it has landed on, held forever like a pick.
+- The Wildcard's running stocks (context/WILDCARD_PLAN.md): last of all, so they never take
+  the game's requests first; never held after their week (score_wildcard fills any gap).
 
 Rollovers waiting for their buy-day open get their start price once it is stored.
 
@@ -52,10 +54,12 @@ class Need:
     security: Security  # the stock under its newest ticker
     first: date  # earliest day whose price is needed
     running: bool  # held by a running pick (fetched first)
+    wildcard_only: bool = False  # needed only by a running Wildcard pick (fetched last)
 
 
 def price_needs(session: Session) -> list[Need]:
-    """Every stock whose prices the game needs, running picks first, then by ticker."""
+    """Every stock whose prices the game needs, running picks first, then by ticker; then
+    stocks only a running Wildcard pick needs."""
     weeks = {w.id: w for w in repo.list_weeks_by_status(session, "locked", "final")}
     needs: dict[int, Need] = {}
 
@@ -75,7 +79,12 @@ def price_needs(session: Session) -> list[Need]:
     for spun in repo.list_wheel_picks(session, wheel_weeks):
         week = wheel_weeks[spun.week_id]
         add(session.get_one(Security, spun.security_id), week.start_date, week.status == "locked")
-    return sorted(needs.values(), key=lambda n: (not n.running, n.security.ticker))
+    running = [w for w in weeks.values() if w.status == "locked"]
+    for wild in repo.list_wildcard_picks(session, [w.id for w in running]):
+        target = current_security(session, session.get_one(Security, wild.security_id))
+        if target.id not in needs:
+            needs[target.id] = Need(target, weeks[wild.week_id].start_date, True, True)
+    return sorted(needs.values(), key=lambda n: (n.wildcard_only, not n.running, n.security.ticker))
 
 
 @dataclass

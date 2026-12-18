@@ -27,6 +27,9 @@ from app.db.models import (
     Week,
     WeekResult,
     WheelPick,
+    WildcardPick,
+    WildcardPickHistory,
+    WildcardRule,
 )
 
 # --- participants -------------------------------------------------------------------------
@@ -476,3 +479,111 @@ def add_wheel_pick(
     session.add(row)
     session.flush()
     return row
+
+
+# --- the Wildcard -------------------------------------------------------------------------
+
+
+def active_tickers(session: Session) -> Sequence[str]:
+    """Tickers of every stock the players can pick right now."""
+    return session.scalars(
+        select(Security.ticker)
+        .where(Security.status == "active", Security.last_trade_date.is_(None))
+        .order_by(Security.ticker)
+    ).all()
+
+
+def get_wildcard_rule(session: Session, week_id: int) -> WildcardRule | None:
+    return session.get(WildcardRule, week_id)
+
+
+def list_wildcard_rules(session: Session, week_ids: Iterable[int]) -> Sequence[WildcardRule]:
+    return session.scalars(
+        select(WildcardRule)
+        .where(WildcardRule.week_id.in_(list(week_ids)))
+        .order_by(WildcardRule.week_id)
+    ).all()
+
+
+def save_wildcard_rule(
+    session: Session, *, week_id: int, kind: str, params: dict, label: str, at: datetime
+) -> WildcardRule:
+    """Add the week's rule, or replace it (a re-roll)."""
+    row = get_wildcard_rule(session, week_id)
+    if row is None:
+        row = WildcardRule(week_id=week_id)
+        session.add(row)
+    row.kind, row.params, row.label, row.drawn_at = kind, dict(params), label, at
+    session.flush()
+    return row
+
+
+def get_wildcard_pick(session: Session, week_id: int, participant_id: int) -> WildcardPick | None:
+    return session.scalar(
+        select(WildcardPick).where(
+            WildcardPick.week_id == week_id, WildcardPick.participant_id == participant_id
+        )
+    )
+
+
+def list_wildcard_picks(
+    session: Session, week_ids: Iterable[int] | None = None
+) -> Sequence[WildcardPick]:
+    stmt = select(WildcardPick).order_by(WildcardPick.week_id, WildcardPick.participant_id)
+    if week_ids is not None:
+        stmt = stmt.where(WildcardPick.week_id.in_(list(week_ids)))
+    return session.scalars(stmt).all()
+
+
+def save_wildcard_pick(
+    session: Session,
+    *,
+    week_id: int,
+    participant_id: int,
+    security_id: int,
+    wager: int,
+    check: dict | None,
+    at: datetime,
+) -> WildcardPick:
+    """Create the Wildcard pick or change its stock or wager, and log the change. Lock,
+    rule and ticker checks are the service's job."""
+    pick = get_wildcard_pick(session, week_id, participant_id)
+    if pick is None:
+        pick = WildcardPick(
+            week_id=week_id,
+            participant_id=participant_id,
+            security_id=security_id,
+            wager=wager,
+            check=check,
+            submitted_at=at,
+            updated_at=at,
+        )
+        session.add(pick)
+        session.flush()
+        old_security_id, old_wager = None, None
+    elif pick.security_id == security_id and pick.wager == wager:
+        return pick
+    else:
+        old_security_id, old_wager = pick.security_id, pick.wager
+        pick.security_id, pick.wager, pick.check, pick.updated_at = security_id, wager, check, at
+        session.flush()
+    session.add(
+        WildcardPickHistory(
+            wildcard_pick_id=pick.id,
+            old_security_id=old_security_id,
+            new_security_id=security_id,
+            old_wager=old_wager,
+            new_wager=wager,
+            changed_at=at,
+        )
+    )
+    session.flush()
+    return pick
+
+
+def list_wildcard_pick_history(session: Session, pick_id: int) -> Sequence[WildcardPickHistory]:
+    return session.scalars(
+        select(WildcardPickHistory)
+        .where(WildcardPickHistory.wildcard_pick_id == pick_id)
+        .order_by(WildcardPickHistory.changed_at, WildcardPickHistory.id)
+    ).all()

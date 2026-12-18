@@ -1,0 +1,19 @@
+{
+  "status_code": 200,
+  "json": {
+    "ticker": "NEE",
+    "name": "NextEra Energy, Inc.",
+    "country": "US",
+    "currency": "USD",
+    "estimateCurrency": "USD",
+    "exchange": "NEW YORK STOCK EXCHANGE, INC.",
+    "ipo": "1950-02-15",
+    "marketCapitalization": 170573.88171425034,
+    "logo": "https://static2.finnhub.io/file/publicdatany/finnhubimage/stock_logo/NEE.png",
+    "shareOutstanding": 2097.31,
+    "finnhubIndustry": "Utilities",
+    "phone": "15616946333",
+    "weburl": "https://www.nexteraenergy.com",
+    "floatingShare": 2094.66
+  }
+}

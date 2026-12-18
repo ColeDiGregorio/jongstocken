@@ -13,7 +13,7 @@ Read in this order:
 7. **[DEPLOY.md](DEPLOY.md)** — running it on the L480 behind Cloudflare Tunnel + Access, backups, updates.
 8. **[RESEARCH_PLAN.md](RESEARCH_PLAN.md)** — the Research section (Finnhub): a separate part of the site for looking up stocks. Phases R1–R7 are done and live.
 9. **[WHEEL_PLAN.md](WHEEL_PLAN.md)** — the Wheel: a random-stock benchmark every week; tracks who lost to it. W1–W4 done and merged (PRs #26–#29).
-10. **[WILDCARD_PLAN.md](WILDCARD_PLAN.md)** — the Wildcard: an optional side game each week (a random restriction, a pick that fits it, a 0–5 point wager) with its own page and season points. The game and Standings don't change. Plan approved 2026-12-18; WC1–WC3 not started.
+10. **[WILDCARD_PLAN.md](WILDCARD_PLAN.md)** — the Wildcard: an optional side game each week (a random restriction, a pick that fits it, a 0–5 point wager) with its own page and season points. The game and Standings don't change. Plan approved 2026-12-18; WC1 built, waiting for confirmation; WC2–WC3 not started.
 
 New contributors: start with **[../CONTRIBUTING.md](../CONTRIBUTING.md)** (setup, adding a feature, sending it to Cole) and **[HOW_IT_WORKS.md](HOW_IT_WORKS.md)** (a short tour of the code and where changes go).
 
@@ -50,7 +50,7 @@ Load tickers and open the game's first week with the admin CLI (`DATE` = any day
 
 ```bash
 docker compose exec worker python -m app.cli open-first-week 2026-12-08
-docker compose exec worker python -m app.cli --help    # weeks, run JOB, flags, rename, delist, refetch, recompute, spin
+docker compose exec worker python -m app.cli --help    # weeks, run JOB, flags, rename, delist, refetch, recompute, spin, wildcard reroll
 ```
 
 For a quick dev database, `docker compose exec api python -m scripts.dev_seed` loads tickers and opens whichever week takes picks right now, even if weeks already exist (refuses `ENV=prod`).
