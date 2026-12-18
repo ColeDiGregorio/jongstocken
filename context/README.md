@@ -13,7 +13,7 @@ Read in this order:
 7. **[DEPLOY.md](DEPLOY.md)** — running it on the L480 behind Cloudflare Tunnel + Access, backups, updates.
 8. **[RESEARCH_PLAN.md](RESEARCH_PLAN.md)** — the Research section (Finnhub): a separate part of the site for looking up stocks. Phases R1–R7 are done and live.
 9. **[WHEEL_PLAN.md](WHEEL_PLAN.md)** — the Wheel: a random-stock benchmark every week; tracks who lost to it. W1–W4 done and merged (PRs #26–#29).
-10. **[WILDCARD_PLAN.md](WILDCARD_PLAN.md)** — the Wildcard: an optional side game each week (a random restriction, a pick that fits it, a 0–5 point wager) with its own page and season points. The game and Standings don't change. Plan approved 2026-12-18; WC1 and WC2 done (PRs #33, #34); WC3 (frontend) built, waiting for confirmation.
+10. **[WILDCARD_PLAN.md](WILDCARD_PLAN.md)** — the Wildcard: an optional side game each week (a random restriction, a pick that fits it, a 0–5 point wager) with its own page and season points. The game and Standings don't change. Plan approved 2026-12-18; WC1–WC3 done and merged (PRs #33–#35); deployed 2026-12-18.
 
 New contributors: start with **[../CONTRIBUTING.md](../CONTRIBUTING.md)** (setup, adding a feature, sending it to Cole) and **[HOW_IT_WORKS.md](HOW_IT_WORKS.md)** (a short tour of the code and where changes go).
 

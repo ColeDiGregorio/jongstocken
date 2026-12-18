@@ -2,6 +2,12 @@
 
 Every change gets an entry: date, phase or branch, what changed, and the parts it touched. Newest first.
 
+## 2026-12-18 — Docs: last deploy is PR #35 (branch docs-deployed-pr35)
+
+**What:** The Wildcard (PRs #30–#35) was deployed 2026-12-18 with `deploy/release.sh`, after a database backup (`jongstocken-20261218T152308Z.dump`, copied to Google Drive). On the server: checkout at #35 (`1eecb48`), migration 0007 → 0008 ran, api and worker healthy, no warnings; the worker drew week 3's Wildcard, "Tickers starting with S". PLAN's handoff, README and WILDCARD_PLAN now say WC1–WC3 are done and deployed. Docs only; no code changes.
+
+**Parts touched:** context/ (PLAN, README, WILDCARD_PLAN, CHANGELOG).
+
 ## 2026-12-18 — The Wildcard WC3: frontend (branch wildcard-wc3)
 
 **What:** Phase WC3 of context/WILDCARD_PLAN.md (WC2 merged by Cole in PR #34). The Wildcard on the site: a card on This week to enter it, its own page with the season tables, a section on a week's page, and its rules. No backend changes. With no Wildcard drawn, This week, Standings and History look as before (apart from the new nav entry and Standings' one-line link).
