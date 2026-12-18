@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Link } from "react-router";
 
 import { ApiError } from "../api/client";
 import { hasResults, useMe, useStandings, useWeekly, useWeeks, useWheelScoreboard } from "../api/hooks";
@@ -8,6 +9,7 @@ import { LostBadge, WheelTick, vsWords, wheelWeekMeta } from "../components/Whee
 import { day, money, monthName, pct, range } from "../lib/format";
 import { stockHref } from "../lib/research";
 import { WHEEL_NAME, WHEEL_REF, notComparedText, record } from "../lib/wheel";
+import { WILDCARD_NAME } from "../lib/wildcard";
 
 type Period = "weekly" | "monthly" | "overall";
 type Metric = "sum" | "wins" | "value";
@@ -54,6 +56,9 @@ export default function Standings() {
       ) : (
         <TableView period="overall" />
       )}
+      <p className="meta" style={{ margin: "16px 0 0" }}>
+        The {WILDCARD_NAME} side game has its own table: <Link className="text-link" to="/wildcard">{WILDCARD_NAME} points</Link>
+      </p>
     </>
   );
 }

@@ -2,6 +2,19 @@
 
 Every change gets an entry: date, phase or branch, what changed, and the parts it touched. Newest first.
 
+## 2026-12-18 — The Wildcard WC3: frontend (branch wildcard-wc3)
+
+**What:** Phase WC3 of context/WILDCARD_PLAN.md (WC2 merged by Cole in PR #34). The Wildcard on the site: a card on This week to enter it, its own page with the season tables, a section on a week's page, and its rules. No backend changes. With no Wildcard drawn, This week, Standings and History look as before (apart from the new nav entry and Standings' one-line link).
+
+- **This week:** a Wildcard card under the Wheel's, shown once a rule is drawn: the rule, your Wildcard (ticker with a live "fits?" check, a 0–5 wager, Change / Keep like the pick; "make your regular pick first" without one), everyone's picks and wagers, and the running week's places so far (provisional) or its points once scored.
+- **New page `/wildcard`:** Wildcard points, then Regular points (+5/+3/+1; never added together), a season switcher, and each week's rule and points linking to the week. In the desktop and tablet nav ("Wildcard", new card icon) and as a phone top-bar link.
+- **Week detail:** a Wildcard card under the Wheel's: picks and wagers, then places, returns and points; "Not entered" with the reason.
+- **Standings:** unchanged, plus one line linking to the Wildcard page. **Rules:** a new "The Wildcard" section.
+- Error words for the Wildcard's codes in `lib/format.ts`; the API's own words for a rule miss ("MSFT doesn't start with A.") and a taken stock.
+- Tests: frontend 48 passing (4 new in `tests/wildcard.test.ts`: points and wager words, places so far with shared places at 8 decimals, seasons, error words). Backend unchanged (590 passing). Checked on the local stack at 390 px and 1280 px, light and dark: entering a Wildcard (rule miss, not-allowed stock, fits, save, wager-only change), and running and scored weeks with mocked API data.
+
+**Parts touched:** frontend/src (App, api/types, api/hooks, lib/format, lib/wildcard new, components/WildcardParts new, components/ui (one icon), screens/ThisWeek, screens/Wildcard new, screens/WeekDetail, screens/Standings, screens/Rules), frontend/tests/wildcard.test.ts new, context/ (WILDCARD_PLAN, PLAN, ARCHITECTURE, DESIGN, README, CHANGELOG). Core for Cole's review: frontend/src/api (types, hooks) and components/ui (the new `Icons.wildcard`).
+
 ## 2026-12-18 — The Wildcard WC2: API (branch wildcard-wc2)
 
 **What:** Phase WC2 of context/WILDCARD_PLAN.md (WC1 merged by Cole in PR #33). Making a Wildcard pick, checking a stock against the rule, the Wildcard in week views, and a season's tables. No new tables or migrations. Standings and every existing field are unchanged.

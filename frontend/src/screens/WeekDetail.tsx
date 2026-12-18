@@ -1,10 +1,12 @@
 import { Link, useParams } from "react-router";
 
-import { hasResults, useWeek, useWeekly } from "../api/hooks";
+import { hasResults, useMe, useWeek, useWeekly } from "../api/hooks";
 import { Avatar, Badge, Card, Empty, ErrorNote, Monogram, Return, Row, SkeletonRows } from "../components/ui";
 import { LostBadge, WheelRow, vsWords } from "../components/WheelParts";
+import { StatusBadge, WildcardPickRows, WildcardPlaceRows } from "../components/WildcardParts";
 import { price, range, when, whenLong } from "../lib/format";
 import { WHEEL_NAME, WHEEL_REF } from "../lib/wheel";
+import { WILDCARD_NAME } from "../lib/wildcard";
 
 export default function WeekDetail() {
   const id = Number(useParams().weekId);
@@ -12,6 +14,7 @@ export default function WeekDetail() {
   const done = week.data ? hasResults(week.data) : false;
   const results = useWeekly(done ? id : null);
   const open = week.data?.accepting_picks ?? false;
+  const me = useMe();
 
   return (
     <>
@@ -68,6 +71,25 @@ export default function WeekDetail() {
             <p className="meta" style={{ margin: "12px 0 0" }}>
               A random stock nobody picked, drawn when picks lock. A benchmark: it never wins a week{done && !results.data?.void ? `; each of you beat it, lost to it or tied it by return` : ""}.
               {results.data?.void ? ` Nobody picked, so nobody has a result against ${WHEEL_REF}.` : ""}
+            </p>
+          </Card>
+        )}
+        {week.data?.wildcard.rule && (
+          <Card label={`${WILDCARD_NAME} · ${week.data.wildcard.rule.label}`} right={<StatusBadge status={week.data.wildcard.status} />}>
+            {week.data.wildcard.picks.length === 0 ? (
+              <Empty>{open ? "No Wildcard picks yet." : "Nobody entered the Wildcard this week."}</Empty>
+            ) : week.data.wildcard.status === "open" ? (
+              <WildcardPickRows picks={week.data.wildcard.picks} meId={me.data?.id} />
+            ) : (
+              <WildcardPlaceRows picks={week.data.wildcard.picks} scored={week.data.wildcard.status === "scored"} meId={me.data?.id} />
+            )}
+            <p className="meta" style={{ margin: "12px 0 0" }}>
+              {week.data.wildcard.status === "scored"
+                ? "Places by return among entrants: 1st won its wager, last lost it, anyone between 0. Ties share the higher place."
+                : week.data.wildcard.status === "scoring"
+                  ? "Points once every entered stock has its prices."
+                  : "Places and points after the week ends. A side game: the results above don't change."}{" "}
+              <Link className="text-link" to="/wildcard">Season table</Link>
             </p>
           </Card>
         )}

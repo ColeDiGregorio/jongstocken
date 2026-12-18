@@ -117,6 +117,13 @@ export const ERROR_MESSAGES: Record<string, string> = {
   unknown_ticker: "We couldn't find that stock.",
   watchlist_full: "Your watchlist holds 25 stocks. Remove one to add another.",
   invalid_range: "That date range is too long.",
+  wildcard_not_drawn: "This week's Wildcard rule hasn't been drawn yet. Check back soon.",
+  regular_pick_required: "Make your regular pick first.",
+  invalid_wager: "Wager a whole number of points from 0 to 5.",
+  wildcard_unverifiable: "Finnhub has no company profile for that stock, so it can't be checked. Pick another.",
+  wildcard_check_unavailable: "The stock can't be checked right now. Try again in a minute.",
+  not_your_pick: "You can only change your own pick.",
+  invalid_season: "There's no such season.",
 };
 
 export const errorMessage = (code: string | undefined) =>

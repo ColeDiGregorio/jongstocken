@@ -1,7 +1,8 @@
 // The game rules in plain words; keep in step with context/PLAN.md ("Game rules", "Scoring")
-// and context/WHEEL_PLAN.md (the Wheel).
+// context/WHEEL_PLAN.md (the Wheel) and context/WILDCARD_PLAN.md (the Wildcard).
 import { Card } from "../components/ui";
 import { WHEEL_NAME, WHEEL_REF } from "../lib/wheel";
+import { WILDCARD_NAME } from "../lib/wildcard";
 
 export default function Rules() {
   return (
@@ -43,6 +44,16 @@ export default function Rules() {
             <li>It has its own portfolio: $1 in every stock it lands on, held forever. If its stock stops trading, that stays cash; nobody rolls it over.</li>
             <li>Its page has a slot machine: it replays this week's spin, and you can pull the lever for a random stock just for fun. A pull never counts for anything.</li>
             <li>A drawn stock must have traded on each of the 5 trading days before the lock, or it spins again. In a void week, or a week it couldn't spin, nobody has a result against it.</li>
+          </ul>
+          <h2>The {WILDCARD_NAME}</h2>
+          <ul>
+            <li>An optional side game each week. When a week opens, the site draws a rule: tickers starting with a letter, tickers of a length, a sector, or a company size. It's never the same kind of rule two weeks running.</li>
+            <li>Make your regular pick first. Then you may pick one stock that fits the rule and wager 0 to 5 points. It can be the same stock as any regular pick, but not someone else's {WILDCARD_NAME}.</li>
+            <li>{WILDCARD_NAME} picks and wagers show as soon as they're in, and you can change them until the lock, with your regular pick.</li>
+            <li>Places go by return over the same week as the regular picks. 1st wins its wager, last loses its wager, anyone between gets 0. Ties share the higher place. With only one entrant, nobody wins or loses. A wager of 0 still takes a place.</li>
+            <li>No {WILDCARD_NAME} pick means 0. If your regular pick counts as missed, or your {WILDCARD_NAME} stock stops trading before the week starts, you're not entered: 0, nothing lost.</li>
+            <li>Sector and company-size rules are checked against Finnhub's company profile when you save your pick. That check is kept and is final, even if the company's size moves during the week.</li>
+            <li>Its page has two season tables, by the calendar year a week ends in: {WILDCARD_NAME} points, and Regular points (+5, +3 and +1 by your place each week, a missed pick 0). They're never added together, and Standings, winners and portfolios don't change.</li>
           </ul>
           <h2>Time</h2>
           <p>Everything runs on New York time and the NYSE calendar, holidays included.</p>

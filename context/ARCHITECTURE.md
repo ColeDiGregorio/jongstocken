@@ -130,6 +130,7 @@ Schema details worth knowing (`backend/app/db/models.py`, migration `0002`):
 - **Prices:** `price_needs` adds running Wildcard stocks last (`Need.wildcard_only`), only while the week is locked; never held afterwards. `running_securities` adds them for live quotes.
 
 - **API (WC2)**, router `api/wildcard.py`: `PUT /weeks/{id}/wildcard/{participant_id}` (`services/wildcard_picks.py: submit_wildcard`: own pick, same window as picks, rule drawn, regular pick first, wager 0–5, allowed, not another player's Wildcard, fits; sector and market-cap rules ask `Research.company` (the profile cache) and save what it said in `wildcard_picks.check`; a wager-only change keeps it), `GET /wildcard/check` (the picker), `GET /wildcard/season/{year}` (`services/wildcard_board.py: season`). Week views carry a `wildcard` block (`wildcard_board.wildcard_week`; `/weeks/running` adds returns so far through `running.live_row`). Standings never read any of it.
+- **Frontend (WC3):** page `/wildcard` (`screens/Wildcard.tsx`, from `/wildcard/season/{year}`), a Wildcard card on This week and on a week's detail page; display only, apart from the running week's places so far (`lib/wildcard.ts: placesSoFar`, provisional, like the Wheel's Ahead / Behind).
 
 ## Standings, portfolios and rollovers (phase 8)
 
