@@ -1,6 +1,6 @@
 # The Wildcard — Build Plan v1
 
-2026-12-17 · @Cole · Status: **Plan approved by Cole 2026-12-18 (WC-D1–WC-D21).** Revision 2 made the Wildcard an add-on to the game, not a change to it. Nothing built.
+2026-12-17 · @Cole · Status: **Plan approved by Cole 2026-12-18 (WC-D1–WC-D21).** Revision 2 made the Wildcard an add-on to the game, not a change to it. WC1–WC3 done and merged (PRs #33–#35); deployed 2026-12-18.
 
 **The Wildcard is an optional side game each week, beside the game we have now.** The site draws a random restriction (for example "Technology stocks only" or "Four-letter tickers"); each player may pick one stock that fits it and wager 0–5 points. It keeps its own points and its own leaderboard, on its own page, like the Wheel. The weekly pick, its results and Standings work exactly as today.
 
@@ -12,7 +12,7 @@
 | --- | --- | --- |
 | WC1 | Backend core: tables, rule draw, Wildcard scoring job, points | Done (merged by Cole 2026-12-18; PR #33) |
 | WC2 | API: Wildcard picks, week views, Wildcard season table | Done (merged by Cole 2026-12-18; PR #34) |
-| WC3 | Frontend: Wildcard card, Wildcard page, Rules | Built, waiting for confirmation (branch `wildcard-wc3`) |
+| WC3 | Frontend: Wildcard card, Wildcard page, Rules | Done (merged by Cole 2026-12-18; PR #35) |
 
 Same workflow as the game: one phase at a time, each on its own branch, with a CHANGELOG entry and manual test steps, then stop for Cole's confirmation.
 
