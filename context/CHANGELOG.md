@@ -2,6 +2,12 @@
 
 Every change gets an entry: date, phase or branch, what changed, and the parts it touched. Newest first.
 
+## 2026-12-18 — Docs: sector groups kept as built (branch docs-sector-groups)
+
+**What:** Cole decided to keep the Wildcard's sector groups as built in WC1: Media in Consumer, Telecommunication in Technology, Chemicals and Metals & Mining in Industrials, Real Estate in no group. Recorded in PLAN's decisions and WILDCARD_PLAN. Docs only; no code changes.
+
+**Parts touched:** context/ (PLAN, WILDCARD_PLAN, CHANGELOG).
+
 ## 2026-12-18 — Docs: last deploy is PR #35 (branch docs-deployed-pr35)
 
 **What:** The Wildcard (PRs #30–#35) was deployed 2026-12-18 with `deploy/release.sh`, after a database backup (`jongstocken-20261218T152308Z.dump`, copied to Google Drive). On the server: checkout at #35 (`1eecb48`), migration 0007 → 0008 ran, api and worker healthy, no warnings; the worker drew week 3's Wildcard, "Tickers starting with S". PLAN's handoff, README and WILDCARD_PLAN now say WC1–WC3 are done and deployed. Docs only; no code changes.
