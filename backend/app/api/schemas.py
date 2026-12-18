@@ -10,6 +10,8 @@ from app.db.models import Participant, Week
 from app.domain.calendar import to_eastern
 from app.services.weeks import PickView, WeekView
 from app.services.wheel_board import WheelWeekView
+from app.services.wildcard import Seen
+from app.services.wildcard_board import WildcardPickView, WildcardWeekView
 
 
 class ParticipantOut(BaseModel):
@@ -87,12 +89,94 @@ class WheelWeekOut(BaseModel):
         )
 
 
+class WildcardRuleOut(BaseModel):
+    kind: Literal["ticker_starts", "ticker_length", "sector", "market_cap"]
+    label: str  # what players see, e.g. "Four-letter tickers"
+    params: dict  # e.g. {"letter": "A"}, {"length": 4}, {"group": "technology"}
+    drawn_at: datetime
+
+
+class SeenOut(BaseModel):
+    """What Finnhub said when the stock was checked (sector and market-cap rules)."""
+
+    industry: str | None
+    market_cap: Decimal | None  # dollars
+    as_of: datetime | None
+
+    @classmethod
+    def of(cls, s: Seen | None) -> "SeenOut | None":
+        return (
+            None if s is None else cls(industry=s.industry, market_cap=s.market_cap, as_of=s.as_of)
+        )
+
+
+class WildcardPickOut(BaseModel):
+    participant: ParticipantOut
+    ticker: str
+    wager: int
+    seen: SeenOut | None  # None for a ticker rule
+    submitted_at: datetime
+    updated_at: datetime
+    entered: bool | None  # null until the week is final
+    why_not: Literal["missed_regular_pick", "stopped_before_week"] | None
+    start_price: Decimal | None  # official, once scored
+    end_price: Decimal | None
+    return_pct: Decimal | None
+    place: int | None  # among entrants, once scored
+    points: int | None  # once scored; 0 when not entered
+
+    @classmethod
+    def fields(cls, v: WildcardPickView) -> dict:
+        return dict(
+            participant=ParticipantOut.of(v.participant),
+            ticker=v.ticker,
+            wager=v.wager,
+            seen=SeenOut.of(v.seen),
+            submitted_at=to_eastern(v.submitted_at),
+            updated_at=to_eastern(v.updated_at),
+            entered=v.entered,
+            why_not=v.why_not,
+            start_price=v.start_price,
+            end_price=v.end_price,
+            return_pct=v.return_pct,
+            place=v.place,
+            points=v.points,
+        )
+
+
+class WildcardWeekOut(BaseModel):
+    """The Wildcard in one week (context/WILDCARD_PLAN.md): an optional side game. Its
+    points never count in Standings."""
+
+    # not_drawn: no rule yet | open: taking picks | running: locked | scoring: final, a
+    # return missing | scored: points are final
+    status: Literal["not_drawn", "open", "running", "scoring", "scored"]
+    rule: WildcardRuleOut | None
+    picks: list[WildcardPickOut]
+
+    @classmethod
+    def of(cls, v: WildcardWeekView) -> "WildcardWeekOut":
+        return cls(
+            status=v.status,  # type: ignore[arg-type]
+            rule=WildcardRuleOut(
+                kind=v.rule.kind,  # type: ignore[arg-type]
+                label=v.rule.label,
+                params=dict(v.rule.params),
+                drawn_at=to_eastern(v.rule.drawn_at),
+            )
+            if v.rule
+            else None,
+            picks=[WildcardPickOut(**WildcardPickOut.fields(p)) for p in v.picks],
+        )
+
+
 class WeekOut(WeekSummaryOut):
     picks_open_at: datetime
     accepting_picks: bool
     picks: list[PickOut]
     missing: list[ParticipantOut]
     wheel: WheelWeekOut
+    wildcard: WildcardWeekOut
 
     @classmethod
     def of_view(cls, v: WeekView) -> "WeekOut":
@@ -103,4 +187,5 @@ class WeekOut(WeekSummaryOut):
             picks=[PickOut.of(p) for p in v.picks],
             missing=[ParticipantOut.of(p) for p in v.missing],
             wheel=WheelWeekOut.of(v.wheel),
+            wildcard=WildcardWeekOut.of(v.wildcard),
         )

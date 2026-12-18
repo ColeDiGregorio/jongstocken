@@ -53,7 +53,7 @@ def week_in_play(session: Session, now: datetime) -> Week | None:
     return repo.get_week_by_start(session, running_week(now).start_date)
 
 
-def _row(
+def live_row(
     session: Session,
     week: Week,
     pick_participant: Participant | None,
@@ -120,13 +120,13 @@ def running(session: Session, now: datetime) -> RunningWeek | None:
         participant = session.get_one(Participant, pick.participant_id)
         picked.add(participant.id)
         rows.append(
-            _row(session, week, participant, session.get_one(Security, pick.security_id), now)
+            live_row(session, week, participant, session.get_one(Security, pick.security_id), now)
         )
     rows.sort(key=lambda r: (r.return_pct is None, -(r.return_pct or 0), r.participant.id))  # type: ignore[union-attr]
     missing = [p for p in repo.list_participants(session) if p.id not in picked]
     spun = repo.get_wheel_pick(session, week.id)
     wheel_row = (
-        _row(session, week, None, session.get_one(Security, spun.security_id), now)
+        live_row(session, week, None, session.get_one(Security, spun.security_id), now)
         if spun is not None
         else None
     )

@@ -31,7 +31,7 @@ from app.config import get_settings
 from app.db import repositories as repo
 from app.db.models import Security, Week, WildcardPick, WildcardRule
 from app.domain import wildcard as wc
-from app.domain.calendar import trading_days
+from app.domain.calendar import to_eastern, trading_days
 from app.domain.scoring import MissingPriceError, StoppedBeforeWeekError, pick_return
 from app.domain.wildcard_points import places, wildcard_points
 from app.providers.base import PriceProvider, ProviderError
@@ -45,6 +45,33 @@ RNG: Random = secrets.SystemRandom()
 def finnhub_configured() -> bool:
     """Sector and market-cap rules need Finnhub to check a pick (WC-D9, WC-D15)."""
     return bool(get_settings().finnhub_api_key.get_secret_value().strip())
+
+
+@dataclass(frozen=True)
+class Seen:
+    """What a stock was checked against: its ticker letters, or Finnhub's facts."""
+
+    industry: str | None = None
+    market_cap: Decimal | None = None
+    as_of: datetime | None = None  # when Finnhub was asked (ET)
+
+    def as_json(self) -> dict:
+        return {
+            "industry": self.industry,
+            "market_cap": None if self.market_cap is None else str(self.market_cap),
+            "as_of": None if self.as_of is None else self.as_of.isoformat(),
+        }
+
+    @classmethod
+    def from_json(cls, body: dict | None) -> "Seen | None":
+        if body is None:
+            return None
+        cap, at = body.get("market_cap"), body.get("as_of")
+        return cls(
+            industry=body.get("industry"),
+            market_cap=None if cap is None else Decimal(cap),
+            as_of=None if at is None else to_eastern(datetime.fromisoformat(at)),
+        )
 
 
 def as_rule(row: WildcardRule) -> wc.Rule:

@@ -10,8 +10,8 @@
 
 | # | Phase | Status |
 | --- | --- | --- |
-| WC1 | Backend core: tables, rule draw, Wildcard scoring job, points | Built, waiting for confirmation (branch `wildcard-wc1`) |
-| WC2 | API: Wildcard picks, week views, Wildcard season table | Not started |
+| WC1 | Backend core: tables, rule draw, Wildcard scoring job, points | Done (merged by Cole 2026-12-18; PR #33) |
+| WC2 | API: Wildcard picks, week views, Wildcard season table | Built, waiting for confirmation (branch `wildcard-wc2`) |
 | WC3 | Frontend: Wildcard card, Wildcard page, Rules | Not started |
 
 Same workflow as the game: one phase at a time, each on its own branch, with a CHANGELOG entry and manual test steps, then stop for Cole's confirmation.
@@ -126,6 +126,13 @@ All Wildcard routes live in a new router, `api/wildcard.py`. Existing endpoints 
 - `/standings/*`: unchanged.
 
 **Done when** a seeded 5-week history with Wildcards returns the expected season tables and every existing endpoint's tests pass unchanged.
+
+**As built** (2026-12-18):
+
+- Router `api/wildcard.py`: `PUT /weeks/{id}/wildcard/{participant_id}` (`{ticker, wager}`), `GET /wildcard/check?ticker=` (fits, why not with what was seen, Finnhub's facts, `taken_by`), `GET /wildcard/season/{year}` (`wildcard` and `regular` tables, `weeks` breakdown, `pending` weeks still scoring, `seasons` for a switcher; 422 `invalid_season`).
+- Services: `services/wildcard_picks.py` (submit, check; errors in the order: own pick, lock, rule drawn, regular pick, wager, ticker allowed, taken, fits) and `services/wildcard_board.py` (week block, season). `Research.company` reads industry and market cap from the cached profile (same cache as the stock page). The saved check keeps the market cap in whole dollars and when Finnhub was asked.
+- Week views: a `wildcard` block with `status` (`not_drawn`, `open`, `running`, `scoring`, `scored`), the rule, and each pick (wager, what was seen, entered / why not once final, official prices and return, place, points). `/weeks/running` adds each pick's return so far, like the picks'. Standings and every existing field unchanged.
+- Changing only the wager keeps the saved check (no Finnhub call); a new stock is checked again.
 
 ## Phase WC3 — Frontend
 

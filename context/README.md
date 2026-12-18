@@ -13,7 +13,7 @@ Read in this order:
 7. **[DEPLOY.md](DEPLOY.md)** — running it on the L480 behind Cloudflare Tunnel + Access, backups, updates.
 8. **[RESEARCH_PLAN.md](RESEARCH_PLAN.md)** — the Research section (Finnhub): a separate part of the site for looking up stocks. Phases R1–R7 are done and live.
 9. **[WHEEL_PLAN.md](WHEEL_PLAN.md)** — the Wheel: a random-stock benchmark every week; tracks who lost to it. W1–W4 done and merged (PRs #26–#29).
-10. **[WILDCARD_PLAN.md](WILDCARD_PLAN.md)** — the Wildcard: an optional side game each week (a random restriction, a pick that fits it, a 0–5 point wager) with its own page and season points. The game and Standings don't change. Plan approved 2026-12-18; WC1 built, waiting for confirmation; WC2–WC3 not started.
+10. **[WILDCARD_PLAN.md](WILDCARD_PLAN.md)** — the Wildcard: an optional side game each week (a random restriction, a pick that fits it, a 0–5 point wager) with its own page and season points. The game and Standings don't change. Plan approved 2026-12-18; WC1 done (PR #33); WC2 built, waiting for confirmation; WC3 not started.
 
 New contributors: start with **[../CONTRIBUTING.md](../CONTRIBUTING.md)** (setup, adding a feature, sending it to Cole) and **[HOW_IT_WORKS.md](HOW_IT_WORKS.md)** (a short tour of the code and where changes go).
 
@@ -55,7 +55,7 @@ docker compose exec worker python -m app.cli --help    # weeks, run JOB, flags, 
 
 For a quick dev database, `docker compose exec api python -m scripts.dev_seed` loads tickers and opens whichever week takes picks right now, even if weeks already exist (refuses `ENV=prod`).
 
-Standings and portfolios: `/api/v1/standings/weekly/{week_id}`, `/standings/monthly/2026-12`, `/standings/overall`, `/portfolios/{participant_id}`, `/portfolios/shared`, `/wheel/scoreboard`, `/wheel/portfolio`, `/wheel/pull`, `/wheel/reel` (all in /docs).
+Standings and portfolios: `/api/v1/standings/weekly/{week_id}`, `/standings/monthly/2026-12`, `/standings/overall`, `/portfolios/{participant_id}`, `/portfolios/shared`, `/wheel/scoreboard`, `/wheel/portfolio`, `/wheel/pull`, `/wheel/reel`, `/wildcard/season/2026`, `/wildcard/check?ticker=AAPL` (all in /docs).
 
 With `ENV=dev`, requests without an Access header act as `DEV_USER_EMAIL`; add `-H "Cf-Access-Authenticated-User-Email: <email>"` to act as another player.
 
