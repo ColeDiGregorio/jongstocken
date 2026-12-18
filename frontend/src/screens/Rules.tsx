@@ -32,13 +32,13 @@ export default function Rules() {
         <h2>Standings</h2>
         <ul>
           <li>Three scores, monthly and all-time: the sum of your weekly %, your number of weekly wins (ties broken by sum of %), and picks value.</li>
-          <li>Picks value is what $1 in every stock you've picked is worth now, against the dollars put in. A week counts in the month it ends in.</li>
+          <li>Picks value is what $1 in every stock you've picked is worth now, against the dollars put in. A missed pick is credited with $1 in that week's worst pick for scoring only. A week counts in the month it ends in.</li>
         </ul>
 
         <h2>Portfolios</h2>
         <ul>
           <li>Personal: $1 in each stock you picked, held forever.</li>
-          <li>Shared: the real holdings, $1 from each of you in every pick.</li>
+          <li>Shared: the real holdings, $1 from each of you ($3 total) in every stock someone actually picked (missed-pick credits are for scoring only).</li>
           <li>If a ticker changes, the position follows the stock. If a stock stops trading, it's frozen as cash at its last close, and its picker can roll that cash into a new stock at the next open.</li>
         </ul>
 
@@ -57,7 +57,7 @@ export default function Rules() {
           <li>An optional side game each week. When a week opens, the site draws a rule: tickers starting with a letter, tickers of a length, a sector, or a company size. It's never the same kind of rule two weeks running.</li>
           <li>Make your regular pick first. Then you may pick one stock that fits the rule and wager 0 to 5 points. It can be the same stock as any regular pick, but not someone else's {WILDCARD_NAME}.</li>
           <li>{WILDCARD_NAME} picks and wagers show as soon as they're in, and you can change them until the lock, with your regular pick.</li>
-          <li>Places go by return over the same week as the regular picks. 1st wins its wager, last loses its wager, anyone between gets 0. Ties share the higher place. With only one entrant, nobody wins or loses. A wager of 0 still takes a place.</li>
+          <li>Places go by return over the same week as the regular picks. 1st wins its wager, last loses its wager, anyone between gets 0. Ties share the higher place (so a 2-way tie for 2nd of 3 isn't last and scores 0). With only one entrant, nobody wins or loses. A wager of 0 still takes a place.</li>
           <li>No {WILDCARD_NAME} pick means 0. If your regular pick counts as missed, or your {WILDCARD_NAME} stock stops trading before the week starts, you're not entered: 0, nothing lost.</li>
           <li>Sector and company-size rules are checked against Finnhub's company profile when you save your pick. That check is kept and is final, even if the company's size moves during the week.</li>
           <li>Its page has two season tables, by the calendar year a week ends in: {WILDCARD_NAME} points, and Regular points (+5, +3 and +1 by your place each week, a missed pick 0). They're never added together, and Standings, winners and portfolios don't change.</li>
