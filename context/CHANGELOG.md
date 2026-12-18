@@ -2,6 +2,17 @@
 
 Every change gets an entry: date, phase or branch, what changed, and the parts it touched. Newest first.
 
+## 2026-12-18 — Redesign RD4: Standings 8/4 broadsheet, Portfolios ledger & master-detail History (branch redesign-rd4)
+
+**What:** Phase RD4 of `context/REDESIGN_PLAN.md` (§5B, §5C, §5D, RD-D9). Restyles Standings and Portfolios into 8/4 broadsheet splits and upgrades History + Week Detail into a Desktop 6/6 master-detail split-pane with Phone drill-down.
+
+- **Standings (`frontend/src/screens/Standings.tsx`):** Converted to an 8/4 broadsheet split with `1px` vertical column divider on desktop (`>= 1024px`). Left 8 cols carry the keycap period (`Weekly | Monthly | Overall`) and metric (`Sum of % | Wins | Picks value`) selectors, ranked table with `Leader` badge and tabular mono figures, and a dashed Wheel benchmark row at the bottom of `Sum of %`. Right 4 cols carry the `vs the Wheel` ledger (`W–L–T · edge`, `Losing to the Wheel` badge, zero `/wheel` links).
+- **Portfolios (`frontend/src/screens/Portfolios.tsx`):** Added player keycap switcher (`Cole (You) | Jon | Aditya | Shared`), 3-column ruled Hero Ledger Strip (`Current Value | Dollars Put In | Total Return`), Holdings table with `FROZEN · CASH` warn badge and primary Claret `Roll over` keycap opening the solid broadsheet Rollover modal/sheet, and an 8/4 right rail with horizontal Players Compared bars plus a quiet dashed read-only Wheel `$1/spin` portfolio benchmark line (`useWheelPortfolio()`).
+- **History, Week Detail & WeeklyDots (`frontend/src/screens/History.tsx`, `frontend/src/screens/WeekDetail.tsx`, `frontend/src/components/charts/WeeklyDots.tsx`):** Upgraded `WeeklyDots` with `--rule` / `--rule-strong` 0% baseline, dashed `--wheel` vertical tick, and clickable rows. Desktop (`>= 1024px`) renders a 6/6 master-detail split (Dot Plot + newest-first Weeks Archive with `--band` + `3px solid var(--claret)` active indicator on the left; sticky inline `WeekDetailPanel` with box score, dashed Wheel benchmark, and Wildcard card on the right; `/history/:weekId` pre-selects that week). Phone/tablet (`< 1024px`) preserves clean drill-down to `/history/:weekId` with a tactile keycap `← Back to History` button.
+- **Tests:** `npm run build` and `npm test` pass (63 tests across 10 files).
+
+**Parts touched:** `frontend/src/screens/Standings.tsx`, `frontend/src/screens/Portfolios.tsx`, `frontend/src/screens/History.tsx`, `frontend/src/screens/WeekDetail.tsx`, `frontend/src/components/charts/WeeklyDots.tsx`, `frontend/src/styles/app.css`, `context/CHANGELOG.md`.
+
 ## 2026-12-18 — Redesign RD3: Today broadsheet front page, diverging race chart & phone pick sheet (branch redesign-rd3)
 
 **What:** Phase RD3 of `context/REDESIGN_PLAN.md` (§5A, RD-D5, RD-D8). Rebuilds the Today (`/`) screen as a 12-column broadsheet front page with a dynamic headline, zero-centered diverging live race chart with vertical dashed Wheel benchmark line, 1-tap watchlist quick-swap chips, and a thumb-zone phone bottom sheet for pick + Wildcard editing.

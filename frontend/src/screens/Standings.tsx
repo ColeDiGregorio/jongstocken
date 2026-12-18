@@ -4,8 +4,8 @@ import { Link } from "react-router";
 import { ApiError } from "../api/client";
 import { hasResults, useMe, useStandings, useWeekly, useWeeks, useWheelScoreboard } from "../api/hooks";
 import type { Standing, StandingsTable, WeekSummary } from "../api/types";
-import { Avatar, Badge, Card, Empty, ErrorNote, Return, Row, SkeletonRows, Tabs } from "../components/ui";
 import { LostBadge, WheelTick, vsWords, wheelWeekMeta } from "../components/WheelParts";
+import { Avatar, Badge, Card, Empty, ErrorNote, Return, Row, SkeletonRows, Tabs } from "../components/ui";
 import { day, money, monthName, pct, range } from "../lib/format";
 import { stockHref } from "../lib/research";
 import { WHEEL_NAME, WHEEL_REF, notComparedText, record } from "../lib/wheel";
@@ -29,8 +29,12 @@ export default function Standings() {
   return (
     <>
       <div className="page-head" style={{ flexWrap: "wrap" }}>
-        <h1 className="page-title">Standings</h1>
+        <div className="stack" style={{ gap: 2 }}>
+          <span className="micro">Official league table</span>
+          <h1 className="page-title">Standings</h1>
+        </div>
         <Tabs
+          segmented
           label="Period"
           value={period}
           onChange={setPeriod}
@@ -56,8 +60,9 @@ export default function Standings() {
       ) : (
         <TableView period="overall" />
       )}
-      <p className="meta" style={{ margin: "16px 0 0" }}>
-        The {WILDCARD_NAME} side game has its own table: <Link className="text-link" to="/wildcard">{WILDCARD_NAME} points</Link>
+      <p className="meta" style={{ margin: "20px 0 0" }}>
+        The {WILDCARD_NAME} side game has its own table:{" "}
+        <Link className="text-link" to="/wildcard">{WILDCARD_NAME} points →</Link>
       </p>
     </>
   );
@@ -71,9 +76,14 @@ const firstEnd = (weeks: WeekSummary[] | undefined) => {
 function MonthlyView({ months }: { months: string[] }) {
   const [month, setMonth] = useState(months[0] ?? "");
   return (
-    <div className="grid">
+    <div className="stack" style={{ gap: 16 }}>
       {months.length > 1 && (
-        <Tabs label="Month" value={month} onChange={setMonth} options={months.map((m) => ({ value: m, label: monthName(m) }))} />
+        <Tabs
+          label="Month"
+          value={month}
+          onChange={setMonth}
+          options={months.map((m) => ({ value: m, label: monthName(m) }))}
+        />
       )}
       <TableView period="monthly" month={month} />
     </div>
@@ -83,25 +93,38 @@ function MonthlyView({ months }: { months: string[] }) {
 function TableView({ period, month }: { period: "overall" | "monthly"; month?: string }) {
   const [metric, setMetric] = useState<Metric>("sum");
   const q = useStandings(period, month);
+  const scope = period === "overall" ? "overall" : month ?? "";
   const title = period === "overall" ? "Overall" : month ? monthName(month) : "Month";
   const seg = <Tabs segmented label="Metric" value={metric} onChange={setMetric} options={METRICS} />;
-  if (q.isPending) return <Card label={title}><SkeletonRows /></Card>;
-  if (q.isError) {
-    const pending = q.error instanceof ApiError && q.error.code === "prices_pending";
-    return <Card label={title}>{pending ? <Empty>Waiting for the latest prices. Check back after 6 PM ET.</Empty> : <ErrorNote error={q.error} retry={() => q.refetch()} />}</Card>;
-  }
+
   return (
-    <div className="grid">
-      <VsWheel scope={period === "overall" ? "overall" : month ?? ""} />
-      <Card label={title} right={seg}>
-        <Ranked table={q.data} metric={metric} />
-        <p className="meta" style={{ margin: "12px 0 0" }}>
-          {q.data.weeks.length} week{q.data.weeks.length === 1 ? "" : "s"} counted
-          {q.data.weeks_not_final.length ? ` · ${q.data.weeks_not_final.length} awaiting results` : ""}
-          {metric === "value" && q.data.valued_as_of ? ` · valued at the close ${day(q.data.valued_as_of)}` : ""}
-        </p>
-        {metric === "sum" && <WheelSumLine scope={period === "overall" ? "overall" : month ?? ""} />}
-      </Card>
+    <div className="broadsheet-8-4">
+      <div className="broadsheet-main">
+        {q.isPending ? (
+          <Card flat label={title}><SkeletonRows /></Card>
+        ) : q.isError ? (
+          <Card flat label={title}>
+            {q.error instanceof ApiError && q.error.code === "prices_pending" ? (
+              <Empty>Waiting for the latest prices. Check back after 6 PM ET.</Empty>
+            ) : (
+              <ErrorNote error={q.error} retry={() => q.refetch()} />
+            )}
+          </Card>
+        ) : (
+          <Card flat label={title} right={seg}>
+            <Ranked table={q.data} metric={metric} />
+            {metric === "sum" && <WheelSumLine scope={scope} />}
+            <p className="meta" style={{ margin: "12px 0 0" }}>
+              {q.data.weeks.length} week{q.data.weeks.length === 1 ? "" : "s"} counted
+              {q.data.weeks_not_final.length ? ` · ${q.data.weeks_not_final.length} awaiting results` : ""}
+              {metric === "value" && q.data.valued_as_of ? ` · valued at the close ${day(q.data.valued_as_of)}` : ""}
+            </p>
+          </Card>
+        )}
+      </div>
+      <aside className="broadsheet-rail" aria-label={`Against ${WHEEL_REF}`}>
+        <VsWheel scope={scope} />
+      </aside>
     </div>
   );
 }
@@ -127,14 +150,19 @@ export function VsWheel({ scope }: { scope: string }) {
       </Card>
     );
   return (
-    <Card label={label} right={<span className="meta">Beat–lost–tied · edge</span>}>
+    <Card label={label} right={<span className="meta">W–L–T · edge</span>}>
       <div className="list">
         {b.players.map((r) => (
           <Row
             key={r.participant.id}
             lead={<Avatar p={r.participant} />}
-            title={<>{r.participant.display_name}{r.lost > r.beat && <Badge kind="warn">Losing to {WHEEL_REF}</Badge>}</>}
-            meta={`${r.participant.id === me.data?.id ? "You · " : ""}${record(r)} in ${r.weeks} week${r.weeks === 1 ? "" : "s"}`}
+            title={
+              <>
+                {r.participant.display_name}
+                {r.lost > r.beat && <Badge kind="warn">Losing to {WHEEL_REF}</Badge>}
+              </>
+            }
+            meta={`${r.participant.id === me.data?.id ? "You · " : ""}${record(r)} in ${r.weeks}w`}
             value={<Return v={r.edge} strong />}
             sub={`${pct(r.sum_return)} vs ${pct(r.wheel_sum_return)}`}
           />
@@ -150,18 +178,22 @@ export function VsWheel({ scope }: { scope: string }) {
   );
 }
 
-/** The muted reference line under the Sum of % table: the Wheel's sum, not a rank. */
+/** The muted dashed reference line under the Sum of % table: the Wheel's sum, not a rank. */
 function WheelSumLine({ scope }: { scope: string }) {
   const q = useWheelScoreboard(scope);
   if (!q.data || q.data.weeks.length === 0) return null;
   const n = q.data.weeks.length;
   return (
-    <p className="meta wheel-ref">
-      <WheelTick />
-      <span>{WHEEL_NAME}</span>
-      <Return v={q.data.wheel_sum_return} />
-      <span>over {n} week{n === 1 ? "" : "s"} · for reference, not ranked</span>
-    </p>
+    <div className="wheel-bench" aria-label={`${WHEEL_NAME} benchmark`}>
+      <div className="wheel-bench-main">
+        <WheelTick />
+        <span className="meta strong" style={{ color: "var(--text)" }}>{WHEEL_NAME}</span>
+        <span className="meta">· {n} week{n === 1 ? "" : "s"} · for reference, not ranked</span>
+      </div>
+      <div className="wheel-bench-val">
+        <Return v={q.data.wheel_sum_return} strong />
+      </div>
+    </div>
   );
 }
 
@@ -177,12 +209,15 @@ function Ranked({ table, metric }: { table: StandingsTable; metric: Metric }) {
           metric === "sum"
             ? [<Return v={s.sum_return} strong />, `${s.wins} win${s.wins === 1 ? "" : "s"}`]
             : metric === "wins"
-              ? [`${s.wins}`, pct(s.sum_return)]
-              : [money(s.picks_value), <Return v={Number(s.dollars_in) ? Number(s.picks_gain) / Number(s.dollars_in) : 0} />];
+              ? [<span className="mono strong">{s.wins}</span>, <span className="mono">{pct(s.sum_return)}</span>]
+              : [
+                  <span className="mono strong">{money(s.picks_value)}</span>,
+                  <Return v={Number(s.dollars_in) ? Number(s.picks_gain) / Number(s.dollars_in) : 0} />,
+                ];
         return (
           <Row
             key={s.participant.id}
-            lead={<><span className="rank">{s.rank}</span><Avatar p={s.participant} /></>}
+            lead={<><span className="rank mono">{s.rank}</span><Avatar p={s.participant} /></>}
             title={<>{s.participant.display_name}{s.rank === 1 && <Badge kind="good">Leader</Badge>}</>}
             meta={`${you}${s.weeks} week${s.weeks === 1 ? "" : "s"}${metric === "value" ? ` · ${money(s.dollars_in)} in` : ""}`}
             value={value}
@@ -199,39 +234,78 @@ function WeeklyView({ weeks }: { weeks: WeekSummary[] }) {
   const q = useWeekly(id);
   const me = useMe();
   return (
-    <div className="grid">
-      <Tabs label="Week" value={String(id)} onChange={(v) => setId(Number(v))} options={weeks.slice(0, 8).map((w) => ({ value: String(w.id), label: range(w.start_date, w.end_date) }))} />
-      <Card label={q.data ? `Week of ${range(q.data.week.start_date, q.data.week.end_date)}` : "Week"} right={q.data?.void ? <Badge kind="neutral">Void</Badge> : null}>
-        {q.isPending ? <SkeletonRows /> : q.isError ? <ErrorNote error={q.error} retry={() => q.refetch()} /> : (
-          <div className="list">
-            {q.data.results.map((r, i) => (
-              <Row
-                key={r.participant.id}
-                href={r.missed || !r.ticker ? undefined : stockHref(r.ticker)}
-                lead={<><span className="rank">{i + 1}</span><Avatar p={r.participant} /></>}
-                title={<>{r.participant.display_name}{r.is_winner && <Badge kind="good">Winner</Badge>}{r.missed && <Badge kind="warn">Missing</Badge>}<LostBadge v={r.vs_wheel} /></>}
-                meta={[
-                  r.participant.id === me.data?.id ? "You" : null,
-                  r.missed ? "Missed: counted as the week's worst return" : r.ticker,
-                  vsWords(r.vs_wheel),
-                ].filter(Boolean).join(" · ")}
-                value={<Return v={r.effective_return_pct} strong />}
-              />
-            ))}
-          </div>
-        )}
-        {q.data && (
-          <div className="meta wheel-ref">
-            <WheelTick />
-            <span>{WHEEL_NAME}{q.data.wheel.ticker && q.data.wheel.status === "spun" ? ` · ${q.data.wheel.ticker}` : ""}</span>
-            {q.data.wheel.status === "spun" && q.data.wheel.return_pct !== null ? (
-              <Return v={q.data.wheel.return_pct} />
-            ) : (
-              <span>{wheelWeekMeta(q.data.wheel)}</span>
-            )}
-          </div>
-        )}
-      </Card>
+    <div className="broadsheet-8-4">
+      <div className="broadsheet-main">
+        <Tabs
+          label="Week"
+          value={String(id)}
+          onChange={(v) => setId(Number(v))}
+          options={weeks.slice(0, 8).map((w) => ({ value: String(w.id), label: range(w.start_date, w.end_date) }))}
+        />
+        <Card
+          flat
+          label={q.data ? `Week ${q.data.week.id} · ${range(q.data.week.start_date, q.data.week.end_date)}` : "Week"}
+          right={q.data?.void ? <Badge kind="neutral">Void</Badge> : null}
+        >
+          {q.isPending ? (
+            <SkeletonRows />
+          ) : q.isError ? (
+            <ErrorNote error={q.error} retry={() => q.refetch()} />
+          ) : (
+            <div className="list">
+              {q.data.results.map((r, i) => (
+                <Row
+                  key={r.participant.id}
+                  href={r.missed || !r.ticker ? undefined : stockHref(r.ticker)}
+                  lead={<><span className="rank mono">{i + 1}</span><Avatar p={r.participant} /></>}
+                  title={
+                    <>
+                      {r.participant.display_name}
+                      {r.is_winner && <Badge kind="good">Winner</Badge>}
+                      {r.missed && <Badge kind="urgent">Missing</Badge>}
+                      <LostBadge v={r.vs_wheel} />
+                    </>
+                  }
+                  meta={[
+                    r.participant.id === me.data?.id ? "You" : null,
+                    r.missed ? "Missed: counted as the week's worst return" : r.ticker,
+                    vsWords(r.vs_wheel),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                  value={<Return v={r.effective_return_pct} strong />}
+                />
+              ))}
+            </div>
+          )}
+          {q.data && (
+            <div className="wheel-bench">
+              <div className="wheel-bench-main">
+                <WheelTick />
+                <span className="meta strong" style={{ color: "var(--text)" }}>{WHEEL_NAME}</span>
+                {q.data.wheel.ticker && q.data.wheel.status === "spun" ? (
+                  <>
+                    <span className="meta">·</span>
+                    <Link to={stockHref(q.data.wheel.ticker)} className="mono strong text-link">
+                      {q.data.wheel.ticker}
+                    </Link>
+                  </>
+                ) : (
+                  <span className="meta">· {wheelWeekMeta(q.data.wheel)}</span>
+                )}
+              </div>
+              <div className="wheel-bench-val">
+                {q.data.wheel.status === "spun" && q.data.wheel.return_pct !== null ? (
+                  <Return v={q.data.wheel.return_pct} strong />
+                ) : null}
+              </div>
+            </div>
+          )}
+        </Card>
+      </div>
+      <aside className="broadsheet-rail" aria-label={`Overall against ${WHEEL_REF}`}>
+        <VsWheel scope="overall" />
+      </aside>
     </div>
   );
 }
