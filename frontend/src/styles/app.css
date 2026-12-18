@@ -1,4 +1,6 @@
-/* App styles built only from tokens.css (context/DESIGN.md). Phone first: 375px up. */
+/* App styles built only from tokens.css (context/REDESIGN_PLAN.md §3; RD1 design foundation).
+   Phone first: 375px up. Structure comes from 1px rules and warm surface steps, never from
+   rounded floating cards, drop shadows or glass. Keycaps are the one tactile exception. */
 
 *,
 *::before,
@@ -11,17 +13,11 @@ body {
   margin: 0;
   background: var(--canvas);
   color: var(--text);
-  font-family: "Inter Variable", system-ui, -apple-system, sans-serif;
+  font-family: var(--font-ui);
   font-size: 14px;
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
-  font-feature-settings: "tnum" 1, "cv11" 1;
   font-variant-numeric: tabular-nums;
-}
-
-body {
-  /* A faint accent glow at the top of the page; the canvas stays off-white. */
-  background: radial-gradient(1100px 420px at 75% -8%, var(--accent-glow), transparent 70%) no-repeat, var(--canvas);
 }
 
 a {
@@ -36,7 +32,7 @@ input {
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--claret);
   outline-offset: 2px;
 }
 
@@ -47,32 +43,46 @@ input {
   }
 }
 
-/* ---------- type ---------- */
+/* ---------- type: display serif, UI sans, tabular mono ---------- */
 
 .page-title {
-  font-size: 22px;
-  font-weight: 600;
-  letter-spacing: -0.025em;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+  margin: 0;
+}
+
+.section-title {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
   margin: 0;
 }
 
 .hero-num {
-  font-size: 32px;
-  font-weight: 600;
-  letter-spacing: -0.035em;
+  font-family: var(--font-mono);
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
   line-height: 1.1;
 }
 
 .mono {
   font-family: var(--font-mono);
-  font-size: 0.95em;
+  font-size: 0.93em;
   letter-spacing: -0.01em;
 }
 
+/* Micro-kicker: WEEK 03 RUNNING, YOUR PICK, OFFICIAL LEAGUE TABLE. */
 .micro {
+  font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.07em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--text-muted);
 }
@@ -95,10 +105,10 @@ input {
 }
 
 .strong {
-  font-weight: 500;
+  font-weight: 600;
 }
 
-/* ---------- shell ---------- */
+/* ---------- shell (restyled in place; RD2 replaces it with the masthead and 4-tab bar) ---------- */
 
 .shell {
   min-height: 100vh;
@@ -117,19 +127,18 @@ input {
   justify-content: space-between;
   height: 52px;
   padding: 0 16px;
-  background: var(--canvas-glass);
-  -webkit-backdrop-filter: saturate(180%) blur(14px);
-  backdrop-filter: saturate(180%) blur(14px);
-  border-bottom: 1px solid var(--border);
+  background: var(--canvas);
+  border-bottom: 2px solid var(--rule-strong);
 }
 
 .brand {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  font-size: 15px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  font-size: 20px;
 }
 
 .brand img {
@@ -139,7 +148,7 @@ input {
 
 .main {
   padding: 20px 16px calc(96px + env(safe-area-inset-bottom));
-  max-width: 1280px;
+  max-width: var(--content-max);
   margin: 0 auto;
 }
 
@@ -149,6 +158,8 @@ input {
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--rule);
 }
 
 .tabbar {
@@ -159,44 +170,41 @@ input {
   z-index: 10;
   display: grid;
   grid-template-columns: repeat(5, 1fr);
-  gap: 4px;
-  padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
-  background: var(--surface-glass);
-  -webkit-backdrop-filter: saturate(180%) blur(14px);
-  backdrop-filter: saturate(180%) blur(14px);
-  border-top: 1px solid var(--border);
+  padding: 0 0 env(safe-area-inset-bottom);
+  background: var(--surface);
+  border-top: 1px solid var(--rule-strong);
 }
 
 .tabbar a {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 2px;
-  min-height: 48px;
-  border-radius: 12px;
+  min-height: 56px;
   font-size: 11px;
-  font-weight: 500;
+  font-weight: 600;
   color: var(--text-muted);
-  transition: background var(--ease), color var(--ease), transform var(--ease-press);
+  transition: color var(--ease);
 }
 
-.tabbar a:active {
-  transform: scale(0.96);
-}
-
-.tabbar a svg {
-  transition: transform 220ms var(--ease-out), color var(--ease);
-}
-
+/* The active tab: a 2px claret rule along its top edge. */
 .tabbar a.active {
-  background: var(--pill-active);
   color: var(--text);
 }
 
+.tabbar a.active::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: 18%;
+  right: 18%;
+  border-top: 2px solid var(--claret);
+}
+
 .tabbar a.active svg {
-  color: var(--accent);
-  transform: translateY(-1px);
+  color: var(--claret);
 }
 
 .tabbar svg,
@@ -217,10 +225,10 @@ input {
     gap: 4px;
   }
   .hero-num {
-    font-size: 40px;
+    font-size: 32px;
   }
   .page-title {
-    font-size: 24px;
+    font-size: 26px;
   }
   .page-head {
     margin-bottom: 24px;
@@ -243,16 +251,16 @@ input {
     flex-direction: column;
     gap: 24px;
     padding: 24px 16px;
-    border-right: 1px solid var(--border);
-    background: linear-gradient(180deg, var(--surface-glass), var(--canvas) 240px);
+    border-right: 1px solid var(--rule);
+    background: var(--canvas);
   }
   .sidenav .brand {
-    padding: 0 10px;
+    padding: 0 10px 14px;
+    border-bottom: 2px solid var(--rule-strong);
   }
   .navgroup {
     display: flex;
     flex-direction: column;
-    gap: 2px;
   }
   .navgroup .micro {
     padding: 0 10px 6px;
@@ -262,44 +270,26 @@ input {
     align-items: center;
     gap: 10px;
     height: 38px;
-    padding: 0 10px 0 5px;
-    border-radius: var(--radius-pill);
+    padding: 0 10px;
+    border-left: 3px solid transparent;
     color: var(--text-muted);
-    font-weight: 500;
-    transition: background var(--ease), color var(--ease), box-shadow var(--ease), transform var(--ease-press);
+    font-weight: 600;
+    transition: background var(--ease), color var(--ease), border-color var(--ease);
   }
-  /* Icon chips: a soft circle behind each nav icon; accent on the active one. */
   .navgroup a svg {
-    width: 28px;
-    height: 28px;
-    padding: 4px;
-    border-radius: 50%;
     flex: none;
-    transition: background var(--ease), color var(--ease), transform 220ms var(--ease-out);
   }
   .navgroup a:hover {
     color: var(--text);
-    background: var(--surface-glass);
-  }
-  .navgroup a:hover svg {
-    background: var(--divider);
-    transform: scale(1.06);
-  }
-  .navgroup a:active {
-    transform: scale(0.98);
+    background: var(--hover);
   }
   .navgroup a.active {
-    background: linear-gradient(180deg, var(--surface), var(--surface-glass));
-    box-shadow: var(--shadow-card), inset 0 0 0 1px var(--border);
     color: var(--text);
+    background: var(--band);
+    border-left-color: var(--claret);
   }
   .navgroup a.active svg {
-    background: var(--accent-soft);
-    color: var(--accent);
-  }
-  .sidenav .you {
-    margin-top: auto;
-    padding: 0 10px;
+    color: var(--claret);
   }
   .main {
     margin-left: 232px;
@@ -324,37 +314,36 @@ input {
   }
 }
 
-/* ---------- card ---------- */
+/* ---------- ruled panel (the `Card` primitive) ---------- */
 
+/* A ledger panel: square corners, a 1px rule, a warm surface. No shadow, no hover lift. */
 .card {
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-card);
-  padding: 20px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-panel);
+  padding: 16px;
   min-width: 0;
-  transition: transform 220ms var(--ease-out), box-shadow 220ms var(--ease-out), border-color var(--ease);
 }
 
-/* Hover elevation: cards lift a pixel where there's a mouse. */
-@media (hover: hover) {
-  .card:hover {
-    transform: translateY(-1px);
-    box-shadow: var(--shadow-card-hover);
-    border-color: var(--border-strong);
-  }
-}
-
-/* The page's hero card: a soft accent glow in the top-right corner. */
+/* The page's one hero panel: framed in the strong rule. */
 .card.hero {
-  background:
-    radial-gradient(120% 140% at 100% 0%, var(--accent-glow), transparent 55%),
-    var(--surface);
+  border-color: var(--rule-strong);
+}
+
+/* A flat section that sits on the page itself: a strong rule on top, no box. */
+.card.flat {
+  background: transparent;
+  border: 0;
+  border-top: 2px solid var(--rule-strong);
+  padding: 12px 0 0;
 }
 
 @media (min-width: 768px) {
   .card {
-    padding: 24px;
+    padding: 20px;
+  }
+  .card.flat {
+    padding: 14px 0 0;
   }
 }
 
@@ -364,7 +353,9 @@ input {
   justify-content: space-between;
   gap: 12px;
   min-height: 24px;
-  margin-bottom: 16px;
+  margin: -2px 0 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--rule);
 }
 
 .stack {
@@ -380,167 +371,262 @@ input {
   gap: 8px;
 }
 
-/* ---------- pills: buttons, tabs, segments, badges ---------- */
+/* A rule you can drop between blocks; `.dashed` for benchmark/reference separators. */
+.rule {
+  border: 0;
+  border-top: 1px solid var(--rule);
+  margin: 16px 0;
+}
 
+.rule.strong {
+  border-top: 2px solid var(--rule-strong);
+}
+
+.rule.dashed {
+  border-top: 1px dashed var(--wheel);
+}
+
+/* ---------- tactile keycaps: buttons, chips, segmented switches ---------- */
+
+/* Secondary keycap (the default .btn): surface face, 1px rule, a bevel highlight and a 2px
+   bottom edge that compresses when pressed. */
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: 44px;
-  padding: 0 18px;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--border);
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: var(--radius-key);
+  border: 1px solid var(--rule-field);
   background: var(--surface);
-  font-size: 13px;
-  font-weight: 500;
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
-  box-shadow: var(--shadow-button);
-  transition: background var(--ease), opacity var(--ease), border-color var(--ease), box-shadow var(--ease),
-    transform var(--ease-press);
+  box-shadow: 0 2px 0 var(--key-shadow), inset 0 1px 0 var(--key-highlight);
+  transition: transform var(--ease-press), box-shadow var(--ease-press), border-color var(--ease),
+    filter var(--ease);
 }
 
 .btn:hover {
-  background: var(--divider);
-  border-color: var(--border-strong);
+  border-color: var(--rule-strong);
 }
 
-/* Button feedback: a small press. */
 .btn:active:not(:disabled) {
-  transform: scale(0.97);
+  transform: translateY(2px);
+  box-shadow: 0 0 0 var(--key-shadow), inset 0 1px 0 var(--key-highlight);
 }
 
+/* Primary keycap: claret face, darker claret edge (one per screen or panel). */
 .btn.primary {
-  background: linear-gradient(180deg, var(--ink-raised), var(--ink));
-  border-color: var(--ink);
-  color: var(--on-ink);
-  box-shadow: var(--highlight-inset), var(--shadow-press);
+  background: var(--claret);
+  border-color: var(--claret-dark);
+  color: var(--on-claret);
+  box-shadow: 0 3px 0 var(--claret-dark), inset 0 1px 0 rgba(255, 255, 255, 0.28);
 }
 
 .btn.primary:hover {
-  opacity: 0.9;
+  border-color: var(--claret-dark);
+  filter: brightness(1.06);
+}
+
+.btn.primary:active:not(:disabled) {
+  box-shadow: 0 1px 0 var(--claret-dark);
 }
 
 .btn:disabled {
-  opacity: 0.4;
+  opacity: 0.45;
   cursor: not-allowed;
+  transform: translateY(2px);
   box-shadow: none;
 }
 
 .btn.small {
-  height: 32px;
+  min-height: 32px;
   padding: 0 12px;
+  font-size: 13px;
+}
+
+/* Chip keycap: wager 0–5, watchlist quick-picks, filters. `.active` or aria-pressed="true"
+   inverts it to ink with a claret edge. */
+.btn.chip {
+  min-height: 36px;
+  min-width: 40px;
+  padding: 0 12px;
+  border-color: var(--rule-field);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  box-shadow: 0 2px 0 var(--key-shadow);
+}
+
+.btn.chip.active,
+.btn.chip[aria-pressed="true"] {
+  background: var(--text);
+  color: var(--canvas);
+  border-color: var(--text);
+  box-shadow: 0 2px 0 var(--claret);
+}
+
+/* A quiet text-weight control (Show all, Back): no keycap body until hovered. */
+.btn.ghost {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+.btn.ghost:hover {
+  background: var(--hover);
+  border-color: transparent;
 }
 
 @media (min-width: 768px) {
   .btn {
-    height: 36px;
+    min-height: 38px;
+  }
+  .btn.small {
+    min-height: 30px;
   }
 }
 
-.tabs,
-.segmented {
+/* Reduced motion: keycaps don't move; the pressed state still shows in the edge and border. */
+@media (prefers-reduced-motion: reduce) {
+  .btn:active:not(:disabled) {
+    transform: none;
+    border-color: var(--rule-strong);
+  }
+}
+
+/* Tabs: newspaper section links with a 2px claret rule under the selected one. */
+.tabs {
   position: relative;
   display: inline-flex;
-  gap: 2px;
-  padding: 3px;
-  border-radius: var(--radius-pill);
+  gap: 4px;
   overflow-x: auto;
   max-width: 100%;
   scrollbar-width: none;
-}
-
-.segmented {
-  background: var(--canvas);
-  border: 1px solid var(--border);
+  border-bottom: 1px solid var(--rule);
 }
 
 .tabs button,
 .tabs a,
-.segmented button,
 .topnav a {
-  height: 32px;
-  padding: 0 14px;
+  height: 36px;
+  padding: 0 10px;
   border: 0;
-  border-radius: var(--radius-pill);
+  border-bottom: 2px solid transparent;
   background: transparent;
   color: var(--text-muted);
-  font-size: 13px;
-  font-weight: 500;
+  font-size: 14px;
+  font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
   display: inline-flex;
   align-items: center;
-  transition: background var(--ease), color var(--ease);
+  transition: color var(--ease), border-color var(--ease);
 }
 
 .tabs button[aria-selected="true"],
 .tabs a.active,
 .topnav a.active {
-  background: var(--pill-active);
   color: var(--text);
-}
-
-.segmented button[aria-selected="true"] {
-  background: var(--surface);
-  color: var(--text);
-  font-weight: 600;
-  box-shadow: 0 0 0 1px var(--border);
+  border-bottom-color: var(--claret);
 }
 
 .tabs button:hover,
 .tabs a:hover,
-.segmented button:hover,
 .topnav a:hover {
   color: var(--text);
 }
 
-/* The sliding pill under the selected tab (Tabs in components/ui). Until it's measured,
-   the selected button carries its own background, so nothing depends on script timing. */
+/* The sliding claret rule under the selected tab (Tabs in components/ui). Until it's measured,
+   the selected button carries its own rule, so nothing depends on script timing. */
 .tab-pill {
   position: absolute;
-  top: 3px;
-  bottom: 3px;
+  bottom: 0;
   left: 0;
-  border-radius: var(--radius-pill);
-  background: var(--pill-active);
+  height: 2px;
+  background: var(--claret);
   pointer-events: none;
 }
 
 .tab-pill.moving {
-  transition: transform 260ms var(--ease-out), width 260ms var(--ease-out);
-}
-
-.segmented .tab-pill {
-  background: var(--surface);
-  box-shadow: 0 0 0 1px var(--border), var(--shadow-button);
-}
-
-.has-pill button {
-  position: relative;
-  z-index: 1;
+  transition: transform 220ms var(--ease-out), width 220ms var(--ease-out);
 }
 
 .has-pill button[aria-selected="true"] {
-  background: transparent;
-  box-shadow: none;
+  border-bottom-color: transparent;
 }
+
+/* Segmented: a row of chip keycaps; the selected one is inked. */
+.segmented {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 0 0 3px; /* room for the keycap edge */
+}
+
+.segmented button {
+  flex: none;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--rule-field);
+  border-radius: var(--radius-key);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 2px 0 var(--key-shadow);
+  transition: transform var(--ease-press), box-shadow var(--ease-press), border-color var(--ease);
+}
+
+.segmented button:hover {
+  border-color: var(--rule-strong);
+}
+
+.segmented button:active {
+  transform: translateY(2px);
+  box-shadow: 0 0 0 var(--key-shadow);
+}
+
+.segmented button[aria-selected="true"] {
+  background: var(--text);
+  color: var(--canvas);
+  border-color: var(--text);
+  box-shadow: 0 2px 0 var(--claret);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .segmented button:active {
+    transform: none;
+  }
+}
+
+/* ---------- badges: small mono caps tags ---------- */
 
 .badge {
   display: inline-flex;
   align-items: center;
-  height: 22px;
-  padding: 0 9px;
-  border-radius: var(--radius-pill);
-  font-size: 12px;
-  font-weight: 500;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: var(--radius-small);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   white-space: nowrap;
   gap: 5px;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 14%, transparent);
 }
 
-/* A slow pulse for live things ("Live" on a stock's price). */
+/* A slow pulsing pip for live things ("Live" on a stock's price). */
 .badge.pulse::before {
   content: "";
   width: 6px;
@@ -557,27 +643,41 @@ input {
   }
 }
 
+/* info: a status (Running, Open, This week): ink on the band with a hairline. */
 .badge.info {
-  background: var(--badge-info-bg);
-  color: var(--badge-info-fg);
+  background: var(--band);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--rule);
 }
 
 .badge.warn {
-  background: var(--badge-warn-bg);
-  color: var(--badge-warn-fg);
+  background: var(--warn-bg);
+  color: var(--warn);
 }
 
 .badge.good {
-  background: var(--badge-good-bg);
+  background: var(--gain-bg);
   color: var(--gain);
 }
 
-.badge.neutral {
-  background: var(--pill-active);
-  color: var(--text-muted);
+.badge.loss {
+  background: var(--loss-bg);
+  color: var(--loss);
 }
 
-/* ---------- list rows ---------- */
+/* urgent: claret, earned (LOCKS, EARNINGS, MISSING). */
+.badge.urgent {
+  background: var(--claret-soft);
+  color: var(--claret);
+}
+
+.badge.neutral {
+  background: transparent;
+  color: var(--text-muted);
+  box-shadow: inset 0 0 0 1px var(--rule);
+}
+
+/* ---------- list rows (ruled) ---------- */
 
 .list {
   display: flex;
@@ -588,9 +688,9 @@ input {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 12px 0;
-  border-top: 1px solid var(--divider);
-  min-height: 56px;
+  padding: 10px 0;
+  border-top: 1px solid var(--rule);
+  min-height: 52px;
 }
 
 .lrow:first-child {
@@ -603,31 +703,19 @@ a.lrow {
   isolation: isolate;
 }
 
-/* A soft wash behind a linked row on hover, a little wider than the row itself. */
+/* A flat wash behind a linked row on hover, out to the panel's edges. */
 a.lrow::before {
   content: "";
   position: absolute;
-  inset: 2px -10px;
+  inset: 0 -8px;
   z-index: -1;
-  border-radius: 10px;
-  background: var(--canvas);
+  background: var(--hover);
   opacity: 0;
   transition: opacity var(--ease);
 }
 
 a.lrow:hover::before {
   opacity: 1;
-}
-
-a.lrow .avatar,
-a.lrow .monogram,
-a.lrow .logo {
-  transition: transform 220ms var(--ease-out);
-}
-
-a.lrow:hover .avatar,
-a.lrow:hover .monogram {
-  transform: scale(1.06);
 }
 
 .lrow-body {
@@ -638,7 +726,7 @@ a.lrow:hover .monogram {
 }
 
 .lrow-title {
-  font-weight: 500;
+  font-weight: 600;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -651,6 +739,11 @@ a.lrow:hover .monogram {
   flex-direction: column;
   align-items: flex-end;
   white-space: nowrap;
+  font-family: var(--font-mono);
+}
+
+.lrow-value .meta {
+  font-family: var(--font-ui);
 }
 
 .avatar {
@@ -662,19 +755,18 @@ a.lrow:hover .monogram {
   place-items: center;
   color: #fff;
   font-size: 13px;
-  font-weight: 600;
-  box-shadow: var(--highlight-inset), 0 0 0 2px var(--surface), 0 0 0 3px var(--divider);
+  font-weight: 700;
 }
 
 .monogram {
   flex: none;
   width: 32px;
   height: 32px;
-  border-radius: var(--radius-inner);
+  border-radius: var(--radius-small);
   display: grid;
   place-items: center;
-  background: linear-gradient(180deg, var(--surface), var(--pill-active));
-  border: 1px solid var(--border);
+  background: var(--band);
+  border: 1px solid var(--rule);
   color: var(--text);
   font-family: var(--font-mono);
   font-size: 9.5px;
@@ -708,7 +800,7 @@ a.lrow:hover .monogram {
   gap: 8px;
   margin: 12px 0 0;
   padding-top: 12px;
-  border-top: 1px dashed var(--border);
+  border-top: 1px dashed var(--wheel);
 }
 
 /* The slot machine on the Wheel page (W4). A --wheel body with a row of --jackpot lights,
@@ -720,7 +812,7 @@ a.lrow:hover .monogram {
   padding: 14px 14px 16px;
   border-radius: 18px;
   background: linear-gradient(180deg, color-mix(in srgb, var(--wheel) 88%, white), color-mix(in srgb, var(--wheel) 78%, black));
-  box-shadow: var(--highlight-inset), 0 10px 24px -12px rgba(15, 23, 42, 0.45);
+  box-shadow: inset 0 1px 0 var(--key-highlight), 0 10px 24px -12px rgba(15, 23, 42, 0.45);
 }
 
 .slot-lights {
@@ -782,7 +874,7 @@ a.lrow:hover .monogram {
   height: 156px; /* 3 rows of 52px */
   overflow: hidden;
   border-radius: 8px;
-  background: linear-gradient(180deg, var(--pill-active), var(--surface) 30%, var(--surface) 70%, var(--pill-active));
+  background: linear-gradient(180deg, var(--band), var(--surface) 30%, var(--surface) 70%, var(--band));
   box-shadow: inset 0 8px 10px -8px rgba(0, 0, 0, 0.35), inset 0 -8px 10px -8px rgba(0, 0, 0, 0.35);
 }
 
@@ -879,7 +971,7 @@ a.lrow:hover .monogram {
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: radial-gradient(circle at 40% 35%, var(--surface), var(--pill-active));
+  background: radial-gradient(circle at 40% 35%, var(--surface), var(--band));
   border: 2px solid var(--jackpot);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
 }
@@ -1033,24 +1125,23 @@ a.lrow:hover .monogram {
   height: 44px;
   width: 100%;
   padding: 0 14px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
+  border: 1px solid var(--rule-field);
+  border-radius: var(--radius-small);
   background: var(--surface);
   font-size: 16px; /* 16px stops iOS zooming in */
   font-family: var(--font-mono);
   font-weight: 500;
   letter-spacing: 0.02em;
   text-transform: uppercase;
-  box-shadow: var(--shadow-inset);
   transition: border-color var(--ease), box-shadow var(--ease);
 }
 
 .input:hover {
-  border-color: var(--border-strong);
+  border-color: var(--rule-strong);
 }
 
 .input::placeholder {
-  font-family: "Inter Variable", system-ui, sans-serif;
+  font-family: var(--font-ui);
   text-transform: none;
   letter-spacing: 0;
   font-weight: 400;
@@ -1058,9 +1149,9 @@ a.lrow:hover .monogram {
 }
 
 .input:focus {
-  border-color: var(--accent);
+  border-color: var(--claret);
   outline: none;
-  box-shadow: 0 0 0 3px var(--accent-wash);
+  box-shadow: inset 0 0 0 1px var(--claret);
 }
 
 .hint {
@@ -1080,19 +1171,16 @@ a.lrow:hover .monogram {
 
 /* ---------- bits ---------- */
 
+/* Loading: a slow warm --band pulse, like ink settling, instead of a shimmer sweep. */
 .skeleton {
-  background: linear-gradient(90deg, var(--divider) 0%, var(--divider) 35%, var(--surface) 50%, var(--divider) 65%, var(--divider) 100%);
-  background-size: 300% 100%;
-  border-radius: var(--radius-inner);
-  animation: shimmer 1.6s ease-in-out infinite;
+  background: var(--band);
+  border-radius: var(--radius-small);
+  animation: band-pulse 1.6s ease-in-out infinite;
 }
 
-@keyframes shimmer {
-  from {
-    background-position: 100% 0;
-  }
-  to {
-    background-position: 0 0;
+@keyframes band-pulse {
+  50% {
+    opacity: 0.55;
   }
 }
 
@@ -1116,9 +1204,8 @@ a.lrow:hover .monogram {
   display: grid;
   place-items: center;
   border-radius: 50%;
-  border: 1px dashed var(--border-strong);
-  background: radial-gradient(circle, var(--accent-soft), transparent 70%);
-  color: var(--accent);
+  border: 1px dashed var(--rule-field);
+  color: var(--text-muted);
 }
 
 .empty-mark svg {
@@ -1131,10 +1218,10 @@ a.lrow:hover .monogram {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 14px;
-  border-radius: var(--radius-inner);
-  background: var(--canvas);
-  color: var(--text-muted);
+  padding: 10px 12px;
+  border-left: 3px solid var(--warn);
+  background: var(--band);
+  color: var(--text);
   font-size: 13px;
 }
 
@@ -1145,12 +1232,12 @@ a.lrow:hover .monogram {
   transform: translateX(-50%);
   z-index: 30;
   padding: 10px 16px;
-  background: var(--ink);
-  color: var(--on-ink);
-  border-radius: var(--radius-pill);
-  box-shadow: var(--highlight-inset), var(--shadow-float);
+  background: var(--text);
+  color: var(--canvas);
+  border-radius: var(--radius-small);
+  border-left: 3px solid var(--claret);
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
   animation: rise 240ms var(--ease-out);
 }
 
@@ -1178,8 +1265,6 @@ a.lrow:hover .monogram {
   inset: 0;
   z-index: 40;
   background: var(--scrim);
-  -webkit-backdrop-filter: blur(3px);
-  backdrop-filter: blur(3px);
   display: grid;
   place-items: end center;
   animation: fade-in 180ms ease-out;
@@ -1195,9 +1280,9 @@ a.lrow:hover .monogram {
   width: 100%;
   max-width: 440px;
   background: var(--surface);
-  border-radius: var(--radius-card) var(--radius-card) 0 0;
+  border-top: 2px solid var(--rule-strong);
+  border-radius: 0;
   padding: 24px 20px calc(24px + env(safe-area-inset-bottom));
-  box-shadow: var(--shadow-float);
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -1229,7 +1314,7 @@ a.lrow:hover .monogram {
     place-items: center;
   }
   .modal {
-    border-radius: var(--radius-card);
+    border: 2px solid var(--rule-strong);
   }
 }
 
@@ -1259,15 +1344,14 @@ a.lrow:hover .monogram {
   top: -4px;
   bottom: -4px;
   width: 1px;
-  background: var(--text-muted);
-  opacity: 0.5;
+  background: var(--rule-strong);
 }
 
 .bar-fill {
   position: absolute;
   top: 3px;
   bottom: 3px;
-  border-radius: 4px;
+  border-radius: 0;
   transition: width 400ms var(--ease-out), left 400ms var(--ease-out);
   animation: grow-x 700ms var(--ease-out) backwards;
 }
@@ -1304,7 +1388,7 @@ a.lrow:hover .monogram {
 }
 
 .dot-row:hover .dot-hit {
-  fill: var(--accent-glow);
+  fill: var(--hover);
 }
 
 .dot-row:hover circle {
@@ -1343,8 +1427,10 @@ a.lrow:hover .monogram {
 }
 
 .prose h2 {
-  font-size: 15px;
-  font-weight: 600;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
   margin: 24px 0 8px;
 }
 
@@ -1407,15 +1493,15 @@ a.lrow:hover .monogram {
   flex: none;
   width: 40px;
   height: 40px;
-  border-radius: var(--radius-inner);
-  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+  border: 1px solid var(--rule);
   object-fit: contain;
   background: var(--logo-bg);
 }
 
 .monogram.gain,
 .monogram.loss {
-  background: var(--divider);
+  background: var(--band);
 }
 
 .kv-grid {
@@ -1439,27 +1525,26 @@ a.lrow:hover .monogram {
 .range-track {
   position: relative;
   height: 6px;
-  border-radius: var(--radius-pill);
-  background: var(--divider);
+  background: var(--band);
+  box-shadow: inset 0 0 0 1px var(--rule);
 }
 
 .range-fill {
   position: absolute;
   inset: 0 auto 0 0;
-  border-radius: var(--radius-pill);
-  background: linear-gradient(90deg, transparent, var(--accent-wash));
+  background: var(--rule);
   transform-origin: left;
   animation: grow-x 700ms var(--ease-out) backwards;
 }
 
+/* The current price: an inverted-ink pin. */
 .range-mark {
   position: absolute;
   top: 50%;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--accent);
-  border: 2px solid var(--surface);
+  width: 4px;
+  height: 16px;
+  background: var(--text);
+  box-shadow: 0 0 0 2px var(--surface);
   transform: translate(-50%, -50%);
 }
 
@@ -1473,9 +1558,8 @@ a.lrow:hover .monogram {
 .rec-bar {
   display: flex;
   height: 10px;
-  border-radius: var(--radius-pill);
   overflow: hidden;
-  background: var(--divider);
+  background: var(--band);
 }
 
 .rec-bar span {
@@ -1513,7 +1597,8 @@ a.lrow:hover .monogram {
 }
 
 a.news-row:hover .lrow-title {
-  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .lrow-title {
@@ -1589,42 +1674,38 @@ a.news-row:hover .lrow-title {
 
 /* ---------- theme switch (dark mode) ---------- */
 
+/* Theme switch: a small secondary keycap (System / Light / Dark). */
 .theme-switch {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: 36px;
-  min-width: 36px;
+  height: 34px;
+  min-width: 34px;
   padding: 0 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
+  border: 1px solid var(--rule-field);
+  border-radius: var(--radius-key);
   background: var(--surface);
-  color: var(--text-muted);
+  color: var(--text);
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
-  box-shadow: var(--shadow-button);
-  transition: color var(--ease), border-color var(--ease), transform var(--ease-press);
+  box-shadow: 0 2px 0 var(--key-shadow), inset 0 1px 0 var(--key-highlight);
+  transition: border-color var(--ease), transform var(--ease-press), box-shadow var(--ease-press);
 }
 
 .theme-switch:hover {
-  color: var(--text);
-  border-color: var(--border-strong);
+  border-color: var(--rule-strong);
 }
 
 .theme-switch:active {
-  transform: scale(0.95);
+  transform: translateY(2px);
+  box-shadow: 0 0 0 var(--key-shadow);
 }
 
 .theme-switch svg {
   width: 16px;
   height: 16px;
-  transition: transform 300ms var(--ease-out);
-}
-
-.theme-switch:hover svg {
-  transform: rotate(-15deg);
 }
 
 .topbar-end {
@@ -1661,7 +1742,7 @@ a.news-row:hover .lrow-title {
 /* The brand mark is a dark tile; in dark mode give it a hairline so it doesn't vanish. */
 .brand img {
   border-radius: 6px;
-  box-shadow: 0 0 0 1px light-dark(transparent, var(--border-strong));
+  box-shadow: 0 0 0 1px light-dark(transparent, var(--rule-field));
 }
 
 /* ---------- market strip (S&P 500, Dow, Nasdaq, crude oil) ---------- */
@@ -1671,8 +1752,8 @@ a.news-row:hover .lrow-title {
    the group is drawn four times and the track slides by exactly half (-50%), so it loops
    without a seam and never shows a gap. Hover or keyboard focus pauses it. */
 .market-strip {
-  background: var(--surface-glass);
-  border-bottom: 1px solid var(--border);
+  background: var(--band);
+  border-bottom: 1px solid var(--rule);
   animation: fade-in 420ms var(--ease-out) backwards;
 }
 
@@ -1685,7 +1766,7 @@ a.news-row:hover .lrow-title {
 .market-strip-inner {
   display: flex;
   align-items: center;
-  max-width: 1280px;
+  max-width: var(--content-max);
   margin: 0 auto;
   min-height: 40px;
 }
@@ -1741,21 +1822,25 @@ a.news-row:hover .lrow-title {
   left: 0;
   top: 30%;
   bottom: 30%;
-  border-left: 1px solid var(--border);
+  border-left: 1px solid var(--rule);
 }
 
 .ms-label {
-  font-size: 13px;
+  font-family: var(--font-mono);
+  font-size: 12px;
   font-weight: 600;
+  letter-spacing: 0.04em;
   transition: color var(--ease);
 }
 
 .ms-change {
+  font-family: var(--font-mono);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
 
 .ms-etf {
+  font-family: var(--font-mono);
   font-size: 12px;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
@@ -1778,13 +1863,12 @@ a.news-row:hover .lrow-title {
 
 /* The ETF price flashes softly when a live trade moves it. */
 .ms-tick {
-  border-radius: 4px;
-  animation: ms-tick 900ms var(--ease-out);
+  animation: ms-tick 700ms var(--ease-out);
 }
 
 @keyframes ms-tick {
   from {
-    background: var(--accent-soft);
+    background: var(--rule);
     color: var(--text);
   }
 }
@@ -1793,8 +1877,12 @@ a.news-row:hover .lrow-title {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: var(--badge-info-fg);
-  font-weight: 500;
+  color: var(--gain);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .ms-live::before {
@@ -1808,7 +1896,7 @@ a.news-row:hover .lrow-title {
 
 @media (hover: hover) {
   .ms-item:hover {
-    background: var(--divider);
+    background: var(--hover);
   }
 }
 

@@ -1,8 +1,12 @@
-/* Design tokens: context/DESIGN.md. Components use these variables, never raw hex.
+/* Design tokens: context/REDESIGN_PLAN.md §3 ("Modern Financial Broadsheet", phase RD1).
+ * Components use these variables, never raw hex.
  *
- * Light and dark (context/DESIGN.md "Dark mode"): each color is light-dark(light, dark), picked by
- * color-scheme. The page follows the system setting unless <html data-theme="light|dark"> pins
- * one (the theme switch in the nav; set before first paint by the script in index.html). */
+ * Light and dark: each color is light-dark(light, dark), picked by color-scheme. The page follows
+ * the system setting unless <html data-theme="light|dark"> pins one (the theme switch; set before
+ * first paint by the script in index.html). Light is FT salmon paper, dark is warm charcoal.
+ *
+ * Contrast is checked by tests/tokens.test.ts (WCAG AA: 4.5:1 text, 3:1 graphics and field
+ * borders). Change a color here and that test tells you if it still passes. */
 :root {
   color-scheme: light dark;
 }
@@ -16,68 +20,93 @@
 }
 
 :root {
-  --canvas: light-dark(#f7f8f7, #0b0d10);
-  --surface: light-dark(#ffffff, #15181d);
-  --border: light-dark(#eaeaea, #262a31);
-  --divider: light-dark(#f3f4f6, #1d2127);
-  --pill-active: light-dark(#eceeef, #242930);
-  --text: light-dark(#111827, #e8eaed);
-  --text-muted: light-dark(#6b7280, #9aa1ab);
-  --ink: light-dark(#111111, #eef0f2);
-  --on-ink: light-dark(#ffffff, #111111);
-  --accent: light-dark(#3b82f6, #60a5fa);
-  --accent-wash: light-dark(rgba(59, 130, 246, 0.18), rgba(96, 165, 250, 0.22));
-  --gain: light-dark(#15803d, #4ade80);
-  --loss: light-dark(#dc2626, #f87171);
-  --badge-info-bg: light-dark(#e0f2fe, rgba(56, 189, 248, 0.14));
-  --badge-info-fg: light-dark(#0369a1, #7dd3fc);
-  --badge-warn-bg: light-dark(#ffedd5, rgba(251, 146, 60, 0.14));
-  --badge-warn-fg: light-dark(#9a3412, #fdba74);
-  --badge-good-bg: light-dark(#dcfce7, rgba(74, 222, 128, 0.13));
+  /* ---- surfaces ---- */
+  --canvas: light-dark(#faf1e6, #161412); /* page: newsprint / espresso charcoal */
+  --surface: light-dark(#fff9f2, #1e1b18); /* ledger panels, inputs, sheets, modals */
+  --band: light-dark(#f3e5d4, #26221e); /* market tape, colophon, bar tracks, active row */
 
-  /* Same in both themes: a white letter on each passes on these, and the dots and bars stay
-     above 3:1 against the dark surface. */
+  /* ---- ink ---- */
+  --text: light-dark(#1b1917, #f2ece3);
+  --text-muted: light-dark(#6b6258, #9e9488);
+
+  /* ---- rules (structure comes from these, not from shadows or round corners) ---- */
+  --rule: light-dark(#d6c7b6, #35302a); /* 1px hairlines between rows and columns (decorative) */
+  --rule-strong: light-dark(#1b1917, #d6c7b6); /* masthead 2px, hero frames, zero baselines */
+  /* RD1 addition: a field's edge has to be seen (WCAG 1.4.11, 3:1), which --rule is not. */
+  --rule-field: light-dark(#8f8071, #756b60);
+
+  /* ---- claret: earned color only (primary CTA, active indicator, urgent tags) ---- */
+  --claret: light-dark(#990033, #e26d7a);
+  --claret-dark: light-dark(#630021, #9b3a46);
+  --claret-soft: light-dark(rgba(153, 0, 51, 0.09), rgba(226, 109, 122, 0.13));
+  /* RD1 addition: text on a claret fill. White on the dark-mode claret is 3.1:1 (fails AA),
+     so dark mode puts charcoal ink on it instead (5.9:1). */
+  --on-claret: light-dark(#ffffff, #161412);
+
+  /* ---- gains, losses, attention ---- */
+  /* Light gain is a touch darker than the plan's #0d7680 (4.3:1 on --band): #0a6c75 is >= 4.6:1
+     everywhere, including over --gain-bg badges. */
+  --gain: light-dark(#0a6c75, #4fd1c5);
+  --gain-bg: light-dark(rgba(13, 118, 128, 0.12), rgba(79, 209, 197, 0.14));
+  --loss: light-dark(#b91c1c, #f87171);
+  --loss-bg: light-dark(rgba(185, 28, 28, 0.1), rgba(248, 113, 113, 0.14));
+  --warn: light-dark(#9a3412, #fdba74);
+  --warn-bg: light-dark(rgba(217, 119, 6, 0.14), rgba(251, 146, 60, 0.15));
+
+  /* ---- keycaps and interaction ---- */
+  --key-shadow: light-dark(#c6b6a3, #090807); /* bottom edge of secondary and chip keycaps */
+  --key-highlight: light-dark(rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0.05)); /* bevel */
+  --hover: light-dark(rgba(27, 25, 23, 0.045), rgba(242, 236, 227, 0.055));
+  --scrim: light-dark(rgba(27, 25, 23, 0.45), rgba(0, 0, 0, 0.68));
+  --logo-bg: light-dark(#ffffff, #f1efea); /* company logos are drawn for white */
+  --tick-up: light-dark(rgba(13, 118, 128, 0.24), rgba(79, 209, 197, 0.28));
+  --tick-down: light-dark(rgba(185, 28, 28, 0.22), rgba(248, 113, 113, 0.26));
+
+  /* ---- players and the benchmark (identity by participant id in src/lib/players.ts) ---- */
+  /* Same in both themes: a white letter passes on each, and the dots and bars stay above 3:1
+     against both canvases. */
   --player-cole: #2563eb;
   --player-jon: #b45309;
   --player-aditya: #7c3aed;
-  /* The Wheel (context/WHEEL_PLAN.md): a benchmark, so a muted slate, not a player color.
-     White on it is 4.7:1; against the dark surface 3.7:1 (above the 3:1 for graphics). */
-  --wheel: #64748b;
-  /* The Wheel page's slot machine (W4): its lights, payline and knob. Decoration only, never
-     data, so it can't be read as a gain. */
-  --jackpot: light-dark(#d97706, #fbbf24);
-  --jackpot-soft: light-dark(rgba(217, 119, 6, 0.14), rgba(251, 191, 36, 0.16));
-  /* The roulette wheel's pockets and rim (W4): casino red and black, decoration only. The zero
-     pocket is --wheel. */
-  --roulette-red: #b91c1c;
-  --roulette-black: #1f2937;
-  --roulette-rim: light-dark(#3f2a1d, #2a1c13);
+  /* The Wheel: a benchmark, so a muted slate (dashed lines, ticks, benchmark rows; never a dot). */
+  --wheel: light-dark(#64748b, #8b9bb0);
 
-  --radius-card: 14px;
-  --radius-inner: 8px;
-  --radius-pill: 9999px;
-  --shadow-float: 0 4px 12px light-dark(rgba(0, 0, 0, 0.06), rgba(0, 0, 0, 0.5));
-  --ease: 180ms ease-out;
+  /* ---- type: three voices (serif headlines, humanist sans UI, tabular mono figures) ---- */
+  --font-display: "Fraunces Variable", Fraunces, Palatino, "Palatino Linotype", Georgia, serif;
+  --font-ui: "Source Sans 3 Variable", "Source Sans 3", Optima, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "IBM Plex Mono", "SF Mono", ui-monospace, Menlo, Consolas, monospace;
 
-  /* Polish pass (context/DESIGN.md "Polish pass"): depth, a soft accent, motion. */
-  --border-strong: light-dark(#dcdee2, #363c45);
-  --ink-raised: light-dark(#2b2b2b, #ffffff);
-  --accent-soft: light-dark(rgba(59, 130, 246, 0.1), rgba(96, 165, 250, 0.15));
-  --accent-glow: light-dark(rgba(59, 130, 246, 0.06), rgba(96, 165, 250, 0.07));
-  --canvas-glass: light-dark(rgba(247, 248, 247, 0.78), rgba(11, 13, 16, 0.75));
-  --surface-glass: light-dark(rgba(255, 255, 255, 0.82), rgba(21, 24, 29, 0.8));
-  --scrim: light-dark(rgba(17, 24, 39, 0.22), rgba(0, 0, 0, 0.55));
-  --logo-bg: light-dark(#ffffff, #f1f3f5); /* company logos are drawn for white */
-  --shadow-card: 0 1px 2px light-dark(rgba(16, 24, 40, 0.04), rgba(0, 0, 0, 0.35)),
-    inset 0 1px 0 light-dark(rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.04));
-  --shadow-card-hover: 0 8px 20px -6px light-dark(rgba(16, 24, 40, 0.1), rgba(0, 0, 0, 0.6)),
-    0 2px 4px light-dark(rgba(16, 24, 40, 0.04), rgba(0, 0, 0, 0.3)),
-    inset 0 1px 0 light-dark(rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.05));
-  --shadow-button: 0 1px 1px light-dark(rgba(16, 24, 40, 0.05), rgba(0, 0, 0, 0.3));
-  --shadow-press: 0 1px 2px light-dark(rgba(16, 24, 40, 0.16), rgba(0, 0, 0, 0.4));
-  --shadow-inset: inset 0 1px 2px light-dark(rgba(16, 24, 40, 0.04), rgba(0, 0, 0, 0.25));
-  --highlight-inset: inset 0 1px 0 light-dark(rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.5));
-  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  /* ---- geometry ---- */
+  --radius-panel: 0px; /* panels are ruled, not rounded */
+  --radius-key: 6px; /* keycaps */
+  --radius-small: 2px; /* badges, logos, inputs */
+  --radius-pill: 9999px; /* dots and status pips only */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --content-max: 1320px;
+
+  /* ---- motion ---- */
+  --ease: 120ms ease;
   --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
-  --ease-press: 120ms ease-out;
+  --ease-press: 80ms ease;
+
+  /* ---- legacy aliases (v1 names) ----
+     Still read by components that later phases restyle: charts (WeeklyDots, ResearchCharts:
+     RD4, RD6) and the Wheel page (removed in RD2). Delete each alias once nothing reads it. */
+  --border: var(--rule);
+  --divider: var(--rule);
+  --border-strong: var(--rule-field);
+  --accent: var(--text);
+  /* The Wheel page's slot machine and roulette (W4). Retired with that page in RD2; kept until
+     then so the page still draws. Muted into the new palette. */
+  --jackpot: light-dark(#b45309, #fbbf24);
+  --jackpot-soft: light-dark(rgba(180, 83, 9, 0.14), rgba(251, 191, 36, 0.16));
+  --roulette-red: #b91c1c;
+  --roulette-black: #1f1b18;
+  --roulette-rim: light-dark(#3f2a1d, #2a1c13);
 }

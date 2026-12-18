@@ -1,4 +1,10 @@
-import "@fontsource-variable/inter";
+// Self-hosted type (context/REDESIGN_PLAN.md RD-D2): display serif, UI sans, tabular mono.
+import "@fontsource-variable/fraunces";
+import "@fontsource-variable/source-sans-3";
+import "@fontsource/ibm-plex-mono/400.css";
+import "@fontsource/ibm-plex-mono/500.css";
+import "@fontsource/ibm-plex-mono/600.css";
+import "@fontsource/ibm-plex-mono/700.css";
 import "./styles/tokens.css";
 import "./styles/app.css";
 

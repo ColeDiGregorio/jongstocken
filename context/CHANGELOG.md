@@ -2,6 +2,17 @@
 
 Every change gets an entry: date, phase or branch, what changed, and the parts it touched. Newest first.
 
+## 2026-12-18 — Redesign RD1: design system foundation (branch redesign-rd1)
+
+**What:** Phase RD1 of `context/REDESIGN_PLAN.md` ("Modern Financial Broadsheet"). Replaces v1 SaaS tokens, Inter font, rounded drop-shadow cards, and glassmorphism with the broadsheet visual foundation while keeping all routes, layout shell, and backend contracts intact (those move in RD2–RD6).
+
+- **Fonts (RD-D2):** Uninstalled `@fontsource-variable/inter`; installed and self-hosted `@fontsource-variable/fraunces` (display serif), `@fontsource-variable/source-sans-3` (UI sans), and `@fontsource/ibm-plex-mono` (weights 400–700 for tickers, prices, %, countdowns) in `frontend/src/main.tsx`.
+- **Tokens (`frontend/src/styles/tokens.css`, `frontend/index.html`):** Rewrote tokens for FT Salmon Paper light mode (`#FAF1E6`) and Warm Charcoal dark mode (`#161412`), updated `theme-color` meta/boot script in `index.html`. Three WCAG AA contrast adjustments beyond the plan table: added `--on-claret` (`light-dark(#ffffff, #161412)` so dark-mode primary keycap text hits 5.9:1 instead of 3.1:1), added `--rule-field` (`light-dark(#8f8071, #756b60)` for >= 3:1 WCAG 1.4.11 input/button borders), and nudged light `--gain` (`#0a6c75`) and dark `--claret-soft` (`0.13` alpha) so every badge and `--band` pair stays >= 4.5:1. Legacy aliases (`--border`, `--divider`, `--border-strong`, `--accent`, Wheel machine tokens) stay temporarily for RD2/RD4/RD6 screens.
+- **Broadsheet styles & primitives (`frontend/src/styles/app.css`, `frontend/src/components/ui/index.tsx`):** Removed all `backdrop-filter` glassmorphism, radial glows, and card drop shadows/hover lift. Panels (`Card`, plus new `flat` variant) use square corners and `1px` rules (`--rule` / `--rule-strong`). Buttons, chips, and segmented controls use the Tactile Keycap recipe (6px radius, beveled top highlight, bottom edge shadow that compresses `2px` on `:active`, reduced-motion safe). Added `Button` and `Rule` primitives, expanded `BadgeKind` with `loss` and `urgent`, rendered `Return` in `--font-mono`, fixed `Tabs` so `segmented` keycap rows skip the sliding underline, and switched `Skeleton` to a warm `--band` pulse.
+- **Tests:** `npm run build` (`tsc --noEmit && vite build`) and `npm test` pass (59 tests across 9 files, including 11 new automated WCAG AA contrast & font-stack checks in `frontend/tests/tokens.test.ts`).
+
+**Parts touched:** `frontend/package.json`, `frontend/package-lock.json`, `frontend/index.html`, `frontend/src/main.tsx`, `frontend/src/styles/tokens.css`, `frontend/src/styles/app.css`, `frontend/src/components/ui/index.tsx`, `frontend/tests/tokens.test.ts` (new), `context/CHANGELOG.md`.
+
 ## 2026-12-18 — Docs: sector groups kept as built (branch docs-sector-groups)
 
 **What:** Cole decided to keep the Wildcard's sector groups as built in WC1: Media in Consumer, Telecommunication in Technology, Chemicals and Metals & Mining in Industrials, Real Estate in no group. Recorded in PLAN's decisions and WILDCARD_PLAN. Docs only; no code changes.
