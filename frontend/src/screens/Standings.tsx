@@ -8,11 +8,12 @@ import { LostBadge, WheelTick, vsWords, wheelWeekMeta } from "../components/Whee
 import { Avatar, Badge, Card, Empty, ErrorNote, Return, Row, SkeletonRows, Tabs } from "../components/ui";
 import { day, money, monthName, pct, range } from "../lib/format";
 import { stockHref } from "../lib/research";
+import { METRIC_NOTE, weeklyRanks, type StandingsMetric } from "../lib/standings";
 import { WHEEL_NAME, WHEEL_REF, notComparedText, record } from "../lib/wheel";
 import { WILDCARD_NAME } from "../lib/wildcard";
 
 type Period = "weekly" | "monthly" | "overall";
-type Metric = "sum" | "wins" | "value";
+type Metric = StandingsMetric;
 
 const METRICS: { value: Metric; label: string }[] = [
   { value: "sum", label: "Sum of %" },
@@ -115,6 +116,9 @@ function TableView({ period, month }: { period: "overall" | "monthly"; month?: s
             <Ranked table={q.data} metric={metric} />
             {metric === "sum" && <WheelSumLine scope={scope} />}
             <p className="meta" style={{ margin: "12px 0 0" }}>
+              {METRIC_NOTE[metric]}
+            </p>
+            <p className="meta" style={{ margin: "4px 0 0" }}>
               {q.data.weeks.length} week{q.data.weeks.length === 1 ? "" : "s"} counted
               {q.data.weeks_not_final.length ? ` · ${q.data.weeks_not_final.length} awaiting results` : ""}
               {metric === "value" && q.data.valued_as_of ? ` · valued at the close ${day(q.data.valued_as_of)}` : ""}
@@ -253,29 +257,32 @@ function WeeklyView({ weeks }: { weeks: WeekSummary[] }) {
             <ErrorNote error={q.error} retry={() => q.refetch()} />
           ) : (
             <div className="list">
-              {q.data.results.map((r, i) => (
-                <Row
-                  key={r.participant.id}
-                  href={r.missed || !r.ticker ? undefined : stockHref(r.ticker)}
-                  lead={<><span className="rank mono">{i + 1}</span><Avatar p={r.participant} /></>}
-                  title={
-                    <>
-                      {r.participant.display_name}
-                      {r.is_winner && <Badge kind="good">Winner</Badge>}
-                      {r.missed && <Badge kind="urgent">Missing</Badge>}
-                      <LostBadge v={r.vs_wheel} />
-                    </>
-                  }
-                  meta={[
-                    r.participant.id === me.data?.id ? "You" : null,
-                    r.missed ? "Missed: counted as the week's worst return" : r.ticker,
-                    vsWords(r.vs_wheel),
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                  value={<Return v={r.effective_return_pct} strong />}
-                />
-              ))}
+              {(() => {
+                const ranks = weeklyRanks(q.data.results, q.data.void);
+                return q.data.results.map((r, i) => (
+                  <Row
+                    key={r.participant.id}
+                    href={r.missed || !r.ticker ? undefined : stockHref(r.ticker)}
+                    lead={<><span className="rank mono">{ranks[i] ?? "—"}</span><Avatar p={r.participant} /></>}
+                    title={
+                      <>
+                        {r.participant.display_name}
+                        {r.is_winner && <Badge kind="good">Winner</Badge>}
+                        {r.missed && <Badge kind="urgent">Missing</Badge>}
+                        <LostBadge v={r.vs_wheel} />
+                      </>
+                    }
+                    meta={[
+                      r.participant.id === me.data?.id ? "You" : null,
+                      r.missed ? "Missed: counted as the week's worst return" : r.ticker,
+                      vsWords(r.vs_wheel),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                    value={<Return v={r.effective_return_pct} strong />}
+                  />
+                ));
+              })()}
             </div>
           )}
           {q.data && (

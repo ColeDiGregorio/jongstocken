@@ -2,6 +2,15 @@
 
 Every change gets an entry: date, phase or branch, what changed, and the parts it touched. Newest first.
 
+## 2026-12-18 — Standings weekly shared ranks, scoring captions & Rules/docs clarity (branch redesign-rd6)
+
+**What:** Fixed a Weekly Standings display bug where tied players got sequential ranks (`1, 2, 3`) instead of shared ranks (`1, 1, 3`) and void weeks showed numbered ranks instead of `—`. Added plain-English one-line metric captions on Standings, clarified missed-pick \$1 credit (Picks value vs. Shared) and Wildcard tie-for-last rules on `/rules`, and updated `context/HOW_IT_WORKS.md` to include the Wheel and Wildcard.
+
+- **Weekly Shared Ranks & Metric Captions (`frontend/src/lib/standings.ts`, `frontend/src/screens/Standings.tsx`, `frontend/tests/standings.test.ts`):** Added pure `weeklyRanks()` helper matching the API's sort key (`effective_return_pct` + `missed`, returning `null` in void weeks) and `METRIC_NOTE` captions shown under `Sum of %`, `Wins`, and `Picks value`.
+- **Rules & Docs (`frontend/src/screens/Rules.tsx`, `context/HOW_IT_WORKS.md`):** Clarified missed-pick \$1 credit in Picks value vs. Shared portfolio, added the 2-way tie for 2nd of 3 Wildcard example, and added the Wheel and Wildcard to `HOW_IT_WORKS.md`.
+
+**Parts touched:** `frontend/src/lib/standings.ts` (new), `frontend/src/screens/Standings.tsx`, `frontend/src/screens/Rules.tsx`, `frontend/tests/standings.test.ts` (new), `context/HOW_IT_WORKS.md`, `context/CHANGELOG.md`.
+
 ## 2026-12-18 — Redesign RD6: Research split-pane, upgraded Finnhub charts & v2 docs (branch redesign-rd6)
 
 **What:** Final phase (RD6) of `context/REDESIGN_PLAN.md` (§5F, RD-D7, RD-D9). Converts desktop Research into a 4/8 master-detail split-pane with 1-click "Pick [TICKER]" CTA, upgrades all Finnhub charts, adds 700ms directional live tick flashes, restyles Market & Calendar, removes the last temporary v1 token aliases, and updates `context/DESIGN.md` & `context/README.md` to v2.
