@@ -2,6 +2,18 @@
 
 Every change gets an entry: date, phase or branch, what changed, and the parts it touched. Newest first.
 
+## 2026-12-24 — Plan: the Kalshi section approved with changes; nothing built (PR #41)
+
+**What:** Cole's review (2026-12-23) approved KX-D1–KX-D13. KALSHI_PLAN.md now says where tipoff times come from and how late bets are handled (KX-D7: checked against the NBA's schedule, late bets shown but left out of the record), adds number checks (KX-D13), moves the one-time import of earlier bets to KX-D14 (still waiting for Cole), and adds Cole's checks to K1, K2 and K4. Row added to PLAN.md's build decisions.
+
+**Parts touched:** context/ (KALSHI_PLAN, KALSHI_FOR_COLE, PLAN, CHANGELOG).
+
+## 2026-12-20 — Plan: the Kalshi section — draft for Cole; nothing built (branch jon/kalshi-plan)
+
+**What:** Jon asked for a separate section showing the picks from his Kalshi model, uploaded automatically. New context/KALSHI_PLAN.md (KX-D1–KX-D14, phases K1–K4): paper picks on their own page, pushed by the trader through a Cloudflare Access service token that opens only the upload path, results from Kalshi's public market data, a one-time import of Jon's earlier paper bets (from 2026-12-19), and nothing in the game reading any of it. It needs Cole's OK because it adds three tables (migration 0009), two settings, a timed job and a second Access application. KALSHI_FOR_COLE.md lists what Cole approves, sets up in Cloudflare and deploys. Docs only; no code changes.
+
+**Parts touched:** context/ (KALSHI_PLAN new, KALSHI_FOR_COLE new, README, CHANGELOG).
+
 ## 2026-12-18 — Standings weekly shared ranks, scoring captions & Rules/docs clarity (branch redesign-rd6)
 
 **What:** Fixed a Weekly Standings display bug where tied players got sequential ranks (`1, 2, 3`) instead of shared ranks (`1, 1, 3`) and void weeks showed numbered ranks instead of `—`. Added plain-English one-line metric captions on Standings, clarified missed-pick \$1 credit (Picks value vs. Shared) and Wildcard tie-for-last rules on `/rules`, and updated `context/HOW_IT_WORKS.md` to include the Wheel and Wildcard.
