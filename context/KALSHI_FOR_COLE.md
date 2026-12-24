@@ -38,7 +38,7 @@ These are **paper bets**. The trader places no real orders, and the page labels 
 
 ## Decisions to approve
 
-Building starts once Cole has answered these eight. The IDs match the full plan, `context/KALSHI_PLAN.md`, in this folder.
+Building starts once Cole has answered these. Cole approved KX-D1–KX-D13 on 2026-12-23; the import (KX-D14) is still open. The IDs match the full plan, `context/KALSHI_PLAN.md`, in this folder.
 
 | Decision | Why | Plan ID | Answer |
 | --- | --- | --- | --- |
@@ -50,14 +50,15 @@ Building starts once Cole has answered these eight. The IDs match the full plan,
 | A bet is final once received, and it must arrive before tipoff. | Nobody can improve the record afterwards. | KX-D7 | Open |
 | A new hourly job on the server, `settle_kalshi`, gets results from Kalshi's public data. | Jon's trader doesn't report its own score. | KX-D8 | Open |
 | "Kalshi" joins the desktop menu. On phones it shares the Wildcard tab. | The redesign limits the phone bar to four tabs. A fifth tab is the alternative. | KX-D10 | Open |
+| A one-time import of Jon's earlier paper bets, from December 19 until uploads start. They count in the record, with an "Imported" tag. | Jon wants his history included. The site can't confirm when those bets were made, so it labels them. | KX-D14 | Open |
 
 The page uses the site's existing look, with no new colors, fonts or packages.
 
-**Open for Jon:** the plan lets Cole and Aditya see each bet's size and paper dollars (KX-D9). Jon still has to confirm that.
+**Confirmed by Jon:** Cole and Aditya can see each bet's size and paper dollars (KX-D9).
 
 ## Cole's steps
 
-Do these in order. Step 1 is needed now; steps 3 to 8 wait until all three pull requests are merged.
+Do these in order. Step 1 is needed now; steps 3 to 9 wait until all three pull requests are merged.
 
 ### Step 1: Approve the plan
 
@@ -71,7 +72,7 @@ They come one at a time. The next one starts after Cole confirms the last.
 | Pull request | What to look at closely |
 | --- | --- |
 | K1: upload, storage and reading | `db/models.py`, migration 0009, `config.py` and `api/access.py`. Player sign-in must still refuse service tokens, and the upload token must be refused everywhere else. |
-| K2: results and record | `domain/kalshi.py` and the new job. The game's jobs must run the same when Kalshi is down. |
+| K2: results, record and the one-time import | `domain/kalshi.py` and the new job. The game's jobs must run the same when Kalshi is down. |
 | K3: the page | The menu on desktop and phone, in light and dark. |
 
 For each one:
@@ -153,6 +154,14 @@ curl -s -o /dev/null -w '%{http_code}\n' -X POST https://jongstocken.com/api/v1/
 - [ ] Send the Client ID and Client Secret through a password manager share or in person. Never by GitHub, email or an AI chat.
 - [ ] Jon saves them in the `.env` file on his laptop, which Git ignores, and sends a test upload with no bets in it.
 - [ ] On the next game night, check that bets appear on the Kalshi page before tipoff.
+
+### Step 9 (if KX-D14 is approved): Import Jon's earlier bets, once
+
+The upload address refuses bets on games that have started, so past bets go in through the server instead. The command is added in K2.
+
+- [ ] Get the file of earlier bets from Jon and copy it to the server.
+- [ ] Run the import with `--check` first. It shows what would be added and saves nothing.
+- [ ] If the list looks right, run it again without `--check`. Running it twice adds nothing.
 
 ## Turning it off, and what can go wrong
 
