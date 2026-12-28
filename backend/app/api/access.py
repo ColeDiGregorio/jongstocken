@@ -38,8 +38,9 @@ class AccessVerifier:
             f"{self.issuer}/cdn-cgi/access/certs", lifespan=3600, timeout=10
         )
 
-    def email(self, token: str) -> str:
-        """The signed-in email, or AccessTokenError."""
+    def _claims(self, token: str) -> dict[str, Any]:
+        """The token's claims once Access's signature, this app's AUD, the issuer and the
+        expiry all check out; otherwise AccessTokenError."""
         try:
             key = self.keys.get_signing_key_from_jwt(token)
             claims = jwt.decode(
@@ -53,6 +54,11 @@ class AccessVerifier:
             )
         except (jwt.PyJWTError, jwt.PyJWKClientError) as exc:
             raise AccessTokenError(str(exc)) from exc
+        return claims
+
+    def email(self, token: str) -> str:
+        """The signed-in email, or AccessTokenError."""
+        claims = self._claims(token)
         email = claims.get("email")
         if not isinstance(email, str) or not email.strip():
             raise AccessTokenError("token has no email (service tokens can't play)")
@@ -63,3 +69,34 @@ class AccessVerifier:
 def verifier_for(team_domain: str, aud: str) -> AccessVerifier:
     """One verifier (and key cache) per Access application."""
     return AccessVerifier(team_domain, aud)
+
+
+# Where Access puts a service token's client ID. Cloudflare's docs disagree, so both are
+# read; K4 decodes one real upload token to confirm (context/KALSHI_PLAN.md KX-D4).
+SERVICE_CLIENT_CLAIMS = ("common_name", "service_token_id")
+
+
+def service_client_ids(claims: dict[str, Any]) -> set[str]:
+    values = (claims.get(k) for k in SERVICE_CLIENT_CLAIMS)
+    return {v.strip() for v in values if isinstance(v, str) and v.strip()}
+
+
+class ServiceTokenVerifier(AccessVerifier):
+    """For the Kalshi upload application (KX-D4): admits Access service tokens only."""
+
+    def client_ids(self, token: str) -> set[str]:
+        """The service token's client ID claims, or AccessTokenError. A token with an email
+        is a person's, not a service token, and is refused."""
+        claims = self._claims(token)
+        if isinstance(claims.get("email"), str) and claims["email"].strip():
+            raise AccessTokenError("token belongs to a person, not a service token")
+        ids = service_client_ids(claims)
+        if not ids:
+            raise AccessTokenError("token has no service token client ID")
+        return ids
+
+
+@lru_cache
+def upload_verifier_for(team_domain: str, aud: str) -> ServiceTokenVerifier:
+    """One verifier (and key cache) for the upload application."""
+    return ServiceTokenVerifier(team_domain, aud)

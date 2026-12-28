@@ -1,6 +1,7 @@
 """The eight fact tables (context/PLAN.md, "Data model"), the Wheel's table (wheel_picks,
 context/WHEEL_PLAN.md), the Wildcard's tables (wildcard_rules, wildcard_picks,
-wildcard_pick_history; context/WILDCARD_PLAN.md), plus display tables: live_quotes
+wildcard_pick_history; context/WILDCARD_PLAN.md), the Kalshi section's tables (kalshi_picks,
+kalshi_markets; context/KALSHI_PLAN.md), plus display tables: live_quotes
 (game), research_views and watchlist_items (Research section).
 
 Portfolios and standings are computed from the facts, never stored by hand.
@@ -331,3 +332,77 @@ class WatchlistItem(Base):
     added_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
     __table_args__ = (CheckConstraint("ticker = upper(ticker)", name="ticker_upper"),)
+
+
+KALSHI_STRATEGIES = ("moneyline", "props")
+KALSHI_SIDES = ("yes", "no")
+KALSHI_RESULTS = ("yes", "no", "other")
+CHANCE = Numeric(12, 8)
+# Kalshi's settlement_value_dollars has up to 6 decimals (Cole, 2026-12-28).
+SETTLED_VALUE = Numeric(14, 6)
+
+
+class KalshiPick(Base):
+    """One paper bet from a player's Kalshi trader (context/KALSHI_PLAN.md, approved by Cole
+    2026-12-23). A fact: final once received, never edited. An add-on: the game's scoring,
+    standings and portfolios never read it.
+
+    Everything but `received_at`, `imported` and `nba_start` is what the trader sent.
+    `nba_start` is the game's start on the NBA's schedule, filled in by the results job
+    (KX-D7); NULL until then."""
+
+    __tablename__ = "kalshi_picks"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    participant_id: Mapped[int] = mapped_column(ForeignKey("participants.id"))
+    game: Mapped[str] = mapped_column(String(40))  # e.g. "LAL@BOS"
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))  # trader's tipoff
+    strategy: Mapped[str] = mapped_column(String(10))
+    bet: Mapped[str] = mapped_column(Text)  # the bet in words
+    nba_player: Mapped[str | None] = mapped_column(String(100))  # props only
+    market: Mapped[str] = mapped_column(String(80))  # Kalshi market ticker
+    side: Mapped[str] = mapped_column(String(3))
+    price: Mapped[Decimal] = mapped_column(PRICE)  # dollars per contract
+    chance: Mapped[Decimal] = mapped_column(CHANCE)  # the model's chance the bet wins
+    contracts: Mapped[int] = mapped_column(Integer)
+    cost: Mapped[Decimal] = mapped_column(PRICE)  # dollars, fee included
+    picked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))  # trader's clock
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    imported: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    nba_start: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    __table_args__ = (
+        UniqueConstraint("participant_id", "market"),
+        Index("ix_kalshi_picks_starts_at", "starts_at"),
+        CheckConstraint(_in("strategy", KALSHI_STRATEGIES), name="strategy"),
+        CheckConstraint(_in("side", KALSHI_SIDES), name="side"),
+        CheckConstraint("price > 0 AND price < 1", name="price_range"),
+        CheckConstraint("chance > 0 AND chance < 1", name="chance_range"),
+        CheckConstraint("contracts >= 1", name="contracts_positive"),
+        CheckConstraint("cost >= contracts * price", name="cost_covers_price"),
+        CheckConstraint("(strategy = 'props') = (nba_player IS NOT NULL)", name="player_for_props"),
+    )
+
+
+class KalshiMarket(Base):
+    """A Kalshi market someone bet on, and how it settled: filled in by the results job
+    (context/KALSHI_PLAN.md K2) from Kalshi's public data. `settled_value` is what one YES
+    contract paid (1, 0, or between for markets settled some other way); NULL until the
+    market is finalized."""
+
+    __tablename__ = "kalshi_markets"
+
+    market: Mapped[str] = mapped_column(String(80), primary_key=True)
+    result: Mapped[str | None] = mapped_column(String(10))
+    settled_value: Mapped[Decimal | None] = mapped_column(SETTLED_VALUE)
+    settled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    __table_args__ = (
+        CheckConstraint(_in("result", KALSHI_RESULTS), name="result"),
+        CheckConstraint("settled_value BETWEEN 0 AND 1", name="settled_value_range"),
+        CheckConstraint(
+            "(result IS NULL) = (settled_value IS NULL)"
+            " AND (result IS NULL) = (settled_at IS NULL)",
+            name="settled_together",
+        ),
+    )

@@ -22,7 +22,10 @@ TABLES = {
     "wildcard_rules",
     "wildcard_picks",
     "wildcard_pick_history",
+    "kalshi_picks",
+    "kalshi_markets",
 }
+KALSHI = {"kalshi_picks", "kalshi_markets"}
 WILDCARD = {"wildcard_rules", "wildcard_picks", "wildcard_pick_history"}
 
 
@@ -38,34 +41,37 @@ def test_migrate_up_and_down(alembic_cfg, engine):
     command.upgrade(cfg, "head")
     assert _tables(engine) == TABLES
     with engine.connect() as conn:
-        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0008"
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0009"
 
     # Every step down and back up works, not just base <-> head.
+    command.downgrade(cfg, "0008")
+    assert _tables(engine) == TABLES - KALSHI
+    command.upgrade(cfg, "head")
     command.downgrade(cfg, "0007")
-    assert _tables(engine) == TABLES - WILDCARD
+    assert _tables(engine) == TABLES - KALSHI - WILDCARD
     command.upgrade(cfg, "head")
     command.downgrade(cfg, "0006")
-    assert _tables(engine) == TABLES - WILDCARD - {"wheel_picks"}
+    assert _tables(engine) == TABLES - KALSHI - WILDCARD - {"wheel_picks"}
     command.upgrade(cfg, "head")
     command.downgrade(cfg, "0005")
-    assert _tables(engine) == TABLES - WILDCARD - {"watchlist_items", "wheel_picks"}
+    assert _tables(engine) == TABLES - KALSHI - WILDCARD - {"watchlist_items", "wheel_picks"}
     command.upgrade(cfg, "head")
     command.downgrade(cfg, "0004")
-    assert _tables(engine) == TABLES - WILDCARD - {
+    assert _tables(engine) == TABLES - KALSHI - WILDCARD - {
         "research_views",
         "watchlist_items",
         "wheel_picks",
     }
     command.upgrade(cfg, "head")
     command.downgrade(cfg, "0003")
-    assert _tables(engine) == TABLES - WILDCARD - {
+    assert _tables(engine) == TABLES - KALSHI - WILDCARD - {
         "research_views",
         "watchlist_items",
         "wheel_picks",
     }
     command.upgrade(cfg, "head")
     command.downgrade(cfg, "0002")
-    assert _tables(engine) == TABLES - WILDCARD - {
+    assert _tables(engine) == TABLES - KALSHI - WILDCARD - {
         "live_quotes",
         "research_views",
         "watchlist_items",
