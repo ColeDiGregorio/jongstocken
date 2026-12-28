@@ -377,3 +377,38 @@ def test_last_bet_received_ignores_imports(client, db):
     )
     db.flush()
     assert client.get("/api/v1/kalshi/today").json()["last_bet_received_at"] == NOW.isoformat()
+
+
+@pytest.mark.parametrize("field", ["starts_at", "picked_at"])
+@pytest.mark.parametrize(
+    "when",
+    [
+        pytest.param("0001-01-01T00:00:00Z", id="year 1"),
+        pytest.param("0001-01-01T00:00:00+14:00", id="before year 1 in UTC"),
+        pytest.param("9999-12-31T23:59:00Z", id="year 9999"),
+        pytest.param("9999-12-31T23:59:00-12:00", id="after year 9999 in UTC"),
+        pytest.param((NOW - timedelta(days=8)).isoformat(), id="8 days ago"),
+        pytest.param((NOW + timedelta(days=8)).isoformat(), id="in 8 days"),
+    ],
+)
+def test_impossible_date_refuses_only_that_bet(client, field, when):
+    """Cole, 2026-12-28: a year-1 `starts_at` failed the whole upload with a 500, and a saved
+    year-1 `picked_at` broke /kalshi/today and every later upload."""
+    body = upload(client, bet(**MONEYLINE), bet(**{field: when}))
+    assert outcomes(body) == [("saved", None), ("refused", "impossible_value")]
+
+    today = client.get("/api/v1/kalshi/today")
+    assert today.status_code == 200 and len(today.json()["bets"]) == 1
+    assert outcomes(upload(client, bet(**REBOUNDS))) == [("saved", None)]
+
+
+def test_upload_with_only_impossible_dates(client, db):
+    body = upload(client, bet(starts_at="0001-01-01T00:00:00Z"))
+    assert outcomes(body) == [("refused", "impossible_value")]
+    assert db.scalar(select(func.count()).select_from(KalshiPick)) == 0
+
+
+def test_retry_days_after_the_game_is_still_already_had(client, clock):
+    upload(client, bet())
+    clock.now = NOW + timedelta(days=6)
+    assert outcomes(upload(client, bet())) == [("already_had", None)]

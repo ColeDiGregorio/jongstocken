@@ -7,7 +7,7 @@ Uploads (KX-D7, KX-D13, KX-D15):
 - A bet is final once received: one per player and market, never changed.
 - Sending a bet again changes nothing (`already_had`), so the trader can retry freely, even
   after tipoff. The same market with different details is refused (`pick_conflict`).
-- Impossible numbers or text are refused (`impossible_value`), and so is a market that isn't
+- Impossible numbers, text or dates are refused (`impossible_value`), and so is a market that isn't
   an NBA market of that kind for that game and Eastern date (`unknown_market`).
 - A new bet on a game that has started by the server's clock is refused (`game_started`).
 - A bet whose tipoff is more than 30 minutes from the first saved bet on the same game is
@@ -34,6 +34,9 @@ from app.domain.calendar import EASTERN
 CLOCK_SKEW = timedelta(minutes=5)
 # Bets are made shortly before a game; a tipoff further out than this is a mistake.
 FURTHEST_START = timedelta(days=3)
+# A bet's dates further from now than this can't be real. Checked before any date maths: year 1
+# or 9999 overflows, and a saved one would break every later read (Cole, 2026-12-28).
+SANE_DATES = timedelta(days=7)
 # How far bets on one game may disagree on its tipoff (Cole, 2026-12-28).
 TIPOFF_SHIFT = timedelta(minutes=30)
 
@@ -100,8 +103,10 @@ def event_key(market: str) -> str:
     return market.split("-")[1]
 
 
-def _read(sent: SentBet) -> BetIn | tuple[str, str]:
+def _read(sent: SentBet, now: datetime) -> BetIn | tuple[str, str]:
     """The bet with its numbers read, or why its values can't be real."""
+    if any(abs(t - now) > SANE_DATES for t in (sent.starts_at, sent.picked_at)):
+        return "impossible_value", "starts_at and picked_at must be within 7 days of now"
     problem = rules.text_problem(sent.game, sent.bet, sent.player, sent.market)
     if problem:
         return "impossible_value", problem
@@ -189,13 +194,14 @@ def upload(
     out = UploadResult()
     if not sent:
         return out
-    starts = [b.starts_at for b in sent]
+    read = [_read(s, now) for s in sent]
+    starts = [b.starts_at for b in read if isinstance(b, BetIn)]
     first: dict[str, datetime] = {}
-    around = repo_picks_around(session, player.id, min(starts), max(starts))
-    for p in sorted(around, key=lambda p: (p.received_at, p.id)):
-        first.setdefault(event_key(p.market), p.starts_at)
-    for s in sent:
-        bet = _read(s)
+    if starts:
+        around = repo_picks_around(session, player.id, min(starts), max(starts))
+        for p in sorted(around, key=lambda p: (p.received_at, p.id)):
+            first.setdefault(event_key(p.market), p.starts_at)
+    for s, bet in zip(sent, read, strict=True):
         if isinstance(bet, tuple):
             out.results.append(BetResult(s.market, "refused", *bet))
             continue
