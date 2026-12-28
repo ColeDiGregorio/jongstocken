@@ -68,3 +68,18 @@ def test_missing_finnhub_key_warns_but_starts(caplog):
     with caplog.at_level(logging.WARNING):
         assert check(settings(finnhub_api_key=""))
     assert "FINNHUB_API_KEY is not set" in caplog.text
+
+
+def test_kalshi_uploads_off_is_only_noted(caplog):
+    """Kalshi uploads are an add-on, off until set up (context/KALSHI_PLAN.md KX-D5)."""
+    with caplog.at_level(logging.INFO):
+        assert check(settings())
+    assert any("Kalshi uploads are off" in r.message for r in caplog.records)
+    assert all(r.levelno < logging.WARNING for r in caplog.records)
+
+
+def test_kalshi_upload_aud_must_differ_from_the_main_one(caplog):
+    with caplog.at_level(logging.WARNING):
+        same = settings(cf_access_upload_aud=READY["cf_access_aud"], kalshi_upload_client_jon="c")
+        assert check(same)  # starts; uploads are refused
+    assert any("upload application's own tag" in r.message for r in caplog.records)

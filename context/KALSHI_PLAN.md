@@ -10,7 +10,7 @@ A separate part of the site showing the paper bets Jon's Kalshi model makes on N
 
 | # | Phase | Status |
 | --- | --- | --- |
-| K1 | Tables, the upload endpoint and its sign-in, reading picks (backend) | Not started |
+| K1 | Tables, the upload endpoint and its sign-in, reading picks (backend) | Built 2026-12-28 on `jon/kalshi-k1`, waiting for Cole |
 | K2 | Results job and the record (backend) | Not started |
 | K3 | The Kalshi page (frontend) | Not started |
 | K4 | Turn it on: Cloudflare, server settings, Jon's uploader | Not started |

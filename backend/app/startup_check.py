@@ -29,6 +29,16 @@ def check(settings: Settings) -> bool:
                 "FINNHUB_API_KEY is not set; the Research section will be off and the "
                 "Wildcard draws ticker rules only"
             )
+        if not settings.kalshi_upload_configured:
+            log.info(
+                "CF_ACCESS_UPLOAD_AUD or KALSHI_UPLOAD_CLIENT_JON is not set; Kalshi uploads "
+                "are off (the page still shows bets already saved)"
+            )
+        elif settings.cf_access_upload_aud.strip() == settings.cf_access_aud.strip():
+            log.warning(
+                "CF_ACCESS_UPLOAD_AUD is the main site's AUD tag; it must be the upload "
+                "application's own tag, so uploads will be refused"
+            )
     return not problems
 
 

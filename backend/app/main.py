@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, FastAPI
 
 from app.api import (
     health,
+    kalshi,
     me,
     participants,
     picks,
@@ -40,7 +41,11 @@ for feature in (
     research,
     wheel,
     wildcard,
+    kalshi,
 ):
     api_v1.include_router(feature.router, dependencies=[Depends(current_player)])
+# The Kalshi trader's upload signs in with its own service token, not as a player
+# (context/KALSHI_PLAN.md KX-D4), so it is mounted apart.
+api_v1.include_router(kalshi.upload_router)
 app.include_router(api_v1)
 install_frontend(app)

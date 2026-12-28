@@ -2,6 +2,25 @@
 
 Every change gets an entry: date, phase or branch, what changed, and the parts it touched. Newest first.
 
+## 2026-12-28 — Kalshi K1: tables, the upload endpoint and its sign-in, reading picks (branch jon/kalshi-k1)
+
+**What:** Phase K1 of context/KALSHI_PLAN.md. Migration 0009 adds `kalshi_picks` and `kalshi_markets` (KX-D6). `POST /api/v1/kalshi/uploads` takes up to 100 bets (64 KB max, prices as strings, no floats) and answers per bet: saved, already_had, or refused with a code (`impossible_value`, `game_started`, `starts_too_far`, `picked_in_future`, `picked_after_start`, `game_mismatch`, `pick_conflict`). A saved bet is final (KX-D7); bets on one game must agree on its name and tipoff. The upload signs in with a Cloudflare Access service token checked against its own AUD (`CF_ACCESS_UPLOAD_AUD`), client ID from `common_name` or `service_token_id` mapped to Jon (`KALSHI_UPLOAD_CLIENT_JON`). In prod, or whenever Access is set up, an unconfigured upload answers 503 and never falls back to `DEV_USER_EMAIL`; in local dev without Access it acts as `DEV_USER_EMAIL` like the rest of the api. Player sign-in is unchanged and refuses the upload token. `GET /api/v1/kalshi/today` and `/kalshi/history` show bets with size, cost, status and (once K2 fills `kalshi_markets`) payout and profit; timing stays "unchecked" until K2. Nothing in the game reads these tables. Nothing calls Kalshi yet.
+
+- **Domain (`app/domain/kalshi.py`):** Kalshi's taker fee ceiling and the KX-D13 number checks, pure.
+- **Sign-in (`app/api/access.py`):** the token checks moved into `_claims()` (player `email()` behaves the same); `ServiceTokenVerifier` adds the client-ID check.
+- **Settings (`app/config.py`, `app/startup_check.py`):** `CF_ACCESS_UPLOAD_AUD`, `KALSHI_UPLOAD_CLIENT_JON`; startup notes uploads are off, and warns if the upload AUD equals the main one.
+- **Tests:** new `tests/unit/domain/test_kalshi.py`, `tests/unit/test_kalshi_upload_auth.py`, `tests/integration/test_kalshi_api.py`, two cases in `tests/unit/test_startup_check.py`; `tests/integration/test_migrations.py` now expects head 0009 and checks 0009 ↔ 0008. Backend 665 passed with Postgres; ruff clean. Existing access and `current_player` tests unchanged.
+
+**Parts touched:** core (Cole reviews): `backend/migrations/versions/0009_kalshi_tables.py` (new), `backend/app/db/models.py`, `backend/app/config.py`, `backend/app/domain/kalshi.py` (new). Also `backend/app/api/access.py`, `backend/app/api/kalshi.py` (new), `backend/app/services/kalshi.py` (new), `backend/app/db/repositories.py`, `backend/app/main.py`, `backend/app/startup_check.py`, the tests above, `context/KALSHI_PLAN.md`, `context/CHANGELOG.md`.
+
+**Manual test (local stack, no Access settings):**
+1. `cd backend && uv run alembic upgrade head` → reaches 0009. `uv run alembic downgrade 0008 && uv run alembic upgrade head` works.
+2. Start the api (`uv run uvicorn app.main:app --reload`) with `DEV_USER_EMAIL` set to Jon's email.
+3. POST to `http://localhost:8000/api/v1/kalshi/uploads` a body `{"picks": [ ... ]}` with one bet whose `starts_at` is later today (example in `tests/integration/test_kalshi_api.py`, `bet()`). Answer: `saved: 1`.
+4. Send it again → `already_had: 1`. Change `contracts` → refused `pick_conflict`. Send `"price": 0.5` (a number) → 422.
+5. `GET /api/v1/kalshi/today` → the bet, status `upcoming`, timing `unchecked`, `last_upload_at` set. `GET /api/v1/kalshi/history` → empty until the day is over.
+6. Standings, Picks and Wildcard pages look exactly as before.
+
 ## 2026-12-24 — Plan: the Kalshi section approved with changes; nothing built (PR #41)
 
 **What:** Cole's review (2026-12-23) approved KX-D1–KX-D13. KALSHI_PLAN.md now says where tipoff times come from and how late bets are handled (KX-D7: checked against the NBA's schedule, late bets shown but left out of the record), adds number checks (KX-D13), moves the one-time import of earlier bets to KX-D14 (still waiting for Cole), and adds Cole's checks to K1, K2 and K4. Row added to PLAN.md's build decisions.

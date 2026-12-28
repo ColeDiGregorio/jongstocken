@@ -16,6 +16,8 @@ from sqlalchemy.orm import Session
 
 from app.db.models import (
     DailyPrice,
+    KalshiMarket,
+    KalshiPick,
     LiveQuote,
     Participant,
     Pick,
@@ -587,3 +589,58 @@ def list_wildcard_pick_history(session: Session, pick_id: int) -> Sequence[Wildc
         .where(WildcardPickHistory.wildcard_pick_id == pick_id)
         .order_by(WildcardPickHistory.changed_at, WildcardPickHistory.id)
     ).all()
+
+
+# --- Kalshi section (context/KALSHI_PLAN.md) ---------------------------------------------
+
+
+def get_kalshi_pick(session: Session, participant_id: int, market: str) -> KalshiPick | None:
+    return session.scalar(
+        select(KalshiPick).where(
+            KalshiPick.participant_id == participant_id, KalshiPick.market == market
+        )
+    )
+
+
+def kalshi_picks_for_player_between(
+    session: Session, participant_id: int, start: datetime, end: datetime
+) -> Sequence[KalshiPick]:
+    """A player's bets with a tipoff in [start, end]."""
+    return session.scalars(
+        select(KalshiPick).where(
+            KalshiPick.participant_id == participant_id,
+            KalshiPick.starts_at >= start,
+            KalshiPick.starts_at <= end,
+        )
+    ).all()
+
+
+def kalshi_picks_between(
+    session: Session, start: datetime, end: datetime
+) -> Sequence[tuple[KalshiPick, KalshiMarket | None]]:
+    """Every bet with a tipoff in [start, end), with its market's result if known."""
+    return session.execute(
+        select(KalshiPick, KalshiMarket)
+        .outerjoin(KalshiMarket, KalshiMarket.market == KalshiPick.market)
+        .where(KalshiPick.starts_at >= start, KalshiPick.starts_at < end)
+        .order_by(KalshiPick.starts_at, KalshiPick.game, KalshiPick.id)
+    ).all()  # type: ignore[return-value]
+
+
+def unsettled_kalshi_picks_before(
+    session: Session, before: datetime
+) -> Sequence[tuple[KalshiPick, KalshiMarket | None]]:
+    """Bets with a tipoff before `before` whose market has no result yet."""
+    return session.execute(
+        select(KalshiPick, KalshiMarket)
+        .outerjoin(KalshiMarket, KalshiMarket.market == KalshiPick.market)
+        .where(KalshiPick.starts_at < before, KalshiMarket.result.is_(None))
+        .order_by(KalshiPick.starts_at, KalshiPick.game, KalshiPick.id)
+    ).all()  # type: ignore[return-value]
+
+
+def last_kalshi_upload(session: Session) -> datetime | None:
+    """When the last bet arrived through the upload (imports don't count)."""
+    return session.scalar(
+        select(func.max(KalshiPick.received_at)).where(KalshiPick.imported.is_(False))
+    )

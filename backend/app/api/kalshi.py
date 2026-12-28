@@ -1,0 +1,334 @@
+"""The Kalshi section (context/KALSHI_PLAN.md K1): paper bets from a player's Kalshi trader.
+
+- POST /kalshi/uploads: the trader sends its bets. Signs in with the upload application's
+  Access service token (KX-D4), not as a player; mounted apart from the player routes.
+- GET /kalshi/today: today's bets, earlier ones still waiting on a result, and when the
+  last upload arrived.
+- GET /kalshi/history: past bets by day.
+
+Money and chances are decimal strings, never floats, both ways. The game never reads any of
+this.
+"""
+
+import logging
+from datetime import date, datetime, timedelta
+from decimal import Decimal
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Depends, Header, Query, Request, status
+from fastapi.exceptions import RequestValidationError
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictInt,
+    StrictStr,
+    StringConstraints,
+    ValidationError,
+)
+
+from app.api.access import JWT_HEADER, AccessTokenError, ServiceTokenVerifier, upload_verifier_for
+from app.api.deps import ACCESS_EMAIL_HEADER, NowDep, SessionDep, SettingsDep
+from app.api.errors import ApiError
+from app.api.schemas import ParticipantOut
+from app.db import repositories as repo
+from app.db.models import Participant
+from app.domain.calendar import EASTERN, to_eastern
+from app.services import kalshi as svc
+
+log = logging.getLogger(__name__)
+
+router = APIRouter(tags=["kalshi"])  # player routes
+upload_router = APIRouter(tags=["kalshi"])  # the trader's route, its own sign-in
+
+MAX_BODY = 64 * 1024  # bytes (Cole's K1 check: FastAPI and uvicorn set no limit)
+MAX_BETS = 100
+
+# --- the upload's sign-in (KX-D4, KX-D5) ---------------------------------------------------
+
+
+def get_upload_verifier(settings: SettingsDep) -> ServiceTokenVerifier | None:
+    """The upload application's token checker, or None when uploads aren't set up. Tests
+    override this to use their own signing key."""
+    if not settings.kalshi_upload_configured:
+        return None
+    return upload_verifier_for(
+        settings.cf_access_team_domain.strip(), settings.cf_access_upload_aud.strip()
+    )
+
+
+def not_configured() -> ApiError:
+    return ApiError(
+        status.HTTP_503_SERVICE_UNAVAILABLE,
+        "kalshi_upload_not_configured",
+        "Kalshi uploads aren't set up on this server.",
+    )
+
+
+def kalshi_uploader(
+    session: SessionDep,
+    settings: SettingsDep,
+    verifier: Annotated[ServiceTokenVerifier | None, Depends(get_upload_verifier)],
+    access_jwt: Annotated[str | None, Header(alias=JWT_HEADER)] = None,
+    access_email: Annotated[str | None, Header(alias=ACCESS_EMAIL_HEADER)] = None,
+) -> Participant:
+    """Whose trader is uploading.
+
+    Uploads set up: only a service token signed for the upload application, whose client ID
+    is a configured player's. In prod, or wherever player sign-in uses Access, without the
+    upload settings: 503, never the dev sign-in. Local dev without Access: the email header
+    or DEV_USER_EMAIL, like the rest of the api.
+    """
+    if verifier is not None:
+        token = (access_jwt or "").strip()
+        if not token:
+            raise ApiError(status.HTTP_401_UNAUTHORIZED, "not_signed_in", "Send the upload token.")
+        try:
+            ids = verifier.client_ids(token)
+        except AccessTokenError as exc:
+            log.warning("refused a Kalshi upload token: %s", exc)
+            raise ApiError(
+                status.HTTP_401_UNAUTHORIZED,
+                "invalid_upload_token",
+                "The upload token couldn't be verified.",
+            ) from None
+        clients = settings.kalshi_upload_clients
+        names = {clients[i] for i in ids if i in clients}
+        if len(names) != 1:
+            raise ApiError(
+                status.HTTP_403_FORBIDDEN,
+                "unknown_uploader",
+                "This upload token isn't linked to a player.",
+            )
+        name = names.pop()
+        player = next((p for p in repo.list_participants(session) if p.name == name), None)
+    elif settings.env == "prod" or settings.access_jwt_configured:
+        raise not_configured()
+    else:
+        email = (access_email or "").strip() or (settings.dev_user_email or "").strip()
+        if not email:
+            raise ApiError(status.HTTP_401_UNAUTHORIZED, "not_signed_in", "Sign in through Access.")
+        player = repo.get_participant_by_email(session, email)
+    if player is None or not player.active:
+        raise ApiError(status.HTTP_403_FORBIDDEN, "unknown_player", "Not a jongstocken player.")
+    return player
+
+
+async def upload_body(request: Request) -> bytes:
+    """The request body, refused past MAX_BODY without reading the rest."""
+    length = request.headers.get("content-length")
+    if length is not None and (not length.isdigit() or int(length) > MAX_BODY):
+        raise _too_large()
+    body = bytearray()
+    async for chunk in request.stream():
+        body += chunk
+        if len(body) > MAX_BODY:
+            raise _too_large()
+    return bytes(body)
+
+
+def _too_large() -> ApiError:
+    return ApiError(
+        status.HTTP_413_CONTENT_TOO_LARGE,
+        "too_large",
+        f"Send at most {MAX_BODY // 1024} KB and {MAX_BETS} bets at a time.",
+    )
+
+
+# --- upload --------------------------------------------------------------------------------
+
+Money = Annotated[StrictStr, StringConstraints(pattern=r"^\d{1,9}(\.\d{1,4})?$")]
+Chance = Annotated[StrictStr, StringConstraints(pattern=r"^0(\.\d{1,8})?$")]
+
+
+class BetIn(BaseModel):
+    """One paper bet. Money and chances are strings, so no cent is lost to floats."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    game: str = Field(pattern=r"^[A-Z]{2,4}@[A-Z]{2,4}$", examples=["LAL@BOS"])
+    starts_at: AwareDatetime = Field(description="Scheduled tipoff, with its time zone")
+    strategy: Literal["moneyline", "props"]
+    bet: str = Field(min_length=1, max_length=200, examples=["LeBron James 25+ points"])
+    player: str | None = Field(default=None, min_length=1, max_length=100)
+    market: str = Field(pattern=r"^[A-Z0-9][A-Z0-9.\-]{2,79}$", examples=["KXNBAPTS-..."])
+    side: Literal["yes", "no"]
+    price: Money = Field(examples=["0.5000"], description="Dollars per contract")
+    chance: Chance = Field(examples=["0.5300"], description="The model's chance it wins")
+    contracts: StrictInt = Field(ge=1, le=100_000)
+    cost: Money = Field(examples=["1.5525"], description="Dollars, fee included")
+    picked_at: AwareDatetime
+
+
+class UploadIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    picks: list[BetIn] = Field(max_length=MAX_BETS)
+
+
+class BetResultOut(BaseModel):
+    market: str
+    outcome: Literal["saved", "already_had", "refused"]
+    code: str | None  # why it was refused
+    message: str | None
+
+
+class UploadOut(BaseModel):
+    saved: int
+    already_had: int
+    refused: int
+    results: list[BetResultOut]  # one per bet sent, in order
+
+
+def _parse(body: bytes) -> UploadIn:
+    try:
+        return UploadIn.model_validate_json(body)
+    except ValidationError as exc:
+        raise RequestValidationError(exc.errors()) from None
+
+
+@upload_router.post("/kalshi/uploads", response_model=UploadOut)
+def post_upload(
+    uploader: Annotated[Participant, Depends(kalshi_uploader)],
+    body: Annotated[bytes, Depends(upload_body)],
+    session: SessionDep,
+    now: NowDep,
+) -> UploadOut:
+    """Save the trader's bets. Each bet is answered on its own: `saved`, `already_had` (sent
+    before, unchanged), or `refused` with a code: `game_started`, `pick_conflict`,
+    `impossible_value`, `game_mismatch`, `starts_too_far`, `picked_in_future`,
+    `picked_after_start`. An empty list saves nothing (a connection test).
+
+    Whole-request errors: 401 `not_signed_in`, `invalid_upload_token`; 403
+    `unknown_uploader`; 413 `too_large`; 422 `invalid_request` (floats, missing or unknown
+    fields); 503 `kalshi_upload_not_configured`."""
+    data = _parse(body)
+    bets = [
+        svc.BetIn(
+            game=b.game,
+            starts_at=b.starts_at,
+            strategy=b.strategy,
+            bet=b.bet,
+            player=b.player,
+            market=b.market,
+            side=b.side,
+            price=Decimal(b.price),
+            chance=Decimal(b.chance),
+            contracts=b.contracts,
+            cost=Decimal(b.cost),
+            picked_at=b.picked_at,
+        )
+        for b in data.picks
+    ]
+    result = svc.upload(session, uploader, bets, now)
+    session.commit()
+    return UploadOut(
+        saved=result.count("saved"),
+        already_had=result.count("already_had"),
+        refused=result.count("refused"),
+        results=[
+            BetResultOut(market=r.market, outcome=r.outcome, code=r.code, message=r.message)
+            for r in result.results
+        ],
+    )
+
+
+# --- reading -------------------------------------------------------------------------------
+
+
+class KalshiBetOut(BaseModel):
+    id: int
+    participant: ParticipantOut
+    game: str
+    starts_at: datetime
+    strategy: Literal["moneyline", "props"]
+    bet: str
+    nba_player: str | None
+    market: str
+    side: Literal["yes", "no"]
+    price: Decimal
+    chance: Decimal
+    contracts: int
+    cost: Decimal
+    picked_at: datetime
+    received_at: datetime
+    status: svc.Status  # upcoming, awaiting_result, won, lost, void
+    timing: svc.Timing  # on_time, late, unchecked (tipoff not checked yet), imported
+    payout: Decimal | None  # once settled
+    profit: Decimal | None
+
+    @classmethod
+    def of(cls, v: svc.BetView, players: dict[int, Participant]) -> "KalshiBetOut":
+        p = v.pick
+        return cls(
+            id=p.id,
+            participant=ParticipantOut.of(players[p.participant_id]),
+            game=p.game,
+            starts_at=to_eastern(p.starts_at),
+            strategy=p.strategy,  # type: ignore[arg-type]
+            bet=p.bet,
+            nba_player=p.nba_player,
+            market=p.market,
+            side=p.side,  # type: ignore[arg-type]
+            price=p.price,
+            chance=p.chance,
+            contracts=p.contracts,
+            cost=p.cost,
+            picked_at=to_eastern(p.picked_at),
+            received_at=to_eastern(p.received_at),
+            status=v.status,
+            timing=v.timing,
+            payout=v.payout,
+            profit=v.profit,
+        )
+
+
+def _players(session) -> dict[int, Participant]:
+    return {p.id: p for p in repo.list_participants(session, active_only=False)}
+
+
+class TodayOut(BaseModel):
+    day: date  # today in New York
+    last_upload_at: datetime | None  # so a stopped trader or an expired token shows
+    bets: list[KalshiBetOut]
+
+
+@router.get("/kalshi/today", response_model=TodayOut)
+def today(session: SessionDep, now: NowDep) -> TodayOut:
+    """Today's bets (by tipoff, New York time), after earlier bets still waiting on a
+    result."""
+    t = svc.tonight(session, now)
+    players = _players(session)
+    return TodayOut(
+        day=t.day,
+        last_upload_at=to_eastern(t.last_upload_at) if t.last_upload_at else None,
+        bets=[KalshiBetOut.of(v, players) for v in t.bets],
+    )
+
+
+class DayOut(BaseModel):
+    day: date
+    bets: list[KalshiBetOut]
+
+
+class HistoryOut(BaseModel):
+    days: list[DayOut]  # newest first; days without bets are left out
+    next_before: date  # pass as `before` for the page after this one
+
+
+@router.get("/kalshi/history", response_model=HistoryOut)
+def history(
+    session: SessionDep,
+    now: NowDep,
+    before: Annotated[date | None, Query(description="Days before this date")] = None,
+    days: Annotated[int, Query(ge=1, le=31)] = 14,
+) -> HistoryOut:
+    """Past bets by day, newest first."""
+    end = before or now.astimezone(EASTERN).date()
+    players = _players(session)
+    found = svc.history(session, now, end, days)
+    return HistoryOut(
+        days=[DayOut(day=d.day, bets=[KalshiBetOut.of(v, players) for v in d.bets]) for d in found],
+        next_before=end - timedelta(days=days),
+    )
