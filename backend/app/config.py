@@ -40,9 +40,30 @@ class Settings(BaseSettings):
     # it Research answers 503 research_not_configured and the game is unaffected.
     finnhub_api_key: SecretStr = SecretStr("")
 
+    # Kalshi section (context/KALSHI_PLAN.md KX-D4, KX-D5). Uploads come through a second
+    # Access application that covers only /api/v1/kalshi/uploads and admits one service
+    # token. Its AUD tag, and each player's service-token client ID. Empty: uploads answer
+    # 503 kalshi_upload_not_configured and the rest of the site is unaffected.
+    cf_access_upload_aud: str = ""
+    kalshi_upload_client_jon: str = ""
+
     @property
     def access_jwt_configured(self) -> bool:
         return bool(self.cf_access_team_domain.strip() and self.cf_access_aud.strip())
+
+    @property
+    def kalshi_upload_clients(self) -> dict[str, str]:
+        """Service-token client ID → player name, for each player with one set."""
+        clients = {"jon": self.kalshi_upload_client_jon}
+        return {cid.strip(): name for name, cid in clients.items() if cid.strip()}
+
+    @property
+    def kalshi_upload_configured(self) -> bool:
+        return bool(
+            self.cf_access_team_domain.strip()
+            and self.cf_access_upload_aud.strip()
+            and self.kalshi_upload_clients
+        )
 
 
 def prod_problems(settings: Settings) -> list[str]:
