@@ -4,7 +4,7 @@
 
 ## Summary
 
-Jon wants a separate Kalshi page on jongstocken.com that shows the paper bets his NBA model makes, uploaded automatically before each game. Nothing is built yet. It needs Cole's approval first, because it adds database tables, two server settings, a timed job and a second Cloudflare Access application.
+Jon wants a separate Kalshi page on jongstocken.com that shows the paper bets his NBA model makes, uploaded automatically before each game. Cole approved the plan on 2026-12-28; K1 is built and in review (PR #43). It needed Cole's approval because it adds database tables, two server settings, a timed job and a second Cloudflare Access application.
 
 The stock game doesn't change. Picks, the lock, scoring, Standings, portfolios, the Wheel and the Wildcard never read Kalshi data or wait for it.
 
@@ -16,7 +16,7 @@ The stock game doesn't change. Picks, the lock, scoring, Standings, portfolios, 
 4. Add two settings on the server and deploy.
 5. Send Jon the token privately.
 
-Jon, working with Claude, writes all the code, including the part that sends the bets. Steps 3 to 5 come last, so the only thing needed now is step 1.
+Jon, working with Claude, writes all the code, including the part that sends the bets. Steps 3 to 5 come last, so the next thing needed is step 2.
 
 ## How it works
 
@@ -60,12 +60,12 @@ The page uses the site's existing look, with no new colors, fonts or packages.
 
 ## Cole's steps
 
-Do these in order. Step 1 is needed now; steps 3 to 9 wait until all three pull requests are merged.
+Do these in order. Step 1 is done; steps 3 to 9 wait until all three pull requests are merged.
 
 ### Step 1: Approve the plan
 
-- [ ] Answer the decisions above, or tell Jon what to change.
-- [ ] Merge the plan's pull request when Jon sends it. It only adds documents.
+- [x] Answer the decisions above, or tell Jon what to change.
+- [x] Merge the plan's pull request when Jon sends it. It only adds documents.
 
 ### Step 2: Review three pull requests
 
@@ -93,6 +93,7 @@ Menu names can shift; these follow [Cloudflare's service token guide](https://de
 - [ ] Select **Create Service Token** and name it `kalshi-upload-jon`.
 - [ ] Pick a duration. One year is the default; uploads stop when it expires, so note the date.
 - [ ] Select **Generate token**. Copy the **Client ID** and **Client Secret** into a password manager. The secret is shown only once.
+- [ ] Turn on Cloudflare's notification for an expiring Access service token, so uploads don't stop silently.
 
 ### Step 4: Create the second Access application
 
@@ -155,6 +156,7 @@ curl -s -o /dev/null -w '%{http_code}\n' -X POST https://jongstocken.com/api/v1/
 
 - [ ] Send the Client ID and Client Secret through a password manager share or in person. Never by GitHub, email or an AI chat.
 - [ ] Jon saves them in the `.env` file on his laptop, which Git ignores, and sends a test upload with no bets in it.
+- [ ] Decode one real upload token and confirm which claim holds the client ID (KX-D4).
 - [ ] On the next game night, check that bets appear on the Kalshi page before tipoff.
 
 ### Step 9: Import Jon's earlier bets, once

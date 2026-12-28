@@ -105,7 +105,7 @@ Follows REDESIGN_PLAN.md (7/5 broadsheet split, existing tokens and `components/
 
 - **Left:** Tonight's bets, grouped by game: the bet, side, price, model chance, cost, status badge. Below: past bets by day, with an "Imported" tag where it applies.
 - Each bet shows when the site received it, and "Late" or "Unchecked" where that applies.
-- **Right:** the record, moneyline and props apart and then together, with a "Paper" badge and "Last bet received 7:05 PM ET". Imported bets on a line of their own under it. A record on few bets says so.
+- **Right:** the record, moneyline and props apart and then together, with a "Paper" badge and "Last bet received 7:05 PM ET". Imported bets on a line of their own under it, with a note that earlier moneyline sizes weren't checked against the contracts on offer. A record on few bets says so.
 - **Phone:** tonight's bets, then the record, then past bets.
 - Loading, error, empty and data states. With nothing yet tonight: "No bets yet. They usually appear in the half hour before each game."
 - `App.tsx`, `lib/nav.ts`, `CommandPalette.tsx`, Rules (a short section), `HOW_IT_WORKS.md`.

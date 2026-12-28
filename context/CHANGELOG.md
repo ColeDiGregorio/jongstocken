@@ -4,9 +4,9 @@ Every change gets an entry: date, phase or branch, what changed, and the parts i
 
 ## 2026-12-28 — Plan: Cole's review of K1; KX-D14 approved with a change; nothing built (PR #41)
 
-**What:** From Cole's review of PR #43. KX-D14 approved with a change: imported bets are summed on their own line, not in the main record, and the import refuses games after the first uploaded bet. New KX-D15: a market must be an NBA market for the game it's sent with (series, Eastern date, teams), and K2 finds the NBA start from the ticker. New KX-D16: a partway settlement shows "Settled at 50¢" and counts in profit and loss but not in won or lost. KX-D13: a bad number refuses only its own bet; a tipoff may differ by up to 30 minutes between bets on one game. Tables: `nba_start` and `result` listed, settled values NUMERIC(14,6). "Last upload" is now "when the last bet arrived". Docs: KALSHI_FOR_COLE shows the approvals; README no longer says Draft; the 2026-12-20 entry said three tables, there are two.
+**What:** From Cole's review of PR #43. KX-D14 approved with a change: imported bets are summed on their own line, not in the main record, and the import refuses games after the first uploaded bet. New KX-D15: a market must be an NBA market for the game it's sent with (series, Eastern date, teams), and K2 finds the NBA start from the ticker. New KX-D16: a partway settlement shows "Settled at 50¢" and counts in profit and loss but not in won or lost. KX-D13: a bad number refuses only its own bet; a tipoff may differ by up to 30 minutes between bets on one game. Tables: `nba_start` and `result` listed, settled values NUMERIC(14,6). "Last upload" is now "when the last bet arrived". Docs: KALSHI_FOR_COLE shows the approvals; README no longer says Draft; the 2026-12-20 entry said three tables, there are two. Before merging, Cole's final check updated PLAN.md's row (KX-D14–KX-D16), added a note about earlier moneyline sizes to K3, and added the token-expiry notification and the token claim check to KALSHI_FOR_COLE's steps.
 
-**Parts touched:** context/ (KALSHI_PLAN, KALSHI_FOR_COLE, README, CHANGELOG).
+**Parts touched:** context/ (KALSHI_PLAN, KALSHI_FOR_COLE, PLAN, README, CHANGELOG).
 
 ## 2026-12-24 — Plan: the Kalshi section approved with changes; nothing built (PR #41)
 
