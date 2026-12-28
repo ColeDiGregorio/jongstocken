@@ -38,19 +38,21 @@ These are **paper bets**. The trader places no real orders, and the page labels 
 
 ## Decisions to approve
 
-Building starts once Cole has answered these. Cole approved KX-D1–KX-D13 on 2026-12-23; the import (KX-D14) is still open. The IDs match the full plan, `context/KALSHI_PLAN.md`, in this folder.
+Cole approved KX-D1–KX-D13 on 2026-12-23 and KX-D14, with a change, on 2026-12-28. KX-D15 and KX-D16 come from his 2026-12-28 review. The IDs match the full plan, `context/KALSHI_PLAN.md`, in this folder.
 
 | Decision | Why | Plan ID | Answer |
 | --- | --- | --- | --- |
-| Kalshi is an add-on with its own page, code and tables. No points, and never part of Standings. | The game can't be affected by it, like Research and the Wildcard. | KX-D1 | Open |
-| Jon's trader sends bets to the site. The site doesn't fetch them. | Paper bets exist only on Jon's side; Kalshi has no record of them. | KX-D3 | Open |
-| Uploads use a Cloudflare service token and a second Access application that covers only the upload path. | The token opens one path and nothing else. Player sign-in doesn't change. | KX-D4 | Open |
-| Two new settings in `config.py`. Left empty, uploads are off and the site runs as normal. | A missing setting can't take the site down. | KX-D5 | Open |
-| Two new tables, migration 0009. | Bets can't be rebuilt from anywhere else, so they belong in the backups. | KX-D6 | Open |
-| A bet is final once received, and it must arrive before tipoff. | Nobody can improve the record afterwards. | KX-D7 | Open |
-| A new hourly job on the server, `settle_kalshi`, gets results from Kalshi's public data. | Jon's trader doesn't report its own score. | KX-D8 | Open |
-| "Kalshi" joins the desktop menu. On phones it shares the Wildcard tab. | The redesign limits the phone bar to four tabs. A fifth tab is the alternative. | KX-D10 | Open |
-| A one-time import of Jon's earlier paper bets, from December 19 until uploads start. They count in the record, with an "Imported" tag. | Jon wants his history included. The site can't confirm when those bets were made, so it labels them. | KX-D14 | Open |
+| Kalshi is an add-on with its own page, code and tables. No points, and never part of Standings. | The game can't be affected by it, like Research and the Wildcard. | KX-D1 | Approved 2026-12-23 |
+| Jon's trader sends bets to the site. The site doesn't fetch them. | Paper bets exist only on Jon's side; Kalshi has no record of them. | KX-D3 | Approved 2026-12-23 |
+| Uploads use a Cloudflare service token and a second Access application that covers only the upload path. | The token opens one path and nothing else. Player sign-in doesn't change. | KX-D4 | Approved 2026-12-23 |
+| Two new settings in `config.py`. Left empty, uploads are off and the site runs as normal. | A missing setting can't take the site down. | KX-D5 | Approved 2026-12-23 |
+| Two new tables, migration 0009. | Bets can't be rebuilt from anywhere else, so they belong in the backups. | KX-D6 | Approved 2026-12-23 |
+| A bet is final once received, and it must arrive before tipoff. Small tipoff changes by the NBA are allowed; the job checks the real start. | Nobody can improve the record afterwards. | KX-D7 | Approved 2026-12-23 |
+| A new hourly job on the server, `settle_kalshi`, gets results from Kalshi's public data. | Jon's trader doesn't report its own score. | KX-D8 | Approved 2026-12-23 |
+| "Kalshi" joins the desktop menu. On phones it shares the Wildcard tab. | The redesign limits the phone bar to four tabs. A fifth tab is the alternative. | KX-D10 | Approved 2026-12-23 |
+| A one-time import of Jon's earlier paper bets, from December 19 until uploads start. They're tagged "Imported" and summed on their own line, not in the main record. | Jon wants his history included. They reached the site after their games, like late bets. | KX-D14 | Approved with this change 2026-12-28 |
+| Every market must be an NBA market for the game it's sent with: right series, date and teams. | A ticker from another game or another kind of market can't be filed under the wrong game. | KX-D15 | From Cole's review 2026-12-28 |
+| A market Kalshi settles partway shows "Settled at 50¢". It counts in profit and loss but in neither won nor lost. | It can still make or lose money, so "Void" would be wrong. | KX-D16 | From Cole's review 2026-12-28 |
 
 The page uses the site's existing look, with no new colors, fonts or packages.
 
@@ -155,9 +157,9 @@ curl -s -o /dev/null -w '%{http_code}\n' -X POST https://jongstocken.com/api/v1/
 - [ ] Jon saves them in the `.env` file on his laptop, which Git ignores, and sends a test upload with no bets in it.
 - [ ] On the next game night, check that bets appear on the Kalshi page before tipoff.
 
-### Step 9 (if KX-D14 is approved): Import Jon's earlier bets, once
+### Step 9: Import Jon's earlier bets, once
 
-The upload address refuses bets on games that have started, so past bets go in through the server instead. The command is added in K2.
+The upload address refuses bets on games that have started, so past bets go in through the server instead. The command is added in K2. Run it after the first night of uploads: it refuses to run before any bet has been uploaded, and refuses bets on games after that.
 
 - [ ] Get the file of earlier bets from Jon and copy it to the server.
 - [ ] Run the import with `--check` first. It shows what would be added and saves nothing.
@@ -189,18 +191,18 @@ This is the proposed design for reviewing the pull requests. It isn't needed for
 ```json
 {
   "picks": [{
-    "game": "AAA@BBB",
-    "starts_at": "2026-12-21T00:30:00Z",
+    "game": "LAL@BOS",
+    "starts_at": "2026-12-29T00:30:00Z",
     "strategy": "props",
-    "bet": "Example Player 20+ points",
+    "bet": "Example Player (BOS) 20+ points",
     "player": "Example Player",
-    "market": "EXAMPLE-TICKER",
+    "market": "KXNBAPTS-26DEC28LALBOS-BOSEXAMPLE20-20",
     "side": "no",
     "price": "0.5000",
     "chance": "0.5300",
     "contracts": 3,
     "cost": "1.5525",
-    "picked_at": "2026-12-20T23:58:00Z"
+    "picked_at": "2026-12-28T23:58:00Z"
   }]
 }
 ```
@@ -208,7 +210,7 @@ This is the proposed design for reviewing the pull requests. It isn't needed for
 - Money and chances are strings read as `Decimal`. Floats are refused.
 - Sending the same bet twice changes nothing, so retries are safe.
 - The same market with different details is refused, and the first bet stands.
-- Each bet is answered separately, so one bad bet doesn't block the others.
+- Each bet is answered separately, so one bad bet, including a bad number or a wrong market, doesn't block the others.
 - An empty list is accepted and saves nothing. It's for testing the connection.
 - At most 100 bets and 64 KB a request.
 
@@ -220,8 +222,8 @@ The api checks Cloudflare's signed token the way it does for players: signature,
 
 | Table | Holds |
 | --- | --- |
-| `kalshi_picks` | One row per paper bet: who, game, tipoff, strategy, the bet in words, NBA player, market, side, price, model chance, contracts, cost with fee, when it was picked and when the site received it. One per person and market. |
-| `kalshi_markets` | One row per market bet on: its settled value and when it settled |
+| `kalshi_picks` | One row per paper bet: who, game, tipoff, strategy, the bet in words, NBA player, market, side, price, model chance, contracts, cost with fee, when it was picked, when the site received it, whether it was imported, and the NBA's scheduled start once the job has checked it. One per person and market. |
+| `kalshi_markets` | One row per market bet on: Kalshi's result, its settled value (up to 6 decimals) and when it settled |
 
 Wins, profit and the record are worked out on request, never stored. A bet's paper result is `contracts × payout − cost`.
 
@@ -233,7 +235,7 @@ Wins, profit and the record are worked out on request, never stored. A bet's pap
 
 | Address | Returns |
 | --- | --- |
-| `GET /api/v1/kalshi/today` | Tonight's and unsettled bets, and the last upload time |
+| `GET /api/v1/kalshi/today` | Tonight's and unsettled bets, and when the last bet arrived |
 | `GET /api/v1/kalshi/record` | The record for game winners, player props and both together |
 | `GET /api/v1/kalshi/history` | Past bets by day |
 

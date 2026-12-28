@@ -1,6 +1,6 @@
-# Kalshi section — Build Plan v1 (draft)
+# Kalshi section — Build Plan v1
 
-2026-12-20 · proposed by @Jon · Status: **KX-D1–KX-D13 approved by Cole 2026-12-23 (review of PR #41). KX-D14 waits for Cole. Nothing built.**
+2026-12-20 · proposed by @Jon · Status: **KX-D1–KX-D13 approved by Cole 2026-12-23 (review of PR #41). KX-D14 approved with a change 2026-12-28; KX-D7, KX-D13 and the tables updated, KX-D15 and KX-D16 added, from Cole's review of PR #43. K1 built, in review.**
 
 A separate part of the site showing the paper bets Jon's Kalshi model makes on NBA games: what it picked, at what price, and how it did. There are two kinds, game winners (moneyline) and player props, with several bets possible on one game. They arrive automatically from Jon's trader. It looks like the rest of the site and never touches the game.
 
@@ -10,7 +10,7 @@ A separate part of the site showing the paper bets Jon's Kalshi model makes on N
 
 | # | Phase | Status |
 | --- | --- | --- |
-| K1 | Tables, the upload endpoint and its sign-in, reading picks (backend) | Not started |
+| K1 | Tables, the upload endpoint and its sign-in, reading picks (backend) | Built, in review (PR #43) |
 | K2 | Results job and the record (backend) | Not started |
 | K3 | The Kalshi page (frontend) | Not started |
 | K4 | Turn it on: Cloudflare, server settings, Jon's uploader | Not started |
@@ -27,14 +27,16 @@ Same workflow as the game: one phase at a time, each on its own branch, with a C
 | KX-D4 | **The upload signs in with a Cloudflare Access service token**, through a **second Access application covering only `/api/v1/kalshi/uploads`** (action Service Auth). The api checks that application's own AUD tag and maps the token's client ID to a player. Which claim holds the client ID (`common_name` or `service_token_id`; Cloudflare's docs disagree) is built from the docs in K1 and confirmed on one real token in K4. | The site is behind Access, and its sign-in check refuses tokens without an email. A separate application means the token opens this one path and nothing else. `current_player` doesn't change. |
 | KX-D5 | **Two new settings (core):** `CF_ACCESS_UPLOAD_AUD` and `KALSHI_UPLOAD_CLIENT_JON`. Empty → uploads answer 503 `kalshi_upload_not_configured`, the rest of the site is unaffected, and prod still starts. In prod with `CF_ACCESS_UPLOAD_AUD` empty, uploads answer 503 and never fall back to the dev sign-in (`DEV_USER_EMAIL`). | An add-on can't take the site down. |
 | KX-D6 | **Two new tables, migration 0009 (core):** `kalshi_picks` and `kalshi_markets` (below). | Uploads are facts that can't be rebuilt, so they belong in the nightly backup. |
-| KX-D7 | **A bet is final once received.** One per player and market; it can't be changed or withdrawn. The upload refuses a bet whose `starts_at` has passed by the server's clock. **Tipoff is checked against the NBA's published schedule**, not only the trader's `starts_at`: the job compares each bet's `received_at` with the NBA's scheduled start, and a bet received after it is marked **"Late"**, shown, and left out of the record. A bet stays "Unchecked" (and out of the record) until the schedule has been read. `received_at` is shown next to every bet. The one exception is KX-D14. | The trader takes `starts_at` from the NBA's lineups feed, so it can't be the only check: the record would rest on the trader's clock. The scheduled start is used, not the actual tip, because it's earlier and so stricter. |
+| KX-D7 | **A bet is final once received.** One per player and market; it can't be changed or withdrawn. The upload refuses a bet whose `starts_at` has passed by the server's clock. **Tipoff is checked against the NBA's published schedule**, not only the trader's `starts_at`: the job compares each bet's `received_at` with the NBA's scheduled start, and a bet received after it is marked **"Late"**, shown, and left out of the record. A bet stays "Unchecked" (and out of the record) until the schedule has been read. `received_at` is shown next to every bet. The one exception is KX-D14. | The trader takes `starts_at` from the NBA's lineups feed, so it can't be the only check: the record would rest on the trader's clock. The scheduled start is used, not the actual tip, because it's earlier and so stricter. The game is found from the market ticker (KX-D15), not from the trader's `game`. |
 | KX-D8 | **The site gets results itself** from Kalshi's public market data (no key), in its own hourly job `settle_kalshi`. | The trader can't report its own score. Kalshi settles the market, so its result is the right one. |
 | KX-D9 | **All three players can see the page**, including contracts and paper dollars. | Same as picks. Confirmed by Jon 2026-12-20; fine with Cole. |
 | KX-D10 | **Nav:** "Kalshi" in the desktop masthead and `⌘K`. On phones the bottom bar stays at four tabs (RD-D5); the Wildcard tab gets a `Wildcard \| Kalshi` sub-bar, like Standings and Research. | Keeps the redesign's rules. Alternative: a fifth tab. |
 | KX-D11 | **No new dependencies, colors, fonts or components.** | "Same UI." |
 | KX-D12 | **Keyed by player from the start**, though only Jon uploads. | Costs one column now; saves a migration if someone else joins. |
-| KX-D13 | **The api refuses impossible numbers.** `price` and `chance` strictly between 0 and 1; `contracts` a whole number of at least 1; `cost` at least `contracts × price` and at most that plus `0.07 × contracts × price × (1 − price)` rounded up to $0.0001, the standard taker fee. The fee is not recomputed exactly, since some markets have their own rate. Bets on one game must agree on `game` and `starts_at`. | Price and cost are the trader's own numbers (the ask when the bet is made, the fee by Kalshi's formula). Checking the bounds keeps a bug from writing an impossible record. Added by Cole 2026-12-23. |
-| KX-D14 | **A one-time import of Jon's earlier paper bets**, from 2026-12-19 until uploads are turned on. Cole runs it once on the server (`cli.py kalshi-import FILE`). Imported bets count in the record, carry an "Imported" tag, and the record says how many it includes. The upload address still refuses late bets. | Jon wants his history from the start. These bets reached the site after their games, so the site can't vouch for when they were made; the tag says so. Keeping it out of the upload address means the token can never add past bets. |
+| KX-D13 | **The api refuses impossible numbers.** `price` and `chance` strictly between 0 and 1; `contracts` a whole number of at least 1; `cost` at least `contracts × price` and at most that plus `0.07 × contracts × price × (1 − price)` rounded up to $0.0001, the standard taker fee. The fee is not recomputed exactly. Bets on one game must agree on `game`, and each bet's `starts_at` must be within 30 minutes of the first saved bet on that game. A bad value refuses only that bet (`impossible_value`); the whole request gets a 422 only when it isn't the right shape (missing fields, wrong types, JSON floats). | Price and cost are the trader's own numbers (the ask when the bet is made, the fee by Kalshi's formula). Checking the bounds keeps a bug from writing an impossible record. The fee limit assumes Kalshi's `fee_multiplier` of 1, which all five NBA series had on 2026-12-28. The NBA sometimes moves a tipoff by a few minutes; K2 checks the real one, so a small shift isn't refused. Added by Cole 2026-12-23; per-bet refusals and the 30 minutes from his 2026-12-28 review. |
+| KX-D14 | **A one-time import of Jon's earlier paper bets**, from 2026-12-19 until uploads are turned on. Cole runs it once on the server (`cli.py kalshi-import FILE`), after the first bet has arrived through the upload address. Imported bets are **not part of the main record**: they're shown with an "Imported" tag and summed on a line of their own. The import refuses any bet on a game that starts after the first uploaded bet was received, and runs only once at least one uploaded bet exists. The upload address still refuses late bets. | Jon wants his history from the start. These bets reached the site after their games, which is the same reason normal late bets are left out, so they get their own line. The cutoff keeps the import and the uploads from overlapping, and keeping it out of the upload address means the token can never add past bets. Approved by Cole 2026-12-28 with this change. |
+| KX-D15 | **The market must be an NBA market for that game.** The ticker's series is one of `KXNBAGAME` (moneyline) or `KXNBAPTS`, `KXNBAREB`, `KXNBAAST`, `KXNBA3PT` (props), and must match `strategy`. Its event part must be the game's date in Eastern time and its two teams, as the trader builds it: `KXNBAPTS-26DEC28LALBOS-…` is LAL@BOS on 2026-12-28. The third part starts with one of the two teams. Anything else is refused (`unknown_market`). | Without it, a ticker for another game, or a market that isn't basketball, could be saved under a game it doesn't belong to. Found by Cole 2026-12-28. |
+| KX-D16 | **A market Kalshi settles partway** (a settled value between 0 and 1) is shown as "Settled at 50¢", not won or lost. In the record it counts in bets, paper dollars in and profit and loss, but in neither won nor lost; the record shows how many there were. | A partway settlement can still make or lose money, so "Void" would be wrong. Found by Cole 2026-12-28. |
 
 ## How it works
 
@@ -47,51 +49,53 @@ Jon's trader ──each game's bets──▶ service token ──▶ Access (upl
 
 | Table | Holds |
 | --- | --- |
-| `kalshi_picks` | One row per paper bet: participant, game, tipoff, strategy (`moneyline` / `props`), what the bet is in words, NBA player (props only), market ticker, side (`yes` / `no`), price, model chance, contracts, cost (fee included), picked_at (trader's clock), received_at (ours), imported (yes / no). Unique (participant, market ticker) |
-| `kalshi_markets` | One row per market bet on: ticker, settled value of YES (1, 0 or in between; NULL until settled), settled_at |
+| `kalshi_picks` | One row per paper bet: participant, game, tipoff, strategy (`moneyline` / `props`), what the bet is in words, NBA player (props only), market ticker, side (`yes` / `no`), price, model chance, contracts, cost (fee included), picked_at (trader's clock), received_at (ours), imported (yes / no), nba_start (the NBA's scheduled start, filled in by K2; empty until checked). Unique (participant, market ticker) |
+| `kalshi_markets` | One row per market bet on: ticker, result (`yes`, `no` or `other`, as Kalshi gives it), settled value of YES (1, 0 or in between; NULL until settled), settled_at |
 
-Prices, costs and settled values are NUMERIC(14,4), chances NUMERIC(12,8). Wins, profit and loss and the record are computed on request, never stored.
+Prices and costs are NUMERIC(14,4), settled values NUMERIC(14,6) (Kalshi's `settlement_value_dollars` has up to 6 decimals), chances NUMERIC(12,8). Wins, profit and loss and the record are computed on request, never stored.
 
 **Upload:** `POST /api/v1/kalshi/uploads`
 
 ```json
 {
-  "picks": [{"game": "AAA@BBB", "starts_at": "2026-12-21T00:30:00Z", "strategy": "props",
-             "bet": "Example Player 20+ points", "player": "Example Player",
-             "market": "EXAMPLE-TICKER", "side": "no", "price": "0.5000", "chance": "0.5300",
-             "contracts": 3, "cost": "1.5525", "picked_at": "2026-12-20T23:58:00Z"}]
+  "picks": [{"game": "LAL@BOS", "starts_at": "2026-12-29T00:30:00Z", "strategy": "props",
+             "bet": "Example Player (BOS) 20+ points", "player": "Example Player",
+             "market": "KXNBAPTS-26DEC28LALBOS-BOSEXAMPLE20-20", "side": "no", "price": "0.5000", "chance": "0.5300",
+             "contracts": 3, "cost": "1.5525", "picked_at": "2026-12-28T23:58:00Z"}]
 }
 ```
 
-- Numbers are strings, read as `Decimal`. JSON floats are refused (422). Values outside KX-D13's bounds are refused (`impossible_value`).
+- Numbers are strings, read as `Decimal`. JSON floats are refused (422). Values outside KX-D13's bounds refuse only that bet (`impossible_value`), as does a market that fails KX-D15 (`unknown_market`).
 - Sending a bet again changes nothing, so retries are safe. The same market with different details is refused (`pick_conflict`) and the first one stands.
-- The answer lists each bet as saved, already had, or refused and why (`game_started`, `pick_conflict`). One bad bet doesn't block the others.
+- The answer lists each bet as saved, already had, or refused and why (`game_started`, `pick_conflict`, `game_mismatch`, …). One bad bet doesn't block the others.
 - An empty list is accepted and saves nothing; it tests the connection.
 - Limits: 100 bets a request, 64 KB, enforced in the api's own code (FastAPI and uvicorn set no body limit, and Cloudflare allows 100 MB).
 
-**Paper result of a bet:** `contracts × payout − cost`, where payout is the settled value for a YES bet and 1 minus it for a NO bet. That also covers markets Kalshi settles in between.
+**Paper result of a bet:** `contracts × payout − cost`, where payout is the settled value for a YES bet and 1 minus it for a NO bet. That also covers markets Kalshi settles in between (KX-D16).
+
+**The record** counts uploaded bets that were received on time (KX-D7). Late and unchecked bets are shown but left out, and imported bets (KX-D14) are summed on their own line.
 
 **The job `settle_kalshi`** (hourly at :20 and on worker start): asks Kalshi for markets whose game has started and which have no settled value yet, including its archive of older markets. Saved only once the market is `finalized`. An error leaves them for the next run. Rerunning changes nothing.
 
-**Reading:** `GET /kalshi/today` (tonight's and unsettled bets, last upload time), `GET /kalshi/record` (for each strategy and both together: bets, won / lost, paper dollars in, profit and loss, return), `GET /kalshi/history`. All need a signed-in player, like every other route.
+**Reading:** `GET /kalshi/today` (tonight's and unsettled bets, and when the last bet arrived), `GET /kalshi/record` (for each strategy and both together: bets, won / lost, paper dollars in, profit and loss, return), `GET /kalshi/history`. All need a signed-in player, like every other route.
 
 ## Phase K1 — Tables, upload, reading
 
 - Migration 0009 and `db/models.py`; settings in `config.py` (core, Cole reviews).
 - `api/access.py`: check a service token (same signature, issuer and expiry checks; its own AUD; the client ID instead of an email). Player sign-in is unchanged and still refuses service tokens.
 - `api/kalshi.py`, `services/kalshi.py`. The upload route is mounted apart from the signed-in player routes. In local dev without Access settings it acts as `DEV_USER_EMAIL`, like the rest of the api.
-- Tests: prod with Access set up but `CF_ACCESS_UPLOAD_AUD` empty answers 503 and never acts as `DEV_USER_EMAIL`; a body over 64 KB; bets on one game with different `game` or `starts_at`; every KX-D13 bound; wrong AUD, unknown client, expired and forged tokens, a player's token on the upload route and the upload token on player routes (all refused); the same bet twice; a changed bet; after tipoff; several bets on one game; a mix of good and refused bets; floats refused; migration up and down; the game's `week_results` unchanged.
+- Tests: prod with Access set up but `CF_ACCESS_UPLOAD_AUD` empty answers 503 and never acts as `DEV_USER_EMAIL`; a body over 64 KB; bets on one game with a different `game`, and `starts_at` more or less than 30 minutes apart; tickers for another game, another date, another series or a non-NBA market (KX-D15); a bad number refusing only its own bet; every KX-D13 bound; wrong AUD, unknown client, expired and forged tokens, a player's token on the upload route and the upload token on player routes (all refused); the same bet twice; a changed bet; after tipoff; several bets on one game; a mix of good and refused bets; floats refused; migration up and down; the game's `week_results` unchanged.
 
 **Done when** an upload on the local stack shows up in `/kalshi/today`, every refusal above is tested, and all existing tests pass unchanged, the access.py and `current_player` tests included.
 
 ## Phase K2 — Results and the record
 
 - `providers/kalshi.py`: a small read-only client for public market data, with its own rate limit and a 10-second timeout, so an outage can't hold up the worker's other jobs. Not a `PriceProvider`. Markets Kalshi has moved to `/historical/markets` are read from there; K2 confirms it uses the same `result` and settlement value fields and records a fixture for it.
-- The NBA's published schedule, read by the same job, for KX-D7's late check. Short timeout; if it can't be read, bets stay "Unchecked" until the next run.
+- The NBA's published schedule, read by the same job, for KX-D7's late check. The game is looked up from the market ticker's date and teams, not from the `game` the trader sent. Short timeout; if it can't be read, bets stay "Unchecked" until the next run.
 - `domain/kalshi.py` (core, pure): a bet's paper result, the record per strategy.
 - Job `settle_kalshi` in `jobs/` (runs on Cole's server).
-- `cli.py kalshi-import FILE`: checks every row first and saves all or nothing; refuses bets before 2026-12-19, games that haven't started, and bets made after their tipoff. Running it twice adds nothing. `--check` shows what it would add without saving.
-- Tests on recorded Kalshi responses only, never live: YES and NO bets that win and lose, settled in between, not settled yet, archived, Kalshi down, rerun. The late check: on time, late, schedule unreachable, a postponed game. The import: a good file, a bad row, a second run, the date limits. Hand-checked profit and loss.
+- `cli.py kalshi-import FILE`: checks every row first and saves all or nothing; refuses bets before 2026-12-19, games that haven't started, bets made after their tipoff, and games starting after the first uploaded bet was received (KX-D14); refuses to run before any bet has been uploaded. Running it twice adds nothing. `--check` shows what it would add without saving.
+- Tests on recorded Kalshi responses only, never live: YES and NO bets that win and lose, settled in between, not settled yet, archived, Kalshi down, rerun. The late check: on time, late, schedule unreachable, a postponed game. The import: a good file, a bad row, a second run, the date limits, the upload cutoff. The record: imported, late and unchecked bets left out; a partway settlement counted in neither won nor lost. Hand-checked profit and loss.
 
 **Done when** a frozen-time run goes upload → tipoff → settled → record with hand-checked numbers, and the game's jobs run the same with Kalshi down.
 
@@ -101,7 +105,7 @@ Follows REDESIGN_PLAN.md (7/5 broadsheet split, existing tokens and `components/
 
 - **Left:** Tonight's bets, grouped by game: the bet, side, price, model chance, cost, status badge. Below: past bets by day, with an "Imported" tag where it applies.
 - Each bet shows when the site received it, and "Late" or "Unchecked" where that applies.
-- **Right:** the record, moneyline and props apart and then together, with a "Paper" badge and "Last upload 7:05 PM ET". A record on few bets says so.
+- **Right:** the record, moneyline and props apart and then together, with a "Paper" badge and "Last bet received 7:05 PM ET". Imported bets on a line of their own under it. A record on few bets says so.
 - **Phone:** tonight's bets, then the record, then past bets.
 - Loading, error, empty and data states. With nothing yet tonight: "No bets yet. They usually appear in the half hour before each game."
 - `App.tsx`, `lib/nav.ts`, `CommandPalette.tsx`, Rules (a short section), `HOW_IT_WORKS.md`.
@@ -112,7 +116,8 @@ Follows REDESIGN_PLAN.md (7/5 broadsheet split, existing tokens and `components/
 
 - **Cole:** make the Access application and service token, set the two settings, deploy, add the steps to DEPLOY.md. Turn on Cloudflare's notification for an expiring Access service token. Decode one real upload token and confirm which claim holds the client ID (KX-D4). Hand Jon the token privately, never in GitHub or chat.
 - **Jon (his own repo):** the trader sends each game's bets as soon as it records them. Token in his git-ignored `.env`. If the site can't be reached it tries again until tipoff, and an upload problem never stops or delays the trader.
-- **Earlier bets:** Jon exports his saved bets from 2026-12-19 on to one file and sends it to Cole, who runs the import with `--check`, then for real.
+- **Earlier bets:** after the first night of uploads, Jon exports his saved bets from 2026-12-19 on to one file and sends it to Cole, who runs the import with `--check`, then for real.
+- **Jon's trader fix:** moneyline bets use the real number of contracts on offer at the ask, as props already do.
 - `deploy/check_access.sh` also sends a POST to the upload path and expects it to be refused.
 
 **Done when** a real night's bets appear on the site before tipoff with nobody touching it, and a request without the token is refused.
