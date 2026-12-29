@@ -11,6 +11,7 @@ import {
   lineMeta,
   pastDays,
   profitText,
+  winProfitText,
   recordNotes,
   sideSettledAt,
   statusLabel,
@@ -118,6 +119,14 @@ describe("Kalshi: numbers as words, from the API's strings", () => {
     expect(profitText(bet({ profit: "1.120000" }))).toBe("+$1.12");
     expect(profitText(bet({ profit: "-1.552500" }))).toBe("−$1.55");
     expect(profitText(bet())).toBeNull();
+  });
+
+  it("what an open bet makes if it wins: contracts × $1 less its cost, exactly", () => {
+    expect(winProfitText(bet({ contracts: 10, cost: "4.1700" }))).toBe("$5.83");
+    expect(winProfitText(bet({ contracts: 3, cost: "1.552500" }))).toBe("$1.45");
+    expect(winProfitText(bet({ contracts: 1, cost: "0.9900" }))).toBe("$0.01");
+    expect(winProfitText(bet({ contracts: 2, cost: "2.0300" }))).toBe("−$0.03");
+    expect(winProfitText(bet({ contracts: 10, cost: "4.1700", profit: "5.830000" }))).toBeNull();
   });
 });
 

@@ -10,6 +10,16 @@ Every change gets an entry: date, phase or branch, what changed, and the parts i
 
 **Manual test:** after uploads are deployed, `deploy/check_upload.sh jongstocken.com` with the real ID and secret → "ok". With a wrong secret → "NOT OK  HTTP 401" from Cloudflare.
 
+## 2026-12-28 — Kalshi page: what an open bet makes if it wins (branch jon/kalshi-win-profit)
+
+**What:** a bet with no result yet shows "cost · wins $5.83" under its cost: what it would make if it wins, that is its contracts × $1 less its cost (fees included). Worked out in the browser from the API's `contracts` and `cost` in exact micro-dollars, the one number on the page that isn't the API's own string; once the bet has a result the row shows the API's profit as before. Frontend only; no API, upload or database change.
+
+**Parts touched:** `frontend/src/lib/kalshi.ts` (`winProfitText`), `frontend/src/screens/Kalshi.tsx`, `frontend/tests/kalshi.test.ts`, `context/CHANGELOG.md`.
+
+**Tests:** `npm test` (88 passed), `npm run build`.
+
+**Manual test:** open `/kalshi` with tonight's bet uploaded. Under its cost it reads "cost · wins $X", where X is contracts minus the cost (10 contracts costing $4.17 → $5.83). Once `settle_kalshi` has its result, the row shows "+$…" or "−$…" "on $cost" as before, with no "wins". Check at 375 px that the line fits.
+
 ## 2026-12-28 — Kalshi K4, site repo part: the upload check and the setup steps (branch kalshi-k4-setup)
 
 **What:** `deploy/check_access.sh` also sends a POST without a token to `/api/v1/kalshi/uploads` and expects it to be refused. For every path it now also fails if the answer is the api's own error JSON (such as a 401 `not_signed_in`), which means the request got past Cloudflare; before, any 401 or 403 counted as ok. No answer at all is reported as an error, not as exposed. New `deploy/check_upload.sh` tests the upload token with an empty list and shows which claim holds the client ID (KX-D4), without showing or storing the secret. `context/DEPLOY.md` has a new section 8 for turning on uploads: token, second Access application, settings, checks, stopping and replacing the token. No app code changed.
