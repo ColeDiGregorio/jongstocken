@@ -2,6 +2,14 @@
 
 Every change gets an entry: date, phase or branch, what changed, and the parts it touched. Newest first.
 
+## 2026-12-28 — check_upload.sh: drop the claim check that can't work (branch fix-check-upload)
+
+**What:** `deploy/check_upload.sh` tried to show which claim of Cloudflare's signed token holds the client ID, reading it from a cookie. With the real token, Cloudflare sends no cookie back, so the script would have ended in an error after a successful test. That part is gone: a 200 already proves the site found the client ID, and the api reads both possible claims (KX-D4). DEPLOY.md also records what was set up in Cloudflare on 2026-12-28.
+
+**Parts touched:** `deploy/check_upload.sh`, `context/DEPLOY.md`, `context/KALSHI_FOR_COLE.md`, `context/KALSHI_PLAN.md`, `context/CHANGELOG.md`.
+
+**Manual test:** after uploads are deployed, `deploy/check_upload.sh jongstocken.com` with the real ID and secret → "ok". With a wrong secret → "NOT OK  HTTP 401" from Cloudflare.
+
 ## 2026-12-28 — Kalshi K4, site repo part: the upload check and the setup steps (branch kalshi-k4-setup)
 
 **What:** `deploy/check_access.sh` also sends a POST without a token to `/api/v1/kalshi/uploads` and expects it to be refused. For every path it now also fails if the answer is the api's own error JSON (such as a 401 `not_signed_in`), which means the request got past Cloudflare; before, any 401 or 403 counted as ok. No answer at all is reported as an error, not as exposed. New `deploy/check_upload.sh` tests the upload token with an empty list and shows which claim holds the client ID (KX-D4), without showing or storing the secret. `context/DEPLOY.md` has a new section 8 for turning on uploads: token, second Access application, settings, checks, stopping and replacing the token. No app code changed.

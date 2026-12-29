@@ -153,7 +153,7 @@ deploy/check_access.sh jongstocken.com
 
 ### Step 8: Give Jon the token
 
-- [ ] Test the token yourself first, and note which claim holds the client ID (KX-D4): run `deploy/check_upload.sh jongstocken.com` on the Mac.
+- [ ] Test the token yourself first: run `deploy/check_upload.sh jongstocken.com` on the Mac.
 - [ ] Send the Client ID and Client Secret through a password manager share or in person. Never by GitHub, email or an AI chat.
 - [ ] Jon saves them in the `.env` file on his laptop, which Git ignores, and sends a test upload with no bets in it.
 - [ ] On the next game night, check that bets appear on the Kalshi page before tipoff.
