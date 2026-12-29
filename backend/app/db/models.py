@@ -348,7 +348,7 @@ class KalshiPick(Base):
     standings and portfolios never read it.
 
     Everything but `received_at`, `imported` and `nba_start` is what the trader sent.
-    `nba_start` is the game's start on the NBA's schedule, filled in by the results job
+    `nba_start` is the game's scheduled start on Kalshi, filled in by the results job
     (KX-D7); NULL until then."""
 
     __tablename__ = "kalshi_picks"

@@ -151,7 +151,7 @@ def milestone_route(router, event):
 
 @pytest.fixture
 def kalshi():
-    """Kalshi and nba.com as recorded: ML and PTS settled YES, REB settled partway."""
+    """Kalshi as recorded: ML and PTS settled YES, REB settled partway."""
     with respx.mock(assert_all_called=False) as router:
         router.get(f"{API_URL}/markets/{ML}").mock(
             return_value=recorded("kalshi/market_finalized_yes.json")
@@ -284,14 +284,13 @@ def test_one_bad_market_is_skipped_and_the_rest_settle(client, db, kalshi, statu
     assert settle(db, et(29, 0)).settled == [ML]
 
 
-def test_three_errors_in_a_row_means_kalshi_is_down(client, db, kalshi):
+def test_three_errors_in_a_row_end_only_that_part(client, db, kalshi):
     upload_the_night(client)
     for m in (ML, PTS, REB):
         kalshi.get(f"{API_URL}/markets/{m}").mock(return_value=httpx.Response(500))
-    route = milestone_route(kalshi, "KXNBAGAME-26DEC28LALBOS")
     run = settle(db, et(28, 23))
     assert run.kalshi_down and run.skipped == 3 and run.settled == []
-    assert not route.called  # stopped asking Kalshi for this run
+    assert run.checked == 3  # the on-time check still ran
 
 
 @pytest.mark.parametrize(
@@ -515,6 +514,22 @@ def test_old_imported_bets_still_get_results(client, db, tmp_path, kalshi):
     )
     run = run_job("settle_kalshi", session=db, provider=FakeProvider(), now=feb)
     assert OLD_ML in run.settled
+
+
+@pytest.mark.parametrize("status", [400, 500])
+def test_old_failing_markets_dont_hold_up_new_bets(client, db, tmp_path, kalshi, status):
+    """Three old markets that never answer used to come first and end every run, so newer
+    bets got no result and no on-time check (Cole, 2026-12-28)."""
+    upload_the_night(client)
+    third = OLD_PTS | {"market": "KXNBAPTS-26DEC20NYKMIA-MIASOME20-25"}
+    rows = [old_bet(), old_bet(**OLD_PTS), old_bet(**third)]
+    assert import_(db, write_file(tmp_path, *rows)) == 0
+    for r in rows:
+        kalshi.get(f"{API_URL}/markets/{r['market']}").mock(return_value=httpx.Response(status))
+    run = settle(db, et(29, 13))
+    assert run.skipped == 3 and sorted(run.settled) == sorted([ML, PTS, REB])
+    assert run.checked == 3
+    assert client.get("/api/v1/kalshi/record").json()["total"]["bets"] == 3
 
 
 def test_import_file_not_utf8(client, db, tmp_path, capsys):

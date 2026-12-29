@@ -383,14 +383,14 @@ class RecordOut(BaseModel):
     props: LineOut
     total: LineOut  # moneyline and props together
     imported: LineOut  # KX-D14: never part of the lines above
-    left_out_late: int  # received after the NBA's scheduled start (KX-D7)
-    left_out_unchecked: int  # NBA start not read yet, tonight's bets included until tipoff
+    left_out_late: int  # received after the game's start on Kalshi (KX-D7)
+    left_out_unchecked: int  # start not read yet, tonight's bets included until tipoff
     last_bet_received_at: datetime | None
 
 
 @router.get("/kalshi/record", response_model=RecordOut)
 def record(session: SessionDep) -> RecordOut:
-    """The paper record. Only uploaded bets received before the NBA's scheduled start count;
+    """The paper record. Only uploaded bets received before the game's start on Kalshi count;
     imported bets are summed on their own line; late and unchecked bets are counted apart."""
     r = svc.record(session)
     last = repo.last_kalshi_bet_received(session)

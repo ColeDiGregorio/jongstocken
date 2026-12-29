@@ -657,7 +657,8 @@ def all_kalshi_picks(session: Session) -> Sequence[tuple[KalshiPick, KalshiMarke
 
 def kalshi_markets_to_settle(session: Session, start: datetime, end: datetime) -> list[str]:
     """Markets with no result saved yet, of bets whose tipoff is before `end`: uploaded bets
-    with a tipoff from `start`, imported bets however old (Cole, 2026-12-28)."""
+    with a tipoff from `start`, imported bets however old. Newest first, so old markets that
+    keep failing can't hold up new ones (Cole, 2026-12-28)."""
     return list(
         session.scalars(
             select(KalshiPick.market)
@@ -668,14 +669,14 @@ def kalshi_markets_to_settle(session: Session, start: datetime, end: datetime) -
                 KalshiMarket.result.is_(None),
             )
             .group_by(KalshiPick.market)
-            .order_by(func.min(KalshiPick.starts_at), KalshiPick.market)
+            .order_by(func.max(KalshiPick.starts_at).desc(), KalshiPick.market)
         )
     )
 
 
 def kalshi_picks_to_check(session: Session, end: datetime) -> Sequence[KalshiPick]:
     """Uploaded bets with a tipoff before `end` whose start time isn't known yet, however
-    old, so a long outage loses none (Cole, 2026-12-28)."""
+    old, so a long outage loses none. Newest first (Cole, 2026-12-28)."""
     return session.scalars(
         select(KalshiPick)
         .where(
@@ -683,7 +684,7 @@ def kalshi_picks_to_check(session: Session, end: datetime) -> Sequence[KalshiPic
             KalshiPick.nba_start.is_(None),
             KalshiPick.starts_at < end,
         )
-        .order_by(KalshiPick.starts_at, KalshiPick.id)
+        .order_by(KalshiPick.starts_at.desc(), KalshiPick.id)
     ).all()
 
 

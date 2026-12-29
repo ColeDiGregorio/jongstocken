@@ -8,9 +8,10 @@ request has a 10-second timeout. Rerunning changes nothing: a result, once saved
 rewritten, and neither is a bet's start time.
 
 Failures: one market or game whose request fails (an error status, a body of the wrong
-shape) is skipped and the rest carry on. The run stops asking Kalshi only when Kalshi itself
-looks down: no answer, a timeout, a 429, or ERRORS_IN_A_ROW failures one after another.
-Whatever was saved before that stays saved.
+shape) is skipped and the rest carry on. The run ends when Kalshi itself looks down: no
+answer, a timeout or a 429. ERRORS_IN_A_ROW failures one after another end only the part they
+happen in, so failing markets can't stop the on-time check. Both parts go newest first, so
+old markets or games that never answer can't hold up new ones. Whatever was saved stays saved.
 
 Results: every market of a bet whose tipoff has passed and that has no result yet. Uploaded
 bets are asked about for RESULTS_LOOK_BACK after tipoff; imported bets (KX-D14) however old
@@ -51,7 +52,7 @@ log = logging.getLogger(__name__)
 RESULTS_LOOK_BACK = timedelta(days=30)
 # A game's start is trusted this long after it, so a late change is seen first.
 CHECK_AFTER = timedelta(hours=1)
-# This many failed requests one after another means Kalshi is down, not one bad market.
+# This many failed requests one after another end that part of the run: Kalshi may be down.
 ERRORS_IN_A_ROW = 3
 
 
@@ -74,8 +75,12 @@ class SettleRun:
         return ", ".join(parts)
 
 
+class _ErrorStreakError(Exception):
+    """ERRORS_IN_A_ROW requests failed: this part of the run stops, the other still runs."""
+
+
 class _Errors:
-    """Counts failures one after another; raises once Kalshi looks down."""
+    """Counts one part's failures one after another."""
 
     def __init__(self, run: SettleRun):
         self.run = run
@@ -89,7 +94,7 @@ class _Errors:
         self.run.skipped += 1
         self.in_a_row += 1
         if self.in_a_row >= ERRORS_IN_A_ROW:
-            raise KalshiUnavailableError(f"{self.in_a_row} Kalshi errors in a row")
+            raise _ErrorStreakError(f"{self.in_a_row} Kalshi errors in a row")
 
 
 def settle_kalshi(
@@ -102,13 +107,18 @@ def settle_kalshi(
         return None
     run = SettleRun()
     client = kalshi or KalshiClient()
-    errors = _Errors(run)
-    try:
-        _settle(session, client, markets, now, run, errors)
-        _check(client, picks, now, run, errors)
-    except KalshiUnavailableError as exc:
-        log.warning("settle_kalshi: %s", exc)
-        run.kalshi_down = True
+    parts = (
+        lambda: _settle(session, client, markets, now, run, _Errors(run)),
+        lambda: _check(client, picks, now, run, _Errors(run)),
+    )
+    for part in parts:
+        try:
+            part()
+        except (KalshiUnavailableError, _ErrorStreakError) as exc:
+            log.warning("settle_kalshi: %s", exc)
+            run.kalshi_down = True
+            if isinstance(exc, KalshiUnavailableError):
+                break
     run.unchecked = sum(p.nba_start is None for p in picks)
     session.flush()
     return run

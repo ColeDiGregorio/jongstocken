@@ -143,7 +143,7 @@ def paper_result(contracts: int, side: str, cost: Decimal, settled_value: Decima
 
 
 def timing(imported: bool, received_at: datetime, nba_start: datetime | None) -> Timing:
-    """KX-D7: on time only if the site had the bet before the NBA's scheduled start."""
+    """KX-D7: on time only if the site had the bet before the game's start on Kalshi."""
     if imported:
         return "imported"
     if nba_start is None:

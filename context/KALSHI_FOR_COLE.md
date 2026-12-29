@@ -4,7 +4,7 @@
 
 ## Summary
 
-Jon wants a separate Kalshi page on jongstocken.com that shows the paper bets his NBA model makes, uploaded automatically before each game. Cole approved the plan on 2026-12-28; K1 is done (PR #43). It needed Cole's approval because it adds database tables, two server settings, a timed job and a second Cloudflare Access application.
+Jon wants a separate Kalshi page on jongstocken.com that shows the paper bets his NBA model makes, uploaded automatically before each game. Cole approved the plan on 2026-12-28; K1 (PR #43) and K2 (PR #44) are done. It needed Cole's approval because it adds database tables, two server settings, a timed job and a second Cloudflare Access application.
 
 The stock game doesn't change. Picks, the lock, scoring, Standings, portfolios, the Wheel and the Wildcard never read Kalshi data or wait for it.
 

@@ -1,6 +1,6 @@
 # Kalshi section — Build Plan v1
 
-2026-12-20 · proposed by @Jon · Status: **KX-D1–KX-D13 approved by Cole 2026-12-23 (review of PR #41). KX-D14 approved with a change 2026-12-28; KX-D7, KX-D13 and the tables updated, KX-D15 and KX-D16 added, from Cole's review of PR #43. K1 done (PR #43).**
+2026-12-20 · proposed by @Jon · Status: **KX-D1–KX-D13 approved by Cole 2026-12-23 (review of PR #41). KX-D14 approved with a change 2026-12-28; KX-D7, KX-D13 and the tables updated, KX-D15 and KX-D16 added, from Cole's review of PR #43. K1 done (PR #43), K2 done (PR #44).**
 
 A separate part of the site showing the paper bets Jon's Kalshi model makes on NBA games: what it picked, at what price, and how it did. There are two kinds, game winners (moneyline) and player props, with several bets possible on one game. They arrive automatically from Jon's trader. It looks like the rest of the site and never touches the game.
 
@@ -11,7 +11,7 @@ A separate part of the site showing the paper bets Jon's Kalshi model makes on N
 | # | Phase | Status |
 | --- | --- | --- |
 | K1 | Tables, the upload endpoint and its sign-in, reading picks (backend) | Done (PR #43) |
-| K2 | Results job and the record (backend) | Built, in review |
+| K2 | Results job and the record (backend) | Done (PR #44) |
 | K3 | The Kalshi page (frontend) | Not started |
 | K4 | Turn it on: Cloudflare, server settings, Jon's uploader | Not started |
 
@@ -93,7 +93,7 @@ Prices and costs are NUMERIC(14,4), settled values NUMERIC(14,6) (Kalshi's `sett
 - `providers/kalshi.py`: a small read-only client for public market data, with its own rate limit and a 10-second timeout, so an outage can't hold up the worker's other jobs. Not a `PriceProvider`. Markets Kalshi has moved to `/historical/markets` are read from there; K2 confirms it uses the same `result` and settlement value fields and records a fixture for it.
 - The game's start for KX-D7's late check, from Kalshi's milestones (`/milestones?related_event_ticker=KXNBAGAME-26DEC28LALBOS`, the `basketball_game` milestone's `start_date`), read by the same job and client. The event is `KXNBAGAME-` plus the ticker's date and teams, for props too, never the `game` the trader sent. If it can't be read, bets stay "Unchecked" until a later run, however long that takes.
 - `domain/kalshi.py` (core, pure): a bet's paper result, the record per strategy.
-- Job `settle_kalshi` in `jobs/` (runs on Cole's server). A game's start is saved an hour after it, so a game moved before it was played is checked against its new time. A postponed or cancelled game, or one moved to another day, stays "Unchecked". One market or game whose request fails is skipped; the run stops only when Kalshi looks down (a timeout, a 429, three errors in a row). Imported bets are settled however old; uploaded bets for 30 days after tipoff; the start check has no time limit.
+- Job `settle_kalshi` in `jobs/` (runs on Cole's server). A game's start is saved an hour after it, so a game moved before it was played is checked against its new time. A postponed or cancelled game, or one moved to another day, stays "Unchecked". One market or game whose request fails is skipped; the run stops when Kalshi looks down (a timeout, a 429), and three errors in a row end only that part (results or start check). Newest bets go first, so old ones that keep failing can't hold up new ones. Imported bets are settled however old; uploaded bets for 30 days after tipoff; the start check has no time limit.
 - `cli.py kalshi-import FILE --player jon` (`--check` saves nothing): checks every row first and saves all or nothing; refuses bets before 2026-12-19, games that haven't started, bets made after their tipoff, and games starting after the first uploaded bet was received (KX-D14); refuses to run before any bet has been uploaded. Running it twice adds nothing. `--check` shows what it would add without saving.
 - Tests on recorded Kalshi responses only, never live: YES and NO bets that win and lose, settled in between, not settled yet, archived, Kalshi down, rerun. The late check: on time, late, Kalshi unreachable, an odd response, a postponed game, a long outage. The import: a good file, a bad row, a second run, the date limits, the upload cutoff. The record: imported, late and unchecked bets left out; a partway settlement counted in neither won nor lost. Hand-checked profit and loss.
 
