@@ -10,15 +10,18 @@ import {
   DESKTOP_NAV,
   RESEARCH_SUB,
   STANDINGS_SUB,
+  WILDCARD_SUB,
   formatEditionDate,
   formatLockTag,
   isResearchGroup,
   isStandingsGroup,
+  isWildcardGroup,
 } from "./lib/nav";
 import { playerColor } from "./lib/players";
 import { researchTab } from "./lib/research";
 import { WILDCARD_NAME } from "./lib/wildcard";
 import History from "./screens/History";
+import Kalshi from "./screens/Kalshi";
 import Portfolios from "./screens/Portfolios";
 import Rules from "./screens/Rules";
 import Standings from "./screens/Standings";
@@ -83,6 +86,7 @@ function Layout() {
 
   const standingsActive = isStandingsGroup(pathname);
   const researchActive = isResearchGroup(pathname);
+  const wildcardActive = isWildcardGroup(pathname);
   const rTab = researchTab(pathname);
   const cls = ({ isActive }: { isActive: boolean }) => (isActive ? "active" : "");
 
@@ -193,6 +197,15 @@ function Layout() {
             ))}
           </nav>
         )}
+        {wildcardActive && (
+          <nav className="subbar two phone-only" aria-label="Wildcard and Kalshi">
+            {WILDCARD_SUB.map((s) => (
+              <NavLink key={s.to} to={s.to} end={s.end} className={cls}>
+                {s.label}
+              </NavLink>
+            ))}
+          </nav>
+        )}
         {researchActive && (
           <nav className="subbar research-subbar" aria-label="Research sections">
             {RESEARCH_SUB.map((s) => (
@@ -230,7 +243,7 @@ function Layout() {
           {Icons.research}
           Research
         </NavLink>
-        <NavLink to="/wildcard" className={cls}>
+        <NavLink to="/wildcard" className={() => (wildcardActive ? "active" : "")}>
           {Icons.wildcard}
           {WILDCARD_NAME}
         </NavLink>
@@ -261,6 +274,7 @@ export const router = createBrowserRouter([
       { path: "/history/:weekId", element: <WeekDetail /> },
       { path: "/wheel", element: <Navigate to="/" replace /> },
       { path: "/wildcard", element: <Wildcard /> },
+      { path: "/kalshi", element: <Kalshi /> },
       { path: "/research", element: <ResearchHome /> },
       { path: "/research/market", element: <Market /> },
       { path: "/research/calendar", element: <Calendar /> },

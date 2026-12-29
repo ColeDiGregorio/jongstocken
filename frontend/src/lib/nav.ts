@@ -1,5 +1,6 @@
 // Pure navigation and masthead formatting helpers (context/REDESIGN_PLAN.md §4, RD2).
 import { countdown } from "./format";
+import { KALSHI_NAME } from "./kalshi";
 import { WILDCARD_NAME } from "./wildcard";
 
 const ET = "America/New_York";
@@ -10,6 +11,7 @@ export const DESKTOP_NAV = [
   { to: "/portfolios", label: "Portfolios", end: false },
   { to: "/history", label: "History", end: false },
   { to: "/wildcard", label: WILDCARD_NAME, end: false },
+  { to: "/kalshi", label: KALSHI_NAME, end: false },
   { to: "/research", label: "Research", end: false },
 ] as const;
 
@@ -17,6 +19,12 @@ export const STANDINGS_SUB = [
   { to: "/standings", label: "Standings", end: true },
   { to: "/portfolios", label: "Portfolios", end: true },
   { to: "/history", label: "History", end: false },
+] as const;
+
+/** Phones: the Wildcard tab holds the Wildcard and Kalshi (context/KALSHI_PLAN.md KX-D10). */
+export const WILDCARD_SUB = [
+  { to: "/wildcard", label: WILDCARD_NAME, end: true },
+  { to: "/kalshi", label: KALSHI_NAME, end: true },
 ] as const;
 
 export const RESEARCH_SUB = [
@@ -33,6 +41,15 @@ export function isStandingsGroup(pathname: string): boolean {
     pathname.startsWith("/portfolios/") ||
     pathname === "/history" ||
     pathname.startsWith("/history/")
+  );
+}
+
+export function isWildcardGroup(pathname: string): boolean {
+  return (
+    pathname === "/wildcard" ||
+    pathname.startsWith("/wildcard/") ||
+    pathname === "/kalshi" ||
+    pathname.startsWith("/kalshi/")
   );
 }
 

@@ -20,6 +20,7 @@ export const PALETTE_PAGES: readonly PalettePage[] = [
   { to: "/portfolios", label: "Portfolios", keywords: "holdings positions rollover shared dollars" },
   { to: "/history", label: "History", keywords: "past weeks archive results dot plot" },
   { to: "/wildcard", label: "Wildcard", keywords: "side game wager rule season points" },
+  { to: "/kalshi", label: "Kalshi", keywords: "nba basketball paper bets props moneyline jon model record" },
   { to: "/research", label: "Research", keywords: "stocks watchlist lookup finnhub" },
   { to: "/research/market", label: "Market", keywords: "news headlines status open closed" },
   { to: "/research/calendar", label: "Calendar", keywords: "earnings ipos schedule" },

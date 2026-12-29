@@ -5,10 +5,12 @@ import { describe, expect, it } from "vitest";
 import { PALETTE_PAGES, filterPaletteItems, shouldOpenOnSlash } from "../src/components/CommandPalette";
 import {
   DESKTOP_NAV,
+  WILDCARD_SUB,
   formatEditionDate,
   formatLockTag,
   isResearchGroup,
   isStandingsGroup,
+  isWildcardGroup,
 } from "../src/lib/nav";
 
 describe("RD2 navigation & masthead helpers", () => {
@@ -27,6 +29,21 @@ describe("RD2 navigation & masthead helpers", () => {
     expect(isStandingsGroup("/")).toBe(false);
     expect(isStandingsGroup("/wildcard")).toBe(false);
     expect(isStandingsGroup("/research")).toBe(false);
+  });
+
+  it("puts Kalshi in the masthead and ⌘K, and under the phone Wildcard tab (KX-D10)", () => {
+    expect(DESKTOP_NAV.map((n) => n.to)).toContain("/kalshi");
+    expect(PALETTE_PAGES.some((p) => p.to === "/kalshi")).toBe(true);
+    expect(WILDCARD_SUB.map((s) => s.to)).toEqual(["/wildcard", "/kalshi"]);
+    expect(isWildcardGroup("/wildcard")).toBe(true);
+    expect(isWildcardGroup("/kalshi")).toBe(true);
+    expect(isWildcardGroup("/research")).toBe(false);
+    expect(isStandingsGroup("/kalshi")).toBe(false);
+    const appSrc = readFileSync(resolve(__dirname, "../src/App.tsx"), "utf8");
+    expect(appSrc).toContain('path: "/kalshi", element: <Kalshi />');
+    // The phone bottom bar stays at four tabs (RD-D5).
+    const tabbar = appSrc.slice(appSrc.indexOf('<nav className="tabbar"'), appSrc.indexOf("</nav>", appSrc.indexOf('<nav className="tabbar"')));
+    expect(tabbar.match(/<NavLink /g)).toHaveLength(4);
   });
 
   it("groups Research routes under the Research tab", () => {
