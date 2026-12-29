@@ -107,6 +107,12 @@ def _read(sent: SentBet, now: datetime) -> BetIn | tuple[str, str]:
     """The bet with its numbers read, or why its values can't be real."""
     if any(abs(t - now) > SANE_DATES for t in (sent.starts_at, sent.picked_at)):
         return "impossible_value", "starts_at and picked_at must be within 7 days of now"
+    return decode(sent)
+
+
+def decode(sent: SentBet) -> BetIn | tuple[str, str]:
+    """The bet with its text and numbers read, dates not checked. Uploads check dates first
+    (`_read`); the import has its own date limits (services/kalshi_import.py)."""
     problem = rules.text_problem(sent.game, sent.bet, sent.player, sent.market)
     if problem:
         return "impossible_value", problem
@@ -133,7 +139,7 @@ def _read(sent: SentBet, now: datetime) -> BetIn | tuple[str, str]:
     )
 
 
-def _same_bet(stored: KalshiPick, bet: BetIn) -> bool:
+def same_bet(stored: KalshiPick, bet: BetIn) -> bool:
     return (
         stored.game == bet.game
         and stored.starts_at == bet.starts_at
@@ -149,7 +155,7 @@ def _same_bet(stored: KalshiPick, bet: BetIn) -> bool:
     )
 
 
-def _game_problem(bet: BetIn, first: dict[str, datetime]) -> str | None:
+def tipoff_problem(bet: BetIn, first: dict[str, datetime]) -> str | None:
     """`first` holds the tipoff of the first saved bet on each game (by event key). The
     market check has already tied the ticker to `game` and its date."""
     starts_at = first.get(event_key(bet.market))
@@ -161,8 +167,9 @@ def _game_problem(bet: BetIn, first: dict[str, datetime]) -> str | None:
     return None
 
 
-def _refusal(bet: BetIn, now: datetime) -> tuple[str, str] | None:
-    """Why a new bet can't be saved, judged on the bet alone."""
+def value_problem(bet: BetIn) -> tuple[str, str] | None:
+    """Why the bet's numbers, game or market can't be real (KX-D13, KX-D15). The upload and
+    the import both use it."""
     problem = rules.number_problem(bet.price, bet.chance, bet.contracts, bet.cost)
     if problem:
         return "impossible_value", problem
@@ -175,6 +182,14 @@ def _refusal(bet: BetIn, now: datetime) -> tuple[str, str] | None:
     problem = rules.market_problem(bet.market, bet.strategy, bet.game, day)
     if problem:
         return "unknown_market", problem
+    return None
+
+
+def _refusal(bet: BetIn, now: datetime) -> tuple[str, str] | None:
+    """Why a new upload can't be saved, judged on the bet alone."""
+    problem = value_problem(bet)
+    if problem:
+        return problem
     if bet.starts_at <= now:
         return "game_started", "the game has started, so this bet can't count"
     if bet.starts_at > now + FURTHEST_START:
@@ -207,7 +222,7 @@ def upload(
             continue
         stored = repo.get_kalshi_pick(session, player.id, bet.market)
         if stored is not None:
-            if _same_bet(stored, bet):
+            if same_bet(stored, bet):
                 out.results.append(BetResult(bet.market, "already_had"))
             else:
                 out.results.append(
@@ -220,7 +235,7 @@ def upload(
                 )
             continue
         why = _refusal(bet, now) or (
-            ("game_mismatch", p) if (p := _game_problem(bet, first)) else None
+            ("game_mismatch", p) if (p := tipoff_problem(bet, first)) else None
         )
         if why:
             out.results.append(BetResult(bet.market, "refused", *why))
@@ -248,7 +263,7 @@ def upload(
         except IntegrityError:
             # Saved a moment ago by a parallel upload: answer as for a repeat.
             stored = repo.get_kalshi_pick(session, player.id, bet.market)
-            same = stored is not None and _same_bet(stored, bet)
+            same = stored is not None and same_bet(stored, bet)
             out.results.append(
                 BetResult(bet.market, "already_had")
                 if same
@@ -274,7 +289,7 @@ def repo_picks_around(
 # settled_partway: Kalshi settled the market between 0 and 1 (KX-D16); the page shows
 # "Settled at 50¢". It counts in profit and loss but in neither won nor lost.
 Status = Literal["upcoming", "awaiting_result", "won", "lost", "settled_partway"]
-Timing = Literal["on_time", "late", "unchecked", "imported"]
+Timing = rules.Timing
 
 
 @dataclass(frozen=True)
@@ -288,25 +303,27 @@ class BetView:
 
 
 def view(pick: KalshiPick, market: KalshiMarket | None, now: datetime) -> BetView:
-    if pick.imported:
-        timing: Timing = "imported"
-    elif pick.nba_start is None:
-        timing = "unchecked"
-    else:
-        timing = "on_time" if pick.received_at < pick.nba_start else "late"
+    timing = rules.timing(pick.imported, pick.received_at, pick.nba_start)
     if market is None or market.result is None or market.settled_value is None:
         status: Status = "upcoming" if pick.starts_at > now else "awaiting_result"
         return BetView(pick, status, timing, None, None, None)
-    value = market.settled_value
-    per_contract = value if pick.side == "yes" else 1 - value
-    payout = pick.contracts * per_contract
-    if per_contract == 1:
-        status = "won"
-    elif per_contract == 0:
-        status = "lost"
-    else:
-        status = "settled_partway"
-    return BetView(pick, status, timing, payout, payout - pick.cost, value)
+    r = rules.paper_result(pick.contracts, pick.side, pick.cost, market.settled_value)
+    return BetView(pick, r.outcome, timing, r.payout, r.profit, market.settled_value)
+
+
+def record(session: Session) -> rules.Record:
+    """The record over every bet saved (context/KALSHI_PLAN.md "The record")."""
+    return rules.record(
+        rules.RecordBet(
+            strategy=p.strategy,
+            timing=rules.timing(p.imported, p.received_at, p.nba_start),
+            contracts=p.contracts,
+            side=p.side,
+            cost=p.cost,
+            settled_value=m.settled_value if m is not None and m.result is not None else None,
+        )
+        for p, m in repo.all_kalshi_picks(session)
+    )
 
 
 def eastern_day(d: date) -> tuple[datetime, datetime]:

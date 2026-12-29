@@ -164,7 +164,8 @@ curl -s -o /dev/null -w '%{http_code}\n' -X POST https://jongstocken.com/api/v1/
 The upload address refuses bets on games that have started, so past bets go in through the server instead. The command is added in K2. Run it after the first night of uploads: it refuses to run before any bet has been uploaded, and refuses bets on games after that.
 
 - [ ] Get the file of earlier bets from Jon and copy it to the server.
-- [ ] Run the import with `--check` first. It shows what would be added and saves nothing.
+- [ ] Copy it into the worker: `docker compose cp bets.json worker:/tmp/bets.json`.
+- [ ] Run the import with `--check` first: `docker compose exec worker python -m app.cli kalshi-import /tmp/bets.json --player jon --check`. It shows what would be added and saves nothing.
 - [ ] If the list looks right, run it again without `--check`. Running it twice adds nothing.
 
 ## Turning it off, and what can go wrong
@@ -181,6 +182,7 @@ The upload address refuses bets on games that have started, so past bets go in t
 | The AUD tag is from the wrong application | Every upload is refused | Use the tag from the new application |
 | Jon's laptop is off or the site is down at game time | That game's bets never count, because late bets are refused | Nothing; this is on purpose |
 | Kalshi is down | Results stay pending | Nothing; the job tries again every hour |
+| nba.com's schedule can't be read | Bets stay "Unchecked" and out of the record; `run settle_kalshi` says "NBA schedule unreachable" | Tell Jon; the job tries again every hour |
 
 ## Technical details
 
@@ -238,7 +240,7 @@ Wins, profit and the record are worked out on request, never stored. A bet's pap
 | Address | Returns |
 | --- | --- |
 | `GET /api/v1/kalshi/today` | Tonight's and unsettled bets, and when the last bet arrived |
-| `GET /api/v1/kalshi/record` | The record for game winners, player props and both together |
+| `GET /api/v1/kalshi/record` | The record for game winners, player props and both together, imported bets on their own line, and how many late and unchecked bets were left out |
 | `GET /api/v1/kalshi/history` | Past bets by day |
 
 All three need a signed-in player, like the rest of the site.

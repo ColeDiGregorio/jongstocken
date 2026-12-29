@@ -16,6 +16,7 @@ from app.db.session import get_engine
 from app.providers import get_provider
 from app.providers.base import PriceProvider
 from app.services.fetching import fetch_prices, reconcile
+from app.services.kalshi_settle import settle_kalshi
 from app.services.lifecycle import lock_due_weeks
 from app.services.live import snapshot_live
 from app.services.results import finalize_due_weeks
@@ -38,6 +39,8 @@ JOBS: dict[str, Job] = {
         session, now, finnhub=finnhub_configured()
     ),
     "score_wildcard": score_due_weeks,
+    # The Kalshi section (context/KALSHI_PLAN.md K2): its own clients, never the provider.
+    "settle_kalshi": lambda session, _provider, now: settle_kalshi(session, now),
 }
 
 

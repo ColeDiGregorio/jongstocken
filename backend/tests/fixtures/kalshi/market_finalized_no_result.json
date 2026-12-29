@@ -1,0 +1,27 @@
+{
+  "status_code": 200,
+  "json": {
+    "market": {
+      "ticker": "KXNBAGAME-26DEC28LALBOS-BOS",
+      "event_ticker": "KXNBAGAME-26DEC28LALBOS",
+      "market_type": "binary",
+      "title": "Boston wins",
+      "yes_sub_title": "Boston",
+      "no_sub_title": "Boston",
+      "open_time": "2026-12-26T15:00:00Z",
+      "close_time": "2026-12-31T01:00:00Z",
+      "expected_expiration_time": "2026-12-29T03:00:00Z",
+      "latest_expiration_time": "2026-12-31T01:00:00Z",
+      "status": "finalized",
+      "result": "",
+      "can_close_early": true,
+      "notional_value_dollars": "1.0000",
+      "price_level_structure": "linear_cent",
+      "yes_bid_dollars": "0.0000",
+      "yes_ask_dollars": "0.0000",
+      "last_price_dollars": "0.6100",
+      "volume_fp": "10345.00",
+      "open_interest_fp": "8120.00"
+    }
+  }
+}

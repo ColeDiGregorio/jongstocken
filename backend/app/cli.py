@@ -10,7 +10,7 @@ Commands:
   weeks                        list weeks and their status
   run JOB                      run one job now (snapshot_live, lock_week, fetch_prices,
                                reconcile, finalize_week, spin_wheel, score_wheel,
-                               draw_wildcard, score_wildcard)
+                               draw_wildcard, score_wildcard, settle_kalshi)
   flags                        stocks that failed their last two trading days
   rename OLD NEW               the stock changed ticker; positions follow it
   delist TICKER LAST_DAY       the stock stopped trading after LAST_DAY (YYYY-MM-DD)
@@ -19,6 +19,9 @@ Commands:
                                the Wildcard's) from stored prices
   spin WEEK_ID                 spin the Wheel by hand for a locked or final week it missed
   wildcard reroll WEEK_ID      draw a new Wildcard rule (week open, no Wildcard picks yet)
+  kalshi-import FILE --player NAME [--check]
+                               once: a player's earlier Kalshi paper bets (KX-D14), all or
+                               nothing; --check lists them and saves nothing
 
 Uses PRICE_PROVIDER and the same rate caps as the worker (counted separately per process).
 
@@ -36,12 +39,12 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.db import repositories as repo
 from app.db.session import get_engine
-from app.domain.calendar import last_closed_session, to_eastern
+from app.domain.calendar import EASTERN, last_closed_session, to_eastern
 from app.jobs.runner import JOBS, run_job
 from app.providers import get_provider
 from app.providers.base import PriceProvider, ProviderError
-from app.services import admin, results, wheel, wildcard
-from app.services.errors import NotFoundError, ServiceError
+from app.services import admin, kalshi_import, results, wheel, wildcard
+from app.services.errors import InvalidInputError, NotFoundError, ServiceError
 from app.services.fetching import find_flags
 from app.services.lifecycle import open_first_week
 from app.services.prices import refetch_prices
@@ -93,6 +96,10 @@ def _parser() -> argparse.ArgumentParser:
     wsub = s.add_subparsers(dest="wildcard_command", required=True)
     r = wsub.add_parser("reroll", help="draw a new rule for an open week with no Wildcard picks")
     r.add_argument("week_id", type=int)
+    s = sub.add_parser("kalshi-import", help="once: a player's earlier Kalshi paper bets")
+    s.add_argument("file", help='JSON file: {"picks": [...]}, the upload\'s fields')
+    s.add_argument("--player", required=True, help="whose bets, e.g. jon")
+    s.add_argument("--check", action="store_true", help="list what would be added; save nothing")
     return p
 
 
@@ -157,7 +164,33 @@ def _run(args, session: Session, provider: PriceProvider, now: datetime) -> str:
         case "wildcard":
             row = wildcard.reroll(session, args.week_id, now, finnhub=wildcard.finnhub_configured())
             return f"week {row.week_id}: the Wildcard is now “{row.label}”"
+        case "kalshi-import":
+            return _kalshi_import(args, session, now)
     raise AssertionError(args.command)
+
+
+def _kalshi_import(args, session: Session, now: datetime) -> str:
+    try:
+        with open(args.file, encoding="utf-8") as f:
+            text = f.read()
+    except OSError as exc:
+        raise InvalidInputError("unreadable_file", f"Can't read {args.file}: {exc}") from None
+    player = kalshi_import.player_named(session, args.player)
+    run = kalshi_import.import_bets(
+        session, player, kalshi_import.read_file(text), now, save=not args.check
+    )
+    if run.problems:
+        raise InvalidInputError(
+            "import_refused",
+            "nothing saved; fix these and run it again:\n  " + "\n  ".join(run.problems),
+        )
+    lines = [f"{'would add' if args.check else 'added'} {len(run.new)} bet(s) for {player.name}"]
+    lines += [f"  {b.starts_at.astimezone(EASTERN):%b %-d} {b.game} {b.bet}" for b in run.new]
+    if run.already_had:
+        lines.append(f"already saved, skipped: {len(run.already_had)}")
+    if args.check:
+        lines.append("--check: nothing saved")
+    return "\n".join(lines)
 
 
 def main(

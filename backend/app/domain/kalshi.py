@@ -1,5 +1,6 @@
 """Checks on a paper bet (context/KALSHI_PLAN.md): its numbers (KX-D13, added by Cole
-2026-12-23) and its market (KX-D15, from Cole's 2026-12-28 review).
+2026-12-23) and its market (KX-D15, from Cole's 2026-12-28 review). Then, from K2, a settled
+bet's paper result and the record (KX-D7, KX-D14, KX-D16).
 
 Price and cost come from the trader. These checks only refuse values that can't be real;
 they don't recompute the fee exactly.
@@ -8,8 +9,11 @@ Pure: no database, network or clock.
 """
 
 import re
-from datetime import date
+from collections.abc import Iterable
+from dataclasses import dataclass, replace
+from datetime import date, datetime
 from decimal import ROUND_CEILING, Decimal, InvalidOperation
+from typing import Literal
 
 STRATEGIES = ("moneyline", "props")
 SIDES = ("yes", "no")
@@ -110,3 +114,122 @@ def text_problem(*texts: str | None) -> str | None:
         if t is not None and any(ord(c) < 32 or ord(c) == 127 for c in t):
             return "text can't contain control characters"
     return None
+
+
+# --- results and the record (K2) ------------------------------------------------------------
+
+Outcome = Literal["won", "lost", "settled_partway"]
+Timing = Literal["on_time", "late", "unchecked", "imported"]
+RETURN_PLACES = Decimal("0.0001")
+
+
+@dataclass(frozen=True)
+class PaperResult:
+    payout: Decimal  # what the bet paid back
+    profit: Decimal  # payout − cost
+    outcome: Outcome
+
+
+def paper_result(contracts: int, side: str, cost: Decimal, settled_value: Decimal) -> PaperResult:
+    """A settled bet: `contracts × payout − cost`, where one contract pays the settled value
+    for YES and 1 minus it for NO (KX-D2). Paid in full is won, nothing is lost, anything in
+    between is settled partway (KX-D16)."""
+    per_contract = settled_value if side == "yes" else 1 - settled_value
+    payout = contracts * per_contract
+    outcome: Outcome = (
+        "won" if per_contract == 1 else "lost" if per_contract == 0 else "settled_partway"
+    )
+    return PaperResult(payout, payout - cost, outcome)
+
+
+def timing(imported: bool, received_at: datetime, nba_start: datetime | None) -> Timing:
+    """KX-D7: on time only if the site had the bet before the NBA's scheduled start."""
+    if imported:
+        return "imported"
+    if nba_start is None:
+        return "unchecked"
+    return "on_time" if received_at < nba_start else "late"
+
+
+@dataclass(frozen=True)
+class RecordBet:
+    strategy: str
+    timing: Timing
+    contracts: int
+    side: str
+    cost: Decimal
+    settled_value: Decimal | None  # None until the market is finalized
+
+
+@dataclass(frozen=True)
+class Line:
+    """One line of the record. Only settled bets count in bets, won, lost, settled partway,
+    paper dollars in and profit; `pending` counts bets still waiting on a result."""
+
+    bets: int = 0
+    won: int = 0
+    lost: int = 0
+    settled_partway: int = 0
+    money_in: Decimal = Decimal(0)
+    profit: Decimal = Decimal(0)
+    pending: int = 0
+
+    @property
+    def return_on_cost(self) -> Decimal | None:
+        """Profit over paper dollars in, e.g. 0.0512 for 5.12%; None before any result."""
+        if not self.money_in:
+            return None
+        return (self.profit / self.money_in).quantize(RETURN_PLACES)
+
+    def add(self, bet: RecordBet) -> "Line":
+        if bet.settled_value is None:
+            return replace(self, pending=self.pending + 1)
+        r = paper_result(bet.contracts, bet.side, bet.cost, bet.settled_value)
+        return replace(
+            self,
+            bets=self.bets + 1,
+            won=self.won + (r.outcome == "won"),
+            lost=self.lost + (r.outcome == "lost"),
+            settled_partway=self.settled_partway + (r.outcome == "settled_partway"),
+            money_in=self.money_in + bet.cost,
+            profit=self.profit + r.profit,
+        )
+
+
+@dataclass(frozen=True)
+class Record:
+    """The record (context/KALSHI_PLAN.md "The record"): uploaded bets received on time, by
+    strategy and together. Imported bets (KX-D14) are on a line of their own; late and
+    unchecked bets are shown on the page but left out, and counted here."""
+
+    moneyline: Line
+    props: Line
+    total: Line
+    imported: Line
+    late: int
+    unchecked: int
+
+
+def record(bets: Iterable[RecordBet]) -> Record:
+    lines = {"moneyline": Line(), "props": Line(), "imported": Line()}
+    late = unchecked = 0
+    for b in bets:
+        if b.timing == "imported":
+            lines["imported"] = lines["imported"].add(b)
+        elif b.timing == "late":
+            late += 1
+        elif b.timing == "unchecked":
+            unchecked += 1
+        else:
+            lines[b.strategy] = lines[b.strategy].add(b)
+    ml, pr = lines["moneyline"], lines["props"]
+    total = Line(
+        bets=ml.bets + pr.bets,
+        won=ml.won + pr.won,
+        lost=ml.lost + pr.lost,
+        settled_partway=ml.settled_partway + pr.settled_partway,
+        money_in=ml.money_in + pr.money_in,
+        profit=ml.profit + pr.profit,
+        pending=ml.pending + pr.pending,
+    )
+    return Record(ml, pr, total, lines["imported"], late, unchecked)
