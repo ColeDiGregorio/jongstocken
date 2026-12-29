@@ -87,6 +87,7 @@ Set these (everything else can keep its example value):
 | `CF_ACCESS_TEAM_DOMAIN` | `<team>.cloudflareaccess.com` |
 | `CF_ACCESS_AUD` | the AUD tag from step 2 |
 | `COMPOSE_FILE` | `docker-compose.yml:docker-compose.prod.yml` |
+| `CF_ACCESS_UPLOAD_AUD`, `KALSHI_UPLOAD_CLIENT_JON` | set in step 8, empty for now |
 | `BACKUP_RCLONE_REMOTE` | set in step 6, empty for now |
 | `FINNHUB_API_KEY` | Cole's Finnhub key (optional: without it the site runs and only the Research tabs say they're off) |
 
@@ -189,6 +190,28 @@ Pick the first week, then:
 ```bash
 docker compose exec worker python -m app.cli open-first-week YYYY-MM-DD
 ```
+
+## 8. Kalshi uploads (K4)
+
+Jon's trader sends its paper bets to one address, `/api/v1/kalshi/uploads`, with a Cloudflare service token. Until this is set up, uploads answer 503 and the rest of the site is unaffected. Click-by-click steps: [KALSHI_FOR_COLE.md](KALSHI_FOR_COLE.md), steps 3 to 9.
+
+1. **Token.** Zero Trust → Access controls → Service credentials → Service Tokens → create `kalshi-upload-jon`. Save the Client ID and Client Secret in a password manager (the secret is shown once), and turn on the notification for an expiring service token.
+2. **A second application**, never the existing `jongstocken` one: self-hosted, name `jongstocken kalshi upload`, domain `jongstocken.com`, path `api/v1/kalshi/uploads`. One policy: action **Service Auth**, Include → Service Token → `kalshi-upload-jon`. Copy its own AUD tag.
+3. **Server `.env`:**
+
+   | Variable | Value |
+   | --- | --- |
+   | `CF_ACCESS_UPLOAD_AUD` | the new application's AUD tag (not `CF_ACCESS_AUD`) |
+   | `KALSHI_UPLOAD_CLIENT_JON` | the token's Client ID, never the secret |
+
+4. **Back up and deploy.** `deploy/backup.sh` on the server, then `deploy/release.sh` on the Mac. If it says the server already runs main, `docker compose up -d` on the server loads the new settings. In `docker compose logs api --since 10m`, there should be no "Kalshi uploads are off" line and no warning about `CF_ACCESS_UPLOAD_AUD`.
+5. **Strangers are refused.** `deploy/check_access.sh jongstocken.com`: every line `ok`. The upload line should now say **403**. A 302 to the login means the new application isn't covering that path, so recheck step 2.
+6. **The token works.** `deploy/check_upload.sh jongstocken.com` on the Mac asks for the ID and secret, sends an empty list (which saves nothing), and shows which claim holds the client ID. Write that down in KALSHI_PLAN.md (KX-D4). `invalid_upload_token` means the wrong AUD tag in `.env`; `unknown_uploader` means the wrong Client ID.
+7. **Give Jon the token** through a password manager share or in person. Never by GitHub, email or an AI chat.
+
+**To stop uploads right away,** disable the token in Cloudflare. Don't remove migration 0009 from `main`: the api wouldn't start.
+
+**To replace the token** (leaked or expired): create a new one, put it in the upload application's policy, set its Client ID in `.env`, run `docker compose up -d`, repeat 5 to 7, then delete the old one.
 
 ## Updating
 

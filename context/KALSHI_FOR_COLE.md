@@ -16,7 +16,7 @@ The stock game doesn't change. Picks, the lock, scoring, Standings, portfolios, 
 4. Add two settings on the server and deploy.
 5. Send Jon the token privately.
 
-Jon, working with Claude, writes all the code, including the part that sends the bets. Steps 3 to 5 come last, so the next thing needed is step 2.
+Jon, working with Claude, writes all the code, including the part that sends the bets. Steps 3 to 5 come last, and step 2 is done, so the next thing needed is step 3.
 
 ## How it works
 
@@ -60,7 +60,7 @@ The page uses the site's existing look, with no new colors, fonts or packages.
 
 ## Cole's steps
 
-Do these in order. Step 1 is done; steps 3 to 9 wait until all three pull requests are merged.
+Do these in order. Steps 1 and 2 are done: all three pull requests are merged. The page goes live with the deploy in step 6. The same steps, shorter, are in [DEPLOY.md](DEPLOY.md), section 8.
 
 ### Step 1: Approve the plan
 
@@ -79,9 +79,9 @@ They come one at a time. The next one starts after Cole confirms the last.
 
 For each one:
 
-- [ ] The GitHub checks are green. They include the database tests, which are often skipped on a laptop.
-- [ ] The existing tests pass unchanged.
-- [ ] Press **Squash and merge**. `deploy/release.sh` only accepts pull requests Cole merged.
+- [x] The GitHub checks are green. They include the database tests, which are often skipped on a laptop.
+- [x] The existing tests pass unchanged.
+- [x] Press **Squash and merge**. `deploy/release.sh` only accepts pull requests Cole merged.
 
 These can be deployed as they're merged. Uploads stay off until step 5.
 
@@ -145,18 +145,17 @@ From a computer that isn't signed in to the site:
 
 ```bash
 deploy/check_access.sh jongstocken.com
-curl -s -o /dev/null -w '%{http_code}\n' -X POST https://jongstocken.com/api/v1/kalshi/uploads
 ```
 
-- [ ] Every path in the first command says `ok`.
-- [ ] The second command is refused, normally with 403. If it prints 200, 422 or 503, the request got past Cloudflare: turn the token off and recheck step 4.
+- [ ] Every line says `ok`. `EXPOSED` means a request got past Cloudflare: turn the token off and recheck step 4.
+- [ ] The last line, `POST /api/v1/kalshi/uploads`, says 403. If it says 302 (the login page), the new application isn't covering that path: recheck step 4.
 - [ ] The site still opens normally on a phone.
 
 ### Step 8: Give Jon the token
 
+- [ ] Test the token yourself first, and note which claim holds the client ID (KX-D4): run `deploy/check_upload.sh jongstocken.com` on the Mac.
 - [ ] Send the Client ID and Client Secret through a password manager share or in person. Never by GitHub, email or an AI chat.
 - [ ] Jon saves them in the `.env` file on his laptop, which Git ignores, and sends a test upload with no bets in it.
-- [ ] Decode one real upload token and confirm which claim holds the client ID (KX-D4).
 - [ ] On the next game night, check that bets appear on the Kalshi page before tipoff.
 
 ### Step 9: Import Jon's earlier bets, once
