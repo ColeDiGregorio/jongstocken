@@ -1,0 +1,51 @@
+{
+  "status_code": 200,
+  "json": {
+    "cursor": "",
+    "milestones": [
+      {
+        "category": "Sports",
+        "details": {
+          "league": "NBA",
+          "season_type": "REG",
+          "season_year": 2026,
+          "status": "closed",
+          "main_game_event_ticker": "KXNBAGAME-26DEC28LALBOS",
+          "venue": {
+            "city": "",
+            "name": ""
+          },
+          "away_team_id": "00000000-0000-4000-8000-000000000001",
+          "home_team_id": "00000000-0000-4000-8000-000000000002"
+        },
+        "id": "00000000-0000-5000-8000-4c414c424f53",
+        "last_updated_ts": "2026-12-29T04:01:01.759096Z",
+        "notification_message": "The game is about to begin!",
+        "primary_event_tickers": [
+          "KXNBAGAME-26DEC28LALBOS",
+          "KXNBASPREAD-26DEC28LALBOS",
+          "KXNBATOTAL-26DEC28LALBOS",
+          "KXNBAPTS-26DEC28LALBOS",
+          "KXNBAREB-26DEC28LALBOS",
+          "KXNBAAST-26DEC28LALBOS",
+          "KXNBA3PT-26DEC28LALBOS"
+        ],
+        "related_event_tickers": [
+          "KXNBAGAME-26DEC28LALBOS",
+          "KXNBASPREAD-26DEC28LALBOS",
+          "KXNBATOTAL-26DEC28LALBOS",
+          "KXNBAPTS-26DEC28LALBOS",
+          "KXNBAREB-26DEC28LALBOS",
+          "KXNBAAST-26DEC28LALBOS",
+          "KXNBA3PT-26DEC28LALBOS"
+        ],
+        "source_ids": {
+          "source_1_id": "0"
+        },
+        "start_date": "2026-12-29T00:30:00Z",
+        "title": "LA Lakers at BOS Celtics",
+        "type": "basketball_game"
+      }
+    ]
+  }
+}

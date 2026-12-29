@@ -1,10 +1,11 @@
 """K2 done-when (context/KALSHI_PLAN.md): a frozen-time night goes upload → tipoff → settled
 → record with hand-checked numbers, and the game's jobs run the same with Kalshi down. Plus
-the on-time check against the NBA schedule and the one-time import (KX-D14).
+the on-time check against the game's start on Kalshi (its milestone) and the one-time
+import (KX-D14).
 
-Kalshi and nba.com are served from tests/fixtures through respx; nothing reaches the network.
+Kalshi is served from tests/fixtures/kalshi through respx; nothing reaches the network.
 
-Mon Dec 28 (New York), as in the fixtures' schedule:
+Mon Dec 28 (New York), as in the fixtures' milestones:
 - LAL@BOS, scheduled 7:30 PM ET (00:30 UTC), final. Three bets uploaded at 6:00 PM:
   BOS to win, 3 YES at 61¢, cost $1.88 → Kalshi YES → +$1.12 (won)
   Example Player 20+ points, 3 NO at 50¢, cost $1.5525 → Kalshi YES → −$1.5525 (lost)
@@ -39,7 +40,6 @@ from app.jobs.runner import run_job
 from app.main import app
 from app.providers.fake import FakeProvider
 from app.providers.kalshi import API_URL
-from app.providers.nba_schedule import SCHEDULE_URL
 from app.services.kalshi_settle import settle_kalshi
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
@@ -137,6 +137,18 @@ def upload_the_night(client):
     upload(client, bet(**MONEYLINE), bet(), bet(**REBOUNDS))
 
 
+MILESTONES = {
+    "KXNBAGAME-26DEC28LALBOS": "milestone_lalbos.json",
+    "KXNBAGAME-26DEC28DENPHX": "milestone_denphx.json",
+    "KXNBAGAME-26DEC28NYKMIA": "milestone_nykmia_postponed.json",
+    "KXNBAGAME-26DEC20NYKMIA": "real_milestones_none_KXNBAGAME-26DEC28LALBOS.json",
+}
+
+
+def milestone_route(router, event):
+    return router.get(f"{API_URL}/milestones", params__contains={"related_event_ticker": event})
+
+
 @pytest.fixture
 def kalshi():
     """Kalshi and nba.com as recorded: ML and PTS settled YES, REB settled partway."""
@@ -150,7 +162,10 @@ def kalshi():
         router.get(f"{API_URL}/markets/{REB}").mock(
             return_value=recorded("kalshi/market_scalar.json")
         )
-        router.get(SCHEDULE_URL).mock(return_value=recorded("nba/schedule.json"))
+        for event, name in MILESTONES.items():
+            router.get(
+                f"{API_URL}/milestones", params__contains={"related_event_ticker": event}
+            ).mock(return_value=recorded(f"kalshi/{name}"))
         yield router
 
 
@@ -235,33 +250,76 @@ def test_nothing_asked_before_tipoff(client, db, kalshi):
 # --- outages ------------------------------------------------------------------------------------
 
 
-def test_kalshi_down_the_schedule_check_still_runs(client, db, kalshi):
+def test_kalshi_down_ends_the_run_without_an_error(client, db, kalshi):
     upload_the_night(client)
     kalshi.get(f"{API_URL}/markets/{ML}").mock(side_effect=httpx.ConnectTimeout("down"))
     run = settle(db, et(28, 23))  # doesn't raise: the job ends normally
-    assert run.kalshi_down and run.settled == [] and run.checked == 3
+    assert run.kalshi_down and run.settled == [] and run.unchecked == 3
     assert db.scalar(select(func.count()).select_from(KalshiMarket)) == 0
-    # Only one request went to Kalshi: the first failure ends this run's results.
-    assert sum(c.request.url.host == "api.elections.kalshi.com" for c in kalshi.calls) == 1
+    # Only one request went out: a timeout means Kalshi is down, so the run stops.
+    assert len(kalshi.calls) == 1
 
 
-def test_schedule_down_bets_stay_unchecked_and_out_of_the_record(client, db, kalshi):
+def test_429_ends_the_run_but_keeps_what_was_saved(client, db, kalshi):
     upload_the_night(client)
-    kalshi.get(SCHEDULE_URL).mock(return_value=httpx.Response(403, text="Access Denied"))
+    kalshi.get(f"{API_URL}/markets/{REB}").mock(return_value=httpx.Response(429))
     run = settle(db, et(28, 23))
-    assert run.schedule_down and len(run.settled) == 3 and run.unchecked == 3
-    body = client.get("/api/v1/kalshi/record").json()
-    assert body["total"]["bets"] == 0 and body["left_out_unchecked"] == 3
+    assert run.kalshi_down and sorted(run.settled) == sorted([ML, PTS])
+    assert db.scalar(select(func.count()).select_from(KalshiMarket)) == 2
+
+
+@pytest.mark.parametrize("status", [400, 500])
+def test_one_bad_market_is_skipped_and_the_rest_settle(client, db, kalshi, status):
+    """Cole's item 5: a market that keeps answering 400 or 500 used to block the ones after
+    it. ML comes first (it's the first bet), so the others are after it."""
+    upload_the_night(client)
+    kalshi.get(f"{API_URL}/markets/{ML}").mock(return_value=httpx.Response(status))
+    run = settle(db, et(28, 23))
+    assert not run.kalshi_down and run.skipped == 1
+    assert sorted(run.settled) == sorted([PTS, REB]) and run.checked == 3
+    # Next hour it's asked again, and saved once Kalshi answers.
+    kalshi.get(f"{API_URL}/markets/{ML}").mock(
+        return_value=recorded("kalshi/market_finalized_yes.json")
+    )
+    assert settle(db, et(29, 0)).settled == [ML]
+
+
+def test_three_errors_in_a_row_means_kalshi_is_down(client, db, kalshi):
+    upload_the_night(client)
+    for m in (ML, PTS, REB):
+        kalshi.get(f"{API_URL}/markets/{m}").mock(return_value=httpx.Response(500))
+    route = milestone_route(kalshi, "KXNBAGAME-26DEC28LALBOS")
+    run = settle(db, et(28, 23))
+    assert run.kalshi_down and run.skipped == 3 and run.settled == []
+    assert not route.called  # stopped asking Kalshi for this run
+
+
+@pytest.mark.parametrize(
+    "response",
+    [
+        httpx.Response(200, json={"milestones": None}),
+        httpx.Response(200, json={"cursor": "", "milestones": [{"type": "basketball_game"}]}),
+        httpx.Response(200, text="<html>oops</html>"),
+        httpx.Response(500),
+    ],
+)
+def test_unexpected_game_response_keeps_the_results(client, db, kalshi, response):
+    """Cole's item 4: an odd schedule answer used to raise and roll back the run's results."""
+    upload_the_night(client)
+    milestone_route(kalshi, "KXNBAGAME-26DEC28LALBOS").mock(return_value=response)
+    run = settle(db, et(28, 23))
+    assert sorted(run.settled) == sorted([ML, PTS, REB])
+    assert run.checked == 0 and run.unchecked == 3
+    assert db.scalar(select(func.count()).select_from(KalshiMarket)) == 3
 
 
 def test_game_jobs_run_the_same_with_kalshi_down(client, db, kalshi):
-    """settle_kalshi is its own job; with Kalshi and nba.com down it ends normally, and the
-    game's jobs neither call it nor wait for it."""
+    """settle_kalshi is its own job; with Kalshi down it ends normally, and the game's jobs
+    neither call it nor wait for it."""
     upload_the_night(client)
     kalshi.get(f"{API_URL}/markets/{ML}").mock(side_effect=httpx.ConnectError("down"))
-    kalshi.get(SCHEDULE_URL).mock(side_effect=httpx.ConnectError("down"))
     run = settle(db, et(28, 23))
-    assert run.kalshi_down and run.schedule_down
+    assert run.kalshi_down
     calls = len(kalshi.calls)
     for job in ("lock_week", "finalize_week", "score_wildcard"):
         run_job(job, session=db, provider=FakeProvider(), now=et(28, 23))
@@ -272,7 +330,7 @@ def test_game_jobs_run_the_same_with_kalshi_down(client, db, kalshi):
 
 
 def test_game_moved_earlier_makes_a_bet_late(client, clock, db, kalshi):
-    """The trader said 7:45 PM; the NBA's schedule says 7:30 PM. A bet received at 7:35 was
+    """The trader said 7:45 PM; Kalshi's game says 7:30 PM. A bet received at 7:35 was
     after the real start, so it's late and left out (KX-D7)."""
     clock.now = et(28, 19, 35)
     upload(client, bet(starts_at=et(28, 19, 45).isoformat(), picked_at=clock.now.isoformat()))
@@ -305,8 +363,9 @@ def test_postponed_game_stays_unchecked(client, clock, db, kalshi):
     assert db.scalar(select(KalshiPick.nba_start)) is None
 
 
-def test_waits_for_a_started_status_or_an_hour(client, clock, db, kalshi):
-    """DEN@PHX is still 'scheduled' in the file: unchecked at 10:30 PM, checked at 11:05."""
+def test_start_is_saved_an_hour_after_it(client, clock, db, kalshi):
+    """DEN@PHX at 10:00 PM: unchecked at 10:30 PM, checked at 11:05, so a late change to
+    the start is seen first."""
     clock.now = et(28, 21)
     den = "KXNBAGAME-26DEC28DENPHX-PHX"
     upload(
@@ -329,11 +388,28 @@ def test_waits_for_a_started_status_or_an_hour(client, clock, db, kalshi):
 
 
 def test_game_found_by_ticker_not_by_the_trader_s_game(client, db, kalshi):
-    """KX-D15 ties the ticker to `game`; the schedule is read by the ticker's event code."""
-    upload(client, bet(**MONEYLINE))
+    """A props bet's game is KXNBAGAME- plus its ticker's event part, one request per game."""
+    upload_the_night(client)
+    route = milestone_route(kalshi, "KXNBAGAME-26DEC28LALBOS").mock(
+        return_value=recorded("kalshi/milestone_lalbos.json")
+    )
     settle(db, et(28, 23))
-    pick = db.scalar(select(KalshiPick))
-    assert pick.market.split("-")[1] == "26DEC28LALBOS" and pick.nba_start == LAL_BOS
+    assert route.call_count == 1
+    assert {p.nba_start for p in db.scalars(select(KalshiPick))} == {LAL_BOS}
+
+
+def test_a_long_outage_loses_no_bets(client, clock, db, kalshi):
+    """Cole's item 3: bets used to stay unchecked for good after 7 days without a start."""
+    upload_the_night(client)
+    milestone_route(kalshi, "KXNBAGAME-26DEC28LALBOS").mock(return_value=httpx.Response(503))
+    for day in (29, 31):
+        assert settle(db, et(day, 12)).checked == 0
+    milestone_route(kalshi, "KXNBAGAME-26DEC28LALBOS").mock(
+        return_value=recorded("kalshi/milestone_lalbos.json")
+    )
+    late = datetime(2027, 2, 15, 12, tzinfo=EASTERN)  # seven weeks later
+    run = run_job("settle_kalshi", session=db, provider=FakeProvider(), now=late)
+    assert run.checked == 3
 
 
 # --- the import (KX-D14) ------------------------------------------------------------------------
@@ -426,6 +502,27 @@ def test_import_good_file_then_twice_adds_nothing(client, db, tmp_path, capsys, 
     assert body["last_bet_received_at"] == NOW.isoformat()  # imports don't count
     t = client.get("/api/v1/kalshi/history", params={"before": "2026-12-21"}).json()
     assert {b["timing"] for b in t["days"][0]["bets"]} == {"imported"}
+
+
+def test_old_imported_bets_still_get_results(client, db, tmp_path, kalshi):
+    """Cole's item 2: run after Jan 18, the Dec 19 bets used to stay pending forever."""
+    upload_the_night(client)
+    feb = datetime(2027, 2, 1, 12, tzinfo=EASTERN)
+    assert import_(db, write_file(tmp_path, old_bet()), now=feb) == 0
+    kalshi.get(f"{API_URL}/markets/{OLD_ML}").mock(return_value=recorded("kalshi/not_found.json"))
+    kalshi.get(f"{API_URL}/historical/markets/{OLD_ML}").mock(
+        return_value=recorded("kalshi/historical_market_finalized_no.json")
+    )
+    run = run_job("settle_kalshi", session=db, provider=FakeProvider(), now=feb)
+    assert OLD_ML in run.settled
+
+
+def test_import_file_not_utf8(client, db, tmp_path, capsys):
+    upload_the_night(client)
+    path = tmp_path / "latin1.json"
+    path.write_bytes('{"picks": [{"bet": "Jos\xe9"}]}'.encode("latin-1"))
+    assert import_(db, str(path)) == 1
+    assert "isn't UTF-8" in capsys.readouterr().err
 
 
 def test_import_check_saves_nothing(client, db, tmp_path, capsys):
@@ -531,8 +628,40 @@ def test_settle_function_takes_its_own_clients(client, db, kalshi):
     """The job's service is callable with injected clients, as tests and the CLI use it."""
     upload(client, bet(**MONEYLINE))
     from app.providers.kalshi import KalshiClient
-    from app.providers.nba_schedule import NbaScheduleClient
 
-    run = settle_kalshi(db, et(28, 23), kalshi=KalshiClient(), schedule=NbaScheduleClient())
+    run = settle_kalshi(db, et(28, 23), kalshi=KalshiClient())
     assert run.settled == [ML] and run.checked == 1
     assert "1 market(s) settled" in str(run)
+
+
+def test_a_real_game_end_to_end(client, clock, db):
+    """MIN@GSW, Sat Dec 27, 8:30 PM ET, from Kalshi's real responses: MIN lost 104-105.
+    3 YES on MIN at 50¢ (fee $0.0525), cost $1.5525 → −$1.5525, on time."""
+    real = "KXNBAGAME-26DEC27MINGSW-MIN"
+    clock.now = et(27, 19, 55)
+    upload(
+        client,
+        bet(
+            **MONEYLINE
+            | {
+                "game": "MIN@GSW",
+                "bet": "MIN to win",
+                "market": real,
+                "price": "0.5000",
+                "cost": "1.5525",
+                "starts_at": et(27, 20, 30).isoformat(),
+                "picked_at": et(27, 19, 53).isoformat(),
+            }
+        ),
+    )
+    with respx.mock(assert_all_called=True) as router:
+        router.get(f"{API_URL}/markets/{real}").mock(
+            return_value=recorded(f"kalshi/real_market_{real}.json")
+        )
+        router.get(f"{API_URL}/milestones").mock(
+            return_value=recorded("kalshi/real_milestones_KXNBAGAME-26DEC27MINGSW.json")
+        )
+        run = settle(db, et(28, 0))
+    assert run.settled == [real] and run.checked == 1
+    body = client.get("/api/v1/kalshi/record").json()
+    assert line(body, "moneyline") == (1, 0, 1, 0, "1.5525", "-1.552500")

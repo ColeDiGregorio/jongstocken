@@ -182,7 +182,7 @@ The upload address refuses bets on games that have started, so past bets go in t
 | The AUD tag is from the wrong application | Every upload is refused | Use the tag from the new application |
 | Jon's laptop is off or the site is down at game time | That game's bets never count, because late bets are refused | Nothing; this is on purpose |
 | Kalshi is down | Results stay pending | Nothing; the job tries again every hour |
-| nba.com's schedule can't be read | Bets stay "Unchecked" and out of the record; `run settle_kalshi` says "NBA schedule unreachable" | Tell Jon; the job tries again every hour |
+| Kalshi has no single game for a bet, or it's postponed | That game's bets stay "Unchecked" and out of the record | Nothing; tell Jon if it happens often |
 
 ## Technical details
 
@@ -226,7 +226,7 @@ The api checks Cloudflare's signed token the way it does for players: signature,
 
 | Table | Holds |
 | --- | --- |
-| `kalshi_picks` | One row per paper bet: who, game, tipoff, strategy, the bet in words, NBA player, market, side, price, model chance, contracts, cost with fee, when it was picked, when the site received it, whether it was imported, and the NBA's scheduled start once the job has checked it. One per person and market. |
+| `kalshi_picks` | One row per paper bet: who, game, tipoff, strategy, the bet in words, NBA player, market, side, price, model chance, contracts, cost with fee, when it was picked, when the site received it, whether it was imported, and the game's scheduled start on Kalshi once the job has checked it. One per person and market. |
 | `kalshi_markets` | One row per market bet on: Kalshi's result, its settled value (up to 6 decimals) and when it settled |
 
 Wins, profit and the record are worked out on request, never stored. A bet's paper result is `contracts × payout − cost`.

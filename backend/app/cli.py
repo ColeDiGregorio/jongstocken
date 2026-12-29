@@ -175,6 +175,10 @@ def _kalshi_import(args, session: Session, now: datetime) -> str:
             text = f.read()
     except OSError as exc:
         raise InvalidInputError("unreadable_file", f"Can't read {args.file}: {exc}") from None
+    except UnicodeDecodeError:
+        raise InvalidInputError(
+            "unreadable_file", f"{args.file} isn't UTF-8 text; save it as UTF-8 JSON"
+        ) from None
     player = kalshi_import.player_named(session, args.player)
     run = kalshi_import.import_bets(
         session, player, kalshi_import.read_file(text), now, save=not args.check

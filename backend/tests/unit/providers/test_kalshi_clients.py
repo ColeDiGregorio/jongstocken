@@ -1,9 +1,8 @@
-"""Kalshi's market client and the NBA schedule client (context/KALSHI_PLAN.md K2), against
-responses in their documented shape (tests/fixtures/kalshi, tests/fixtures/nba). No
-network."""
+"""Kalshi's client (context/KALSHI_PLAN.md K2): market results and game starts from
+milestones, against Kalshi's responses (tests/fixtures/kalshi). No network."""
 
 import json
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 
@@ -14,15 +13,10 @@ import respx
 from app.providers.kalshi import (
     API_URL,
     KalshiClient,
+    KalshiRequestError,
     KalshiUnavailableError,
+    game_start,
     settlement,
-)
-from app.providers.nba_schedule import (
-    HEADERS,
-    SCHEDULE_URL,
-    NbaScheduleClient,
-    ScheduleUnavailableError,
-    parse_games,
 )
 
 FIXTURES = Path(__file__).resolve().parents[2] / "fixtures"
@@ -109,16 +103,32 @@ def test_unknown_market_is_none(api):
     assert KalshiClient().market(ML) is None
 
 
+@pytest.mark.parametrize("status", [400, 500, 502, 503])
+def test_one_failed_request_is_a_request_error(api, status):
+    """Cole, 2026-12-28: one bad market must not stop the rest, so an error status is about
+    that request, not Kalshi as a whole."""
+    api.get(f"{API_URL}/markets/{ML}").mock(return_value=httpx.Response(status))
+    with pytest.raises(KalshiRequestError):
+        KalshiClient().market(ML)
+
+
 @pytest.mark.parametrize(
     "response",
     [
-        httpx.Response(500),
-        httpx.Response(429),
         httpx.Response(200, text="<html>busy</html>"),
+        httpx.Response(200, json=[1, 2]),
+        httpx.Response(200, json={"market": None}),
+        httpx.Response(200, json={"market": "x"}),
     ],
 )
-def test_kalshi_errors_are_unavailable(api, response):
+def test_unexpected_body_is_a_request_error(api, response):
     api.get(f"{API_URL}/markets/{ML}").mock(return_value=response)
+    with pytest.raises(KalshiRequestError):
+        KalshiClient().market(ML)
+
+
+def test_429_means_kalshi_is_down(api):
+    api.get(f"{API_URL}/markets/{ML}").mock(return_value=httpx.Response(429))
     with pytest.raises(KalshiUnavailableError):
         KalshiClient().market(ML)
 
@@ -144,70 +154,134 @@ def test_per_run_cap(api):
         client.market(ML)
 
 
-# --- the NBA schedule -------------------------------------------------------------------------
+# --- game starts from milestones --------------------------------------------------------------
+
+LALBOS = "KXNBAGAME-26DEC28LALBOS"
+DEC28 = date(2026, 12, 28)
 
 
-def schedule_games() -> list[dict]:
-    data = json.loads((FIXTURES / "nba" / "schedule.json").read_text())["json"]
-    return [g for d in data["leagueSchedule"]["gameDates"] for g in d["games"]]
+def milestones(name: str) -> list:
+    return json.loads((FIXTURES / "kalshi" / name).read_text())["json"]["milestones"]
 
 
-def test_games_keyed_by_the_kalshi_event_code(api):
-    route = api.get(SCHEDULE_URL).mock(return_value=recorded("nba/schedule.json"))
-    games = NbaScheduleClient().games()
-    assert route.calls[0].request.headers["Referer"] == HEADERS["Referer"]
-    g = games["26DEC28LALBOS"]
-    assert g.starts_at == datetime(2026, 12, 29, 0, 30, tzinfo=UTC)
-    assert g.started and not g.postponed
-    assert games["26DEC28NYKMIA"].postponed
-    assert not games["26DEC29GSWSAS"].started
-    assert set(games) == {
-        "26DEC20NYKMIA",
-        "26DEC28LALBOS",
-        "26DEC28NYKMIA",
-        "26DEC28DENPHX",
-        "26DEC29GSWSAS",
+def test_game_start_from_the_milestone(api):
+    route = api.get(f"{API_URL}/milestones").mock(
+        return_value=recorded("kalshi/milestone_lalbos.json")
+    )
+    g = KalshiClient().game_start(LALBOS, DEC28)
+    assert g is not None and not g.postponed
+    assert g.starts_at == datetime(2026, 12, 29, 0, 30, tzinfo=UTC)  # 7:30 PM ET on Dec 28
+    assert route.calls[0].request.url.params["related_event_ticker"] == LALBOS
+
+
+def test_no_milestone_is_none(api):
+    api.get(f"{API_URL}/milestones").mock(
+        return_value=recorded("kalshi/real_milestones_none_KXNBAGAME-26DEC28LALBOS.json")
+    )
+    assert KalshiClient().game_start(LALBOS, DEC28) is None
+
+
+def test_start_not_on_the_ticker_s_eastern_date_is_none():
+    """Moved to another day: the ticker keeps its original date, so it doesn't match."""
+    moved = milestones("milestone_lalbos.json")[0] | {"start_date": "2026-12-30T00:30:00Z"}
+    assert game_start([moved], LALBOS, DEC28) is None
+
+
+def test_two_matching_games_is_none():
+    m = milestones("milestone_lalbos.json")[0]
+    assert game_start([m, m | {"id": "other"}], LALBOS, DEC28) is None
+
+
+def test_only_basketball_games_tied_to_the_event_count():
+    m = milestones("milestone_lalbos.json")[0]
+    other_type = m | {"type": "basketball_quarter"}
+    other_game = m | {
+        "primary_event_tickers": ["KXNBAGAME-26DEC28DENPHX"],
+        "related_event_tickers": ["KXNBAGAME-26DEC28DENPHX"],
+        "details": m["details"] | {"main_game_event_ticker": "KXNBAGAME-26DEC28DENPHX"},
     }
+    assert game_start([other_type, other_game], LALBOS, DEC28) is None
+    assert game_start([other_type, other_game, m], LALBOS, DEC28) is not None
+
+
+def test_postponed_status():
+    g = game_start(milestones("milestone_nykmia_postponed.json"), "KXNBAGAME-26DEC28NYKMIA", DEC28)
+    assert g is not None and g.postponed
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        None,
+        "x",
+        {"type": "basketball_game"},
+        {"type": "basketball_game", "related_event_tickers": None, "details": None},
+        {"type": "basketball_game", "related_event_tickers": [LALBOS], "start_date": 5},
+        {"type": "basketball_game", "related_event_tickers": [LALBOS], "start_date": "soon"},
+        {"type": "basketball_game", "related_event_tickers": [LALBOS], "details": "closed"},
+    ],
+)
+def test_odd_milestones_never_crash(bad):
+    assert game_start([bad], LALBOS, DEC28) is None
 
 
 @pytest.mark.parametrize(
     "response",
     [
-        httpx.Response(403, text="Access Denied"),
+        httpx.Response(200, json={"milestones": None}),
+        httpx.Response(200, json={"milestones": {"a": 1}}),
         httpx.Response(200, text="not json"),
-        httpx.Response(200, json={"leagueSchedule": {}}),
+        httpx.Response(500),
     ],
 )
-def test_schedule_errors_are_unavailable(api, response):
-    api.get(SCHEDULE_URL).mock(return_value=response)
-    with pytest.raises(ScheduleUnavailableError):
-        NbaScheduleClient().games()
+def test_unexpected_milestones_response_is_a_request_error(api, response):
+    """Cole, 2026-12-28: an unexpected shape must not crash the job."""
+    api.get(f"{API_URL}/milestones").mock(return_value=response)
+    with pytest.raises(KalshiRequestError):
+        KalshiClient().game_start(LALBOS, DEC28)
 
 
-def test_schedule_timeout_is_unavailable(api):
-    api.get(SCHEDULE_URL).mock(side_effect=httpx.ConnectTimeout("down"))
-    with pytest.raises(ScheduleUnavailableError):
-        NbaScheduleClient().games()
+def test_not_a_game_event_asks_nothing(api):
+    route = api.get(f"{API_URL}/milestones")
+    assert KalshiClient().game_start("KXBTCD-26DEC28", DEC28) is None
+    assert not route.called
 
 
-def test_unreadable_and_mismatched_games_skipped():
-    base = schedule_games()[1]  # LAL@BOS
-    bad = [
-        base | {"gameCode": "garbage"},
-        base | {"gameCode": "20261228/LALBO"},
-        base | {"gameDateTimeUTC": "not a time"},
-        base | {"gameDateTimeUTC": "2026-12-29T00:30:00"},  # no time zone
-        base | {"homeTeam": {"teamTricode": "NYK"}},  # disagrees with the code
-    ]
-    assert parse_games(bad) == {}
+# --- real responses from Kalshi (Jon saved them 2026-12-28) -------------------------------------
+
+REAL_MIN = "KXNBAGAME-26DEC27MINGSW-MIN"
+REAL_UTA = "KXNBAGAME-26NOV18UTALAL-UTA"
+MINGSW = "KXNBAGAME-26DEC27MINGSW"
 
 
-def test_a_game_listed_twice_is_left_out():
-    base = schedule_games()[1]
-    again = base | {"gameDateTimeUTC": "2026-12-29T02:00:00Z"}
-    assert "26DEC28LALBOS" not in parse_games([base, again])
+def test_real_finalized_market_settled_no(api):
+    api.get(f"{API_URL}/markets/{REAL_MIN}").mock(
+        return_value=recorded(f"kalshi/real_market_{REAL_MIN}.json")
+    )
+    s = settlement(KalshiClient().market(REAL_MIN))
+    assert s is not None and (s.result, s.value) == ("no", Decimal("0.0000"))
+    assert s.settled_at == datetime(2026, 12, 28, 4, 2, 1, 902170, tzinfo=UTC)
 
 
-def test_postponed_by_status_text_too():
-    base = schedule_games()[1] | {"postponedStatus": "A", "gameStatusText": "Postponed"}
-    assert parse_games([base])["26DEC28LALBOS"].postponed
+def test_real_archived_market_settled_yes(api):
+    api.get(f"{API_URL}/markets/{REAL_UTA}").mock(return_value=recorded("kalshi/not_found.json"))
+    api.get(f"{API_URL}/historical/markets/{REAL_UTA}").mock(
+        return_value=recorded(f"kalshi/real_historical_market_{REAL_UTA}.json")
+    )
+    s = settlement(KalshiClient().market(REAL_UTA))
+    assert s is not None and (s.result, s.value) == ("yes", Decimal("1.0000"))
+
+
+def test_real_milestone_gives_the_game_start(api):
+    api.get(f"{API_URL}/milestones").mock(
+        return_value=recorded(f"kalshi/real_milestones_{MINGSW}.json")
+    )
+    g = KalshiClient().game_start(MINGSW, date(2026, 12, 27))
+    # 01:30 UTC on Dec 28 is 8:30 PM on Dec 27 in New York, the ticker's date.
+    assert g is not None and not g.postponed
+    assert g.starts_at == datetime(2026, 12, 28, 1, 30, tzinfo=UTC)
+
+
+def test_real_milestone_on_the_wrong_day_is_none():
+    ms = json.loads((FIXTURES / "kalshi" / f"real_milestones_{MINGSW}.json").read_text())
+    assert game_start(ms["json"]["milestones"], MINGSW, date(2026, 12, 28)) is None
