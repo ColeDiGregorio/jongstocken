@@ -1,5 +1,7 @@
 // The game rules in plain words; keep in step with context/PLAN.md ("Game rules", "Scoring"),
-// context/WHEEL_PLAN.md (the Wheel), context/WILDCARD_PLAN.md (the Wildcard), and RD-D6 (silent Wheel benchmark).
+// context/WHEEL_PLAN.md (the Wheel), context/WILDCARD_PLAN.md (the Wildcard), RD-D6 (silent Wheel benchmark),
+// and context/KALSHI_PLAN.md (the Kalshi page).
+import { KALSHI_NAME } from "../lib/kalshi";
 import { WHEEL_NAME, WHEEL_REF } from "../lib/wheel";
 import { WILDCARD_NAME } from "../lib/wildcard";
 
@@ -61,6 +63,15 @@ export default function Rules() {
           <li>No {WILDCARD_NAME} pick means 0. If your regular pick counts as missed, or your {WILDCARD_NAME} stock stops trading before the week starts, you're not entered: 0, nothing lost.</li>
           <li>Sector and company-size rules are checked against Finnhub's company profile when you save your pick. That check is kept and is final, even if the company's size moves during the week.</li>
           <li>Its page has two season tables, by the calendar year a week ends in: {WILDCARD_NAME} points, and Regular points (+5, +3 and +1 by your place each week, a missed pick 0). They're never added together, and Standings, winners and portfolios don't change.</li>
+        </ul>
+
+        <h2>{KALSHI_NAME}</h2>
+        <ul>
+          <li>Not part of the game. The {KALSHI_NAME} page shows the paper bets Jon's NBA model makes: game winners and player props, at the price on offer when it picked, fees included. No real money moves.</li>
+          <li>His trader sends each game's bets before tipoff, and a bet can't be changed once it's in. Results come from Kalshi once it settles the market.</li>
+          <li>A bet counts in the record only if the site had it before the game's start on Kalshi. Later ones show as Late and are left out. Until a game's start has been checked, an hour after tipoff, its bets are Unchecked and left out too.</li>
+          <li>A market Kalshi settles between 0 and $1 shows its price ("Settled at 50¢") and counts in profit and loss, but as neither won nor lost.</li>
+          <li>Jon's bets from before uploads began are added once, tagged Imported, and summed on their own line, never in the record.</li>
         </ul>
 
         <h2>Time</h2>

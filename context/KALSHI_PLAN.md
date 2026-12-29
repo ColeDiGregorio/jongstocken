@@ -12,7 +12,7 @@ A separate part of the site showing the paper bets Jon's Kalshi model makes on N
 | --- | --- | --- |
 | K1 | Tables, the upload endpoint and its sign-in, reading picks (backend) | Done (PR #43) |
 | K2 | Results job and the record (backend) | Done (PR #44) |
-| K3 | The Kalshi page (frontend) | Not started |
+| K3 | The Kalshi page (frontend) | Done (PR #45); deploy with K4 |
 | K4 | Turn it on: Cloudflare, server settings, Jon's uploader | Not started |
 
 Same workflow as the game: one phase at a time, each on its own branch, with a CHANGELOG entry and manual test steps, then stop for Cole's confirmation.

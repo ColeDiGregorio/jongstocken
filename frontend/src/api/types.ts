@@ -329,3 +329,65 @@ export interface WheelReel {
   pool_size: number;
   tickers: string[];
 }
+
+// ---- the Kalshi section (context/KALSHI_PLAN.md) ----
+// Money, prices, chances and settled values arrive as decimal strings; never recomputed here.
+
+export type KalshiStrategy = "moneyline" | "props";
+export type KalshiStatus = "upcoming" | "awaiting_result" | "won" | "lost" | "settled_partway";
+export type KalshiTiming = "on_time" | "late" | "unchecked" | "imported";
+
+export interface KalshiBet {
+  id: number;
+  participant: Participant;
+  game: string; // "LAL@BOS"
+  starts_at: string; // tipoff the trader sent, New York time
+  strategy: KalshiStrategy;
+  bet: string; // "Example Player (BOS) 20+ points"
+  nba_player: string | null;
+  market: string;
+  side: "yes" | "no";
+  price: string; // dollars per contract, "0.5000"
+  chance: string; // the model's chance, "0.53000000"
+  contracts: number;
+  cost: string; // dollars, fee included
+  picked_at: string;
+  received_at: string;
+  status: KalshiStatus;
+  timing: KalshiTiming;
+  settled_value: string | null; // what one YES contract settled at, 0 to 1
+  payout: string | null;
+  profit: string | null;
+}
+
+export interface KalshiToday {
+  day: string; // today in New York, "2026-12-28"
+  last_bet_received_at: string | null;
+  bets: KalshiBet[]; // today's, after earlier ones still waiting on a result
+}
+
+export interface KalshiHistory {
+  days: { day: string; bets: KalshiBet[] }[]; // newest first
+  next_before: string;
+}
+
+export interface KalshiLine {
+  bets: number; // settled bets
+  won: number;
+  lost: number;
+  settled_partway: number;
+  money_in: string;
+  profit: string;
+  return_on_cost: string | null; // a fraction: "0.0512" is 5.12%
+  pending: number;
+}
+
+export interface KalshiRecord {
+  moneyline: KalshiLine;
+  props: KalshiLine;
+  total: KalshiLine;
+  imported: KalshiLine;
+  left_out_late: number;
+  left_out_unchecked: number;
+  last_bet_received_at: string | null;
+}

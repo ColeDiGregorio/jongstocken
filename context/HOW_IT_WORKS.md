@@ -14,6 +14,7 @@ How to set up your computer and send changes to Cole: [CONTRIBUTING.md](../CONTR
 - Every pick also puts **$1** into that stock, held forever. That's your portfolio.
 - **The Wheel** draws a random stock each week after the lock as a silent benchmark (never wins or ranks; shows inline as a dashed reference).
 - **The Wildcard** is an optional weekly side game (a random rule, a stock that fits it, and a 0–5 point wager) tracked on its own `/wildcard` page without touching Standings.
+- **Kalshi** (`/kalshi`) shows Jon's paper bets on NBA games, sent by his trader before each tipoff, with results from Kalshi. Paper only, never part of the game. Plan: [KALSHI_PLAN.md](KALSHI_PLAN.md).
 
 The full rules are on the site's Rules page and in [PLAN.md](PLAN.md).
 
@@ -38,11 +39,14 @@ The full rules are on the site's Rules page and in [PLAN.md](PLAN.md).
         ▼
  Tiingo   ── where the game's stock prices come from
  Finnhub  ── company facts, news and live prices for the Research tabs only
+ Kalshi   ── NBA market results and game start times for the Kalshi page only
 ```
 
 - **api** does two things: it shows the website, and it answers `/api/v1/...` requests from the website.
 - **worker** runs on a clock. It locks the week on Monday, fetches prices every evening, and scores the week when it ends.
 - **db** stores facts only: players, weeks, picks, prices. Standings and portfolios are **calculated** from those facts every time. They're never typed in by hand.
+
+- **Kalshi** is another separate part. Jon's trader sends each night's paper bets to one upload address (its own Cloudflare token, nothing else), and the worker's hourly `settle_kalshi` job reads results and start times from Kalshi's public data. Nothing in the game reads it.
 
 - **Research** (Stocks, Market, Calendar) is a separate part of the site for looking stocks up before you pick. It reads Finnhub and never changes the game: scores and portfolios only ever use Tiingo's prices. Plan and rules: [RESEARCH_PLAN.md](RESEARCH_PLAN.md).
 
@@ -66,7 +70,7 @@ backend/tests/  Tests. unit/ = fast, no database. integration/ = real database.
 backend/migrations/  Database changes.                            ← Cole's (ask first)
 
 frontend/src/
-  screens/     One file per page (ThisWeek, Standings, Portfolios, History, Wildcard, Rules);
+  screens/     One file per page (ThisWeek, Standings, Portfolios, History, Wildcard, Kalshi, Rules);
                research/ holds the Research pages (ResearchHome, Stock, Market, Calendar).
   components/  Shared building blocks: ui/ (cards, rows, badges), charts/.
   api/         How the website calls the backend: types.ts, hooks.ts, client.ts.
@@ -212,6 +216,8 @@ Handy pages:
 | **watchlist** | Your own list of stocks on Research (others don't see it) |
 | **the Wheel** | Weekly random-stock benchmark shown inline; never wins or ranks |
 | **the Wildcard** | Optional weekly side game (random restriction + 0–5 pt wager) on `/wildcard` |
+| **Kalshi** | Jon's paper NBA bets on `/kalshi`; shares the Wildcard tab on phones; never part of the game |
+| **paper bet** | A bet the model would have made at the price on offer; no real money moves |
 | **fake provider** | Made-up prices for local testing |
 
 More detail when you need it:

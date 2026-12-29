@@ -1,7 +1,11 @@
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueries, useQuery } from "@tanstack/react-query";
 
+import { KALSHI_FIRST_DAY } from "../lib/kalshi";
 import { api, apiOrNull } from "./client";
 import type {
+  KalshiHistory,
+  KalshiRecord,
+  KalshiToday,
   Participant,
   Portfolio,
   RunningWeek,
@@ -99,4 +103,26 @@ export const useWildcardSeason = (year: number | null) =>
     queryKey: ["wildcard", "season", year],
     queryFn: () => api<WildcardSeason>(`/wildcard/season/${year}`),
     enabled: year !== null,
+  });
+
+// ---- the Kalshi section (context/KALSHI_PLAN.md) ----
+
+export const useKalshiToday = () =>
+  useQuery({ queryKey: ["kalshi", "today"], queryFn: () => api<KalshiToday>("/kalshi/today"), refetchInterval: FIVE_MIN });
+
+export const useKalshiRecord = () =>
+  useQuery({ queryKey: ["kalshi", "record"], queryFn: () => api<KalshiRecord>("/kalshi/record"), refetchInterval: FIVE_MIN });
+
+/**
+ * Past days, two weeks a page, newest first. `today` is in the key, so the page left open past
+ * midnight loads last night's bets as soon as they leave Tonight.
+ */
+export const useKalshiHistory = (today: string) =>
+  useInfiniteQuery({
+    queryKey: ["kalshi", "history", today],
+    refetchInterval: FIVE_MIN,
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam }) =>
+      api<KalshiHistory>(`/kalshi/history${pageParam ? `?before=${pageParam}` : ""}`),
+    getNextPageParam: (last) => (last.next_before > KALSHI_FIRST_DAY ? last.next_before : undefined),
   });

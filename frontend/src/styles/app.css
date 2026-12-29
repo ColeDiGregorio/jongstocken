@@ -2805,3 +2805,94 @@ a.wheel-bench:hover {
     background: transparent;
   }
 }
+
+/* ---------- K3: the Kalshi page (context/KALSHI_PLAN.md) ---------- */
+
+/* Tablet: seven masthead links fit without scrolling. */
+@media (min-width: 768px) and (max-width: 899px) {
+  .masthead-nav {
+    gap: 0;
+  }
+  .masthead-nav a {
+    padding: 0 5px;
+  }
+}
+
+/* Phone: the Wildcard tab's two-button sub-bar (Wildcard | Kalshi). */
+.subbar.two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* Phone: Tonight → Record → Past bets.
+   Desktop (>= 1024px): Left 7 cols = Tonight + Past bets; Right 5 cols = Record. */
+.kalshi-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.kalshi-tonight,
+.kalshi-record,
+.kalshi-past {
+  min-width: 0;
+}
+
+@media (min-width: 1024px) {
+  .kalshi-split {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    grid-template-rows: auto 1fr;
+    gap: 0;
+  }
+  .kalshi-tonight {
+    grid-column: 1;
+    grid-row: 1;
+    padding-right: 24px;
+    margin-bottom: 20px;
+  }
+  .kalshi-past {
+    grid-column: 1;
+    grid-row: 2;
+    padding-right: 24px;
+  }
+  .kalshi-record {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    padding-left: 24px;
+    border-left: 1px solid var(--rule);
+    position: sticky;
+    top: 112px;
+  }
+}
+
+.kalshi-game {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.kalshi-day {
+  margin: 0 0 8px;
+}
+
+/* YES / NO side chip: the side reads in words, never by color alone. */
+.kalshi-side {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--rule-field);
+  border-radius: var(--radius-key);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.kalshi-side.no {
+  color: var(--text-muted);
+}
