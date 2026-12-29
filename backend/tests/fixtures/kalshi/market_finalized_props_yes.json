@@ -1,0 +1,30 @@
+{
+  "status_code": 200,
+  "json": {
+    "market": {
+      "ticker": "KXNBAPTS-26DEC28LALBOS-BOSEXAMPLE20-20",
+      "event_ticker": "KXNBAPTS-26DEC28LALBOS-BOSEXAMPLE20",
+      "market_type": "binary",
+      "title": "Example Player: 20+ points",
+      "yes_sub_title": "Example Player: 20+",
+      "no_sub_title": "Example Player: 20+",
+      "open_time": "2026-12-26T15:00:00Z",
+      "close_time": "2026-12-31T01:00:00Z",
+      "expected_expiration_time": "2026-12-29T03:00:00Z",
+      "latest_expiration_time": "2026-12-31T01:00:00Z",
+      "status": "finalized",
+      "result": "yes",
+      "can_close_early": true,
+      "notional_value_dollars": "1.0000",
+      "price_level_structure": "linear_cent",
+      "yes_bid_dollars": "0.0000",
+      "yes_ask_dollars": "0.0000",
+      "last_price_dollars": "0.9900",
+      "volume_fp": "10345.00",
+      "open_interest_fp": "8120.00",
+      "settlement_value_dollars": "1.0000",
+      "settlement_ts": "2026-12-29T03:01:12Z",
+      "expiration_value": "24"
+    }
+  }
+}

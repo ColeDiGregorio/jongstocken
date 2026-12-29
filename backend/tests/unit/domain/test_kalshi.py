@@ -2,18 +2,22 @@
 markets for the game they are sent with."""
 
 import math
-from datetime import date
+from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
 
 from app.domain.kalshi import (
+    RecordBet,
     event_code,
     market_problem,
     max_fee,
     number_problem,
+    paper_result,
     parse_decimal,
+    record,
     text_problem,
+    timing,
 )
 
 D = Decimal
@@ -138,3 +142,77 @@ def test_control_characters_refused():
 
 def test_contract_limit():
     assert number_problem(D("0.5"), D("0.5"), 100_001, D("50000.5")) is not None
+
+
+# --- K2: paper results and the record, worked out by hand -----------------------------------
+
+
+@pytest.mark.parametrize(
+    "contracts,side,cost,value,payout,profit,outcome",
+    [
+        # 3 YES at 61¢ + $0.05 fee = $1.88; YES wins: 3 × $1 − 1.88 = +1.12
+        (3, "yes", "1.8800", "1", "3", "1.1200", "won"),
+        # 3 NO at 50¢ + $0.0525 fee = $1.5525; YES wins, so NO pays 0: −1.5525
+        (3, "no", "1.5525", "1", "0", "-1.5525", "lost"),
+        # 4 NO at 45¢ + $0.0693 = $1.8693; NO wins (value 0): 4 × $1 − 1.8693 = +2.1307
+        (4, "no", "1.8693", "0", "4", "2.1307", "won"),
+        # Settled at 12.3456¢ for YES: 4 × 0.123456 = 0.493824; − 1.8693 = −1.375476
+        (4, "yes", "1.8693", "0.123456", "0.493824", "-1.375476", "settled_partway"),
+        # The same market as a NO: 4 × 0.876544 = 3.506176; − 1.8693 = +1.636876
+        (4, "no", "1.8693", "0.123456", "3.506176", "1.636876", "settled_partway"),
+    ],
+)
+def test_paper_result_by_hand(contracts, side, cost, value, payout, profit, outcome):
+    r = paper_result(contracts, side, D(cost), D(value))
+    assert (r.payout, r.profit, r.outcome) == (D(payout), D(profit), outcome)
+
+
+def test_timing():
+    t = datetime(2026, 12, 29, 0, 0, tzinfo=UTC)
+    tip = datetime(2026, 12, 29, 0, 30, tzinfo=UTC)
+    assert timing(False, t, tip) == "on_time"
+    assert timing(False, tip, tip) == "late"  # at the start is already late
+    assert timing(False, t, None) == "unchecked"
+    assert timing(True, t, None) == "imported"
+
+
+def rb(strategy, timing_, contracts, side, cost, value):
+    return RecordBet(strategy, timing_, contracts, side, D(cost), D(value) if value else None)
+
+
+def test_record_by_hand():
+    """Moneyline: +1.12 (won) and −1.5525 (lost) → 2 bets, $3.4325 in, −$0.4325, return
+    −0.4325 / 3.4325 = −0.12600 → −0.1260. Props: +2.1307 (won), −1.375476 (partway), one
+    pending → 2 bets, $3.7386 in, +$0.755224, return 0.2020. Together: 4 bets, $7.1711 in,
+    +$0.322724, return 0.0450 (0.04500…). Imported: +1.12 on its own line. One late and one
+    unchecked bet are left out, settled or not."""
+    r = record(
+        [
+            rb("moneyline", "on_time", 3, "yes", "1.8800", "1"),
+            rb("moneyline", "on_time", 3, "no", "1.5525", "1"),
+            rb("props", "on_time", 4, "no", "1.8693", "0"),
+            rb("props", "on_time", 4, "yes", "1.8693", "0.123456"),
+            rb("props", "on_time", 2, "yes", "1.0000", None),
+            rb("props", "late", 4, "no", "1.8693", "0"),
+            rb("moneyline", "unchecked", 3, "yes", "1.8800", "1"),
+            rb("moneyline", "imported", 3, "yes", "1.8800", "1"),
+        ]
+    )
+    ml, pr, tot, imp = r.moneyline, r.props, r.total, r.imported
+    assert (ml.bets, ml.won, ml.lost, ml.settled_partway, ml.pending) == (2, 1, 1, 0, 0)
+    assert (ml.money_in, ml.profit, ml.return_on_cost) == (D("3.4325"), D("-0.4325"), D("-0.1260"))
+    assert (pr.bets, pr.won, pr.lost, pr.settled_partway, pr.pending) == (2, 1, 0, 1, 1)
+    assert (pr.money_in, pr.profit, pr.return_on_cost) == (D("3.7386"), D("0.755224"), D("0.2020"))
+    assert (tot.bets, tot.won, tot.lost, tot.settled_partway, tot.pending) == (4, 2, 1, 1, 1)
+    assert (tot.money_in, tot.profit, tot.return_on_cost) == (
+        D("7.1711"),
+        D("0.322724"),
+        D("0.0450"),
+    )
+    assert (imp.bets, imp.won, imp.profit) == (1, 1, D("1.1200"))
+    assert (r.late, r.unchecked) == (1, 1)
+
+
+def test_empty_record():
+    r = record([])
+    assert r.total.bets == 0 and r.total.return_on_cost is None

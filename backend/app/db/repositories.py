@@ -644,3 +644,52 @@ def last_kalshi_bet_received(session: Session) -> datetime | None:
     return session.scalar(
         select(func.max(KalshiPick.received_at)).where(KalshiPick.imported.is_(False))
     )
+
+
+def all_kalshi_picks(session: Session) -> Sequence[tuple[KalshiPick, KalshiMarket | None]]:
+    """Every bet, with its market's result if known (for the record)."""
+    return session.execute(
+        select(KalshiPick, KalshiMarket)
+        .outerjoin(KalshiMarket, KalshiMarket.market == KalshiPick.market)
+        .order_by(KalshiPick.starts_at, KalshiPick.id)
+    ).all()  # type: ignore[return-value]
+
+
+def kalshi_markets_to_settle(session: Session, start: datetime, end: datetime) -> list[str]:
+    """Markets with no result saved yet, of bets whose tipoff is before `end`: uploaded bets
+    with a tipoff from `start`, imported bets however old. Newest first, so old markets that
+    keep failing can't hold up new ones (Cole, 2026-12-28)."""
+    return list(
+        session.scalars(
+            select(KalshiPick.market)
+            .outerjoin(KalshiMarket, KalshiMarket.market == KalshiPick.market)
+            .where(
+                KalshiPick.starts_at < end,
+                or_(KalshiPick.starts_at >= start, KalshiPick.imported.is_(True)),
+                KalshiMarket.result.is_(None),
+            )
+            .group_by(KalshiPick.market)
+            .order_by(func.max(KalshiPick.starts_at).desc(), KalshiPick.market)
+        )
+    )
+
+
+def kalshi_picks_to_check(session: Session, end: datetime) -> Sequence[KalshiPick]:
+    """Uploaded bets with a tipoff before `end` whose start time isn't known yet, however
+    old, so a long outage loses none. Newest first (Cole, 2026-12-28)."""
+    return session.scalars(
+        select(KalshiPick)
+        .where(
+            KalshiPick.imported.is_(False),
+            KalshiPick.nba_start.is_(None),
+            KalshiPick.starts_at < end,
+        )
+        .order_by(KalshiPick.starts_at.desc(), KalshiPick.id)
+    ).all()
+
+
+def first_kalshi_upload(session: Session) -> datetime | None:
+    """When the first bet arrived through the upload (KX-D14's import cutoff)."""
+    return session.scalar(
+        select(func.min(KalshiPick.received_at)).where(KalshiPick.imported.is_(False))
+    )

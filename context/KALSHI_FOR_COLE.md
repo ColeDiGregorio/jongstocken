@@ -4,7 +4,7 @@
 
 ## Summary
 
-Jon wants a separate Kalshi page on jongstocken.com that shows the paper bets his NBA model makes, uploaded automatically before each game. Cole approved the plan on 2026-12-28; K1 is done (PR #43). It needed Cole's approval because it adds database tables, two server settings, a timed job and a second Cloudflare Access application.
+Jon wants a separate Kalshi page on jongstocken.com that shows the paper bets his NBA model makes, uploaded automatically before each game. Cole approved the plan on 2026-12-28; K1 (PR #43) and K2 (PR #44) are done. It needed Cole's approval because it adds database tables, two server settings, a timed job and a second Cloudflare Access application.
 
 The stock game doesn't change. Picks, the lock, scoring, Standings, portfolios, the Wheel and the Wildcard never read Kalshi data or wait for it.
 
@@ -164,7 +164,8 @@ curl -s -o /dev/null -w '%{http_code}\n' -X POST https://jongstocken.com/api/v1/
 The upload address refuses bets on games that have started, so past bets go in through the server instead. The command is added in K2. Run it after the first night of uploads: it refuses to run before any bet has been uploaded, and refuses bets on games after that.
 
 - [ ] Get the file of earlier bets from Jon and copy it to the server.
-- [ ] Run the import with `--check` first. It shows what would be added and saves nothing.
+- [ ] Copy it into the worker: `docker compose cp bets.json worker:/tmp/bets.json`.
+- [ ] Run the import with `--check` first: `docker compose exec worker python -m app.cli kalshi-import /tmp/bets.json --player jon --check`. It shows what would be added and saves nothing.
 - [ ] If the list looks right, run it again without `--check`. Running it twice adds nothing.
 
 ## Turning it off, and what can go wrong
@@ -181,6 +182,7 @@ The upload address refuses bets on games that have started, so past bets go in t
 | The AUD tag is from the wrong application | Every upload is refused | Use the tag from the new application |
 | Jon's laptop is off or the site is down at game time | That game's bets never count, because late bets are refused | Nothing; this is on purpose |
 | Kalshi is down | Results stay pending | Nothing; the job tries again every hour |
+| Kalshi has no single game for a bet, or it's postponed | That game's bets stay "Unchecked" and out of the record | Nothing; tell Jon if it happens often |
 
 ## Technical details
 
@@ -224,7 +226,7 @@ The api checks Cloudflare's signed token the way it does for players: signature,
 
 | Table | Holds |
 | --- | --- |
-| `kalshi_picks` | One row per paper bet: who, game, tipoff, strategy, the bet in words, NBA player, market, side, price, model chance, contracts, cost with fee, when it was picked, when the site received it, whether it was imported, and the NBA's scheduled start once the job has checked it. One per person and market. |
+| `kalshi_picks` | One row per paper bet: who, game, tipoff, strategy, the bet in words, NBA player, market, side, price, model chance, contracts, cost with fee, when it was picked, when the site received it, whether it was imported, and the game's scheduled start on Kalshi once the job has checked it. One per person and market. |
 | `kalshi_markets` | One row per market bet on: Kalshi's result, its settled value (up to 6 decimals) and when it settled |
 
 Wins, profit and the record are worked out on request, never stored. A bet's paper result is `contracts × payout − cost`.
@@ -238,7 +240,7 @@ Wins, profit and the record are worked out on request, never stored. A bet's pap
 | Address | Returns |
 | --- | --- |
 | `GET /api/v1/kalshi/today` | Tonight's and unsettled bets, and when the last bet arrived |
-| `GET /api/v1/kalshi/record` | The record for game winners, player props and both together |
+| `GET /api/v1/kalshi/record` | The record for game winners, player props and both together, imported bets on their own line, and how many late and unchecked bets were left out |
 | `GET /api/v1/kalshi/history` | Past bets by day |
 
 All three need a signed-in player, like the rest of the site.

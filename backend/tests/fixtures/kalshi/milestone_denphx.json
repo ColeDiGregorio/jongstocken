@@ -1,0 +1,51 @@
+{
+  "status_code": 200,
+  "json": {
+    "cursor": "",
+    "milestones": [
+      {
+        "category": "Sports",
+        "details": {
+          "league": "NBA",
+          "season_type": "REG",
+          "season_year": 2026,
+          "status": "scheduled",
+          "main_game_event_ticker": "KXNBAGAME-26DEC28DENPHX",
+          "venue": {
+            "city": "",
+            "name": ""
+          },
+          "away_team_id": "00000000-0000-4000-8000-000000000001",
+          "home_team_id": "00000000-0000-4000-8000-000000000002"
+        },
+        "id": "00000000-0000-5000-8000-44454e504858",
+        "last_updated_ts": "2026-12-29T04:01:01.759096Z",
+        "notification_message": "The game is about to begin!",
+        "primary_event_tickers": [
+          "KXNBAGAME-26DEC28DENPHX",
+          "KXNBASPREAD-26DEC28DENPHX",
+          "KXNBATOTAL-26DEC28DENPHX",
+          "KXNBAPTS-26DEC28DENPHX",
+          "KXNBAREB-26DEC28DENPHX",
+          "KXNBAAST-26DEC28DENPHX",
+          "KXNBA3PT-26DEC28DENPHX"
+        ],
+        "related_event_tickers": [
+          "KXNBAGAME-26DEC28DENPHX",
+          "KXNBASPREAD-26DEC28DENPHX",
+          "KXNBATOTAL-26DEC28DENPHX",
+          "KXNBAPTS-26DEC28DENPHX",
+          "KXNBAREB-26DEC28DENPHX",
+          "KXNBAAST-26DEC28DENPHX",
+          "KXNBA3PT-26DEC28DENPHX"
+        ],
+        "source_ids": {
+          "source_1_id": "0"
+        },
+        "start_date": "2026-12-29T03:00:00Z",
+        "title": "DEN Nuggets at PHX Suns",
+        "type": "basketball_game"
+      }
+    ]
+  }
+}

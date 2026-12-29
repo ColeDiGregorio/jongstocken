@@ -5,6 +5,8 @@
 - GET /kalshi/today: today's bets, earlier ones still waiting on a result, and when the
   last bet arrived.
 - GET /kalshi/history: past bets by day.
+- GET /kalshi/record: the record (K2): on-time uploaded bets by strategy and together,
+  imported bets on their own line.
 
 Money and chances are decimal strings, never floats, both ways. The game never reads any of
 this.
@@ -347,4 +349,57 @@ def history(
     return HistoryOut(
         days=[DayOut(day=d.day, bets=[KalshiBetOut.of(v, players) for v in d.bets]) for d in found],
         next_before=end - timedelta(days=days),
+    )
+
+
+class LineOut(BaseModel):
+    """Settled bets only, except `pending` (on-time bets still waiting on a result)."""
+
+    bets: int
+    won: int
+    lost: int
+    settled_partway: int  # KX-D16: counted in profit and loss, not in won or lost
+    money_in: Decimal  # paper dollars, fees included
+    profit: Decimal
+    return_on_cost: Decimal | None  # profit / money_in, e.g. 0.0512; None before a result
+    pending: int
+
+    @classmethod
+    def of(cls, line) -> "LineOut":
+        return cls(
+            bets=line.bets,
+            won=line.won,
+            lost=line.lost,
+            settled_partway=line.settled_partway,
+            money_in=line.money_in,
+            profit=line.profit,
+            return_on_cost=line.return_on_cost,
+            pending=line.pending,
+        )
+
+
+class RecordOut(BaseModel):
+    moneyline: LineOut
+    props: LineOut
+    total: LineOut  # moneyline and props together
+    imported: LineOut  # KX-D14: never part of the lines above
+    left_out_late: int  # received after the game's start on Kalshi (KX-D7)
+    left_out_unchecked: int  # start not read yet, tonight's bets included until tipoff
+    last_bet_received_at: datetime | None
+
+
+@router.get("/kalshi/record", response_model=RecordOut)
+def record(session: SessionDep) -> RecordOut:
+    """The paper record. Only uploaded bets received before the game's start on Kalshi count;
+    imported bets are summed on their own line; late and unchecked bets are counted apart."""
+    r = svc.record(session)
+    last = repo.last_kalshi_bet_received(session)
+    return RecordOut(
+        moneyline=LineOut.of(r.moneyline),
+        props=LineOut.of(r.props),
+        total=LineOut.of(r.total),
+        imported=LineOut.of(r.imported),
+        left_out_late=r.late,
+        left_out_unchecked=r.unchecked,
+        last_bet_received_at=to_eastern(last) if last else None,
     )
