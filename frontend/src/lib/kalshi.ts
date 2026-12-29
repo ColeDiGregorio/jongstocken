@@ -1,7 +1,8 @@
 // The Kalshi section (context/KALSHI_PLAN.md K3): Jon's paper bets on NBA games. Display only:
 // payouts, profit, the record and its totals all come from the API as decimal strings and are
 // never recalculated here. What's worked out here is only wording: labels, the settled price
-// on the bet's own side, and which bets belong under "Tonight".
+// on the bet's own side, which bets belong under "Tonight", and what an open bet would make if
+// it wins (contracts × $1 minus its cost, in exact micro-dollars).
 import type { KalshiBet, KalshiLine, KalshiRecord, KalshiStatus, KalshiTiming } from "../api/types";
 import type { BadgeKind } from "../components/ui";
 import { money, pct, when, whenLong } from "./format";
@@ -184,6 +185,20 @@ export function timingLabel(bet: Pick<KalshiBet, "timing" | "status">): Label | 
 /** "3 × 50¢ · $1.55" */
 export const stakeText = (bet: Pick<KalshiBet, "contracts" | "price" | "cost">) =>
   `${bet.contracts} × ${cents(bet.price)} · ${money(bet.cost)}`;
+
+/**
+ * What an open bet would make if it wins: each contract pays $1, less the bet's cost (fees
+ * included). "$5.83" for 10 contracts that cost $4.17; null once it has a result.
+ */
+export function winProfitText(bet: Pick<KalshiBet, "contracts" | "cost" | "profit">): string | null {
+  if (bet.profit !== null) return null;
+  const cost = micros(bet.cost);
+  if (cost === null || !Number.isInteger(bet.contracts) || bet.contracts <= 0) return null;
+  const u = bet.contracts * 1_000_000 - cost;
+  const sign = u < 0 ? "-" : "";
+  const a = Math.abs(u);
+  return money(`${sign}${Math.trunc(a / 1_000_000)}.${String(a % 1_000_000).padStart(6, "0")}`);
+}
 
 /** The bet's result in dollars, from the API's own profit: "+$1.12", "−$1.55", or null. */
 export const profitText = (bet: Pick<KalshiBet, "profit">) => (bet.profit === null ? null : money(bet.profit, true));

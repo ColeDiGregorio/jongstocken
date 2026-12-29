@@ -18,6 +18,7 @@ import {
   lineMeta,
   pastDays,
   profitText,
+  winProfitText,
   recordNotes,
   sideText,
   statusLabel,
@@ -105,6 +106,7 @@ export function BetRow({ b }: { b: KalshiBet }) {
   const status = statusLabel(b);
   const timing = timingLabel(b);
   const profit = profitText(b);
+  const ifWon = winProfitText(b);
   const n = Number(b.profit ?? 0);
   return (
     <Row
@@ -135,7 +137,7 @@ export function BetRow({ b }: { b: KalshiBet }) {
           <span className={`mono ${n > 0 ? "gain" : n < 0 ? "loss" : ""}`}>{profit}</span>
         )
       }
-      sub={profit === null ? "cost" : `on ${money(b.cost)}`}
+      sub={profit !== null ? `on ${money(b.cost)}` : ifWon ? `cost · wins ${ifWon}` : "cost"}
     />
   );
 }
