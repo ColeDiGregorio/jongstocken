@@ -113,10 +113,14 @@ export const useKalshiToday = () =>
 export const useKalshiRecord = () =>
   useQuery({ queryKey: ["kalshi", "record"], queryFn: () => api<KalshiRecord>("/kalshi/record"), refetchInterval: FIVE_MIN });
 
-/** Past days, two weeks a page, newest first. */
-export const useKalshiHistory = () =>
+/**
+ * Past days, two weeks a page, newest first. `today` is in the key, so the page left open past
+ * midnight loads last night's bets as soon as they leave Tonight.
+ */
+export const useKalshiHistory = (today: string) =>
   useInfiniteQuery({
-    queryKey: ["kalshi", "history"],
+    queryKey: ["kalshi", "history", today],
+    refetchInterval: FIVE_MIN,
     initialPageParam: null as string | null,
     queryFn: ({ pageParam }) =>
       api<KalshiHistory>(`/kalshi/history${pageParam ? `?before=${pageParam}` : ""}`),

@@ -7,6 +7,7 @@ import {
   cents,
   chanceText,
   easternDay,
+  lastReceivedText,
   lineMeta,
   pastDays,
   profitText,
@@ -151,6 +152,21 @@ describe("Kalshi: labels", () => {
     expect(timingLabel(bet({ timing: "unchecked", status: "upcoming" }))).toBeNull();
     const after = timingLabel(bet({ timing: "unchecked", status: "awaiting_result" }));
     expect(after).toMatchObject({ text: "Unchecked", kind: "neutral" });
+  });
+});
+
+describe("Kalshi: last bet received", () => {
+  const now = new Date("2026-12-29T01:00:00Z"); // 8:00 PM ET on the 28th
+  const got = (at: string | null) => lastReceivedText({ last_bet_received_at: at }, now);
+
+  it("says nothing until the api has answered", () => {
+    expect(lastReceivedText(undefined, now)).toBeNull(); // loading or failed
+    expect(got(null)).toBe("No bets received yet");
+  });
+
+  it("gives the time today and the date otherwise", () => {
+    expect(got("2026-12-28T19:05:00-05:00")).toBe("Last bet received 7:05 PM ET");
+    expect(got("2026-12-13T19:05:00-05:00")).toBe("Last bet received Sun, Dec 13, 7:05 PM ET");
   });
 });
 

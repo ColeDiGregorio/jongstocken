@@ -14,6 +14,7 @@ import {
   cents,
   chanceText,
   easternDay,
+  lastReceivedText,
   lineMeta,
   pastDays,
   profitText,
@@ -28,7 +29,7 @@ import {
 export default function Kalshi() {
   const today = useKalshiToday();
   const record = useKalshiRecord();
-  const last = today.data?.last_bet_received_at ?? record.data?.last_bet_received_at ?? null;
+  const received = lastReceivedText(today.data ?? record.data);
 
   return (
     <>
@@ -39,9 +40,7 @@ export default function Kalshi() {
             {KALSHI_NAME} <Badge kind="warn">Paper</Badge>
           </h1>
         </div>
-        <span className="meta">
-          {last ? <>Last bet received <span className="mono">{when(last)} ET</span></> : "No bets received yet"}
-        </span>
+        {received && <span className="meta">{received}</span>}
       </div>
 
       <div className="kalshi-split">
@@ -192,7 +191,7 @@ function RecordLines({ r }: { r: KalshiRecord }) {
 }
 
 function PastBets({ today }: { today: string }) {
-  const q = useKalshiHistory();
+  const q = useKalshiHistory(today);
   const days = q.data ? pastDays(q.data.pages, today) : [];
   return (
     <Card flat label="Past bets">

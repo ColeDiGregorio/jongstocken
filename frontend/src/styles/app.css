@@ -2808,6 +2808,16 @@ a.wheel-bench:hover {
 
 /* ---------- K3: the Kalshi page (context/KALSHI_PLAN.md) ---------- */
 
+/* Tablet: seven masthead links fit without scrolling. */
+@media (min-width: 768px) and (max-width: 899px) {
+  .masthead-nav {
+    gap: 0;
+  }
+  .masthead-nav a {
+    padding: 0 5px;
+  }
+}
+
 /* Phone: the Wildcard tab's two-button sub-bar (Wildcard | Kalshi). */
 .subbar.two {
   grid-template-columns: repeat(2, minmax(0, 1fr));

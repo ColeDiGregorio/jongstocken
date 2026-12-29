@@ -4,7 +4,7 @@
 // on the bet's own side, and which bets belong under "Tonight".
 import type { KalshiBet, KalshiLine, KalshiRecord, KalshiStatus, KalshiTiming } from "../api/types";
 import type { BadgeKind } from "../components/ui";
-import { money, pct } from "./format";
+import { money, pct, when, whenLong } from "./format";
 
 export const KALSHI_NAME = "Kalshi";
 
@@ -187,6 +187,21 @@ export const stakeText = (bet: Pick<KalshiBet, "contracts" | "price" | "cost">) 
 
 /** The bet's result in dollars, from the API's own profit: "+$1.12", "−$1.55", or null. */
 export const profitText = (bet: Pick<KalshiBet, "profit">) => (bet.profit === null ? null : money(bet.profit, true));
+
+/**
+ * "Last bet received 7:05 PM ET", with the date once it isn't today, so an old one can't pass
+ * for this week's. Null until the api has answered: not knowing isn't "none yet".
+ */
+export function lastReceivedText(
+  data: { last_bet_received_at: string | null } | undefined,
+  now = new Date(),
+): string | null {
+  if (!data) return null;
+  const at = data.last_bet_received_at;
+  if (!at) return "No bets received yet";
+  const isToday = easternDay(at) === easternDay(now.toISOString());
+  return `Last bet received ${isToday ? `${when(at, now)} ET` : whenLong(at)}`;
+}
 
 // ---- the record ----
 
